@@ -1,9 +1,10 @@
 #!/bin/sh
-# Build the app. Without arguments it compiles the frontend assets and the
-# message catalogs. Pass --app to also produce the distributable package, and
-# --debug for a console (non windowed) distributable. The build creates and
-# uses its own venv under bin/<os>-<arch>/.venv, installing the package with
-# its tools.
+# Build the app. Without arguments it compiles the native macOS host (Release),
+# the frontend assets, the message catalogs, and assembles the runnable
+# backpack.app. Pass --debug for a debug build of the host, and --app to also
+# pack the app into a distributable zip. Other systems have no native host, only
+# the assets and the catalogs are built there. The build creates and uses its
+# own venv under bin/<os>-<arch>/.venv, installing the package with its tools.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -30,11 +31,11 @@ ensure_venv() {
 }
 
 APP=0
-WINDOW=--windowed
+CONFIG=Release
 for arg in "$@"; do
   case "$arg" in
     --app) APP=1 ;;
-    --debug) WINDOW=--console ;;
+    --debug) CONFIG=Debug ;;
     *) echo "Unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -53,7 +54,7 @@ OSARCH="$OS-$ARCH"
 OUTDIR="$ROOT/bin/$OSARCH"
 
 # Build owned venv under the arch output dir, holding the package and its tools
-# (pybabel, PyInstaller). clean.sh wipes it with the rest of bin/. A personal
+# (pybabel). clean.sh wipes it with the rest of bin/. A personal
 # venv (e.g. at the repo root) is only for development.
 VENV="$OUTDIR/.venv"
 PYTHON="$VENV/bin/python"
@@ -61,10 +62,17 @@ ensure_venv
 PATH="$VENV/bin:$PATH"
 export PATH
 
+if [ "$APP" = 1 ] && [ "$OS" != macos ]; then
+  echo "--app is supported on macOS only" >&2
+  exit 2
+fi
+
+# Native macOS host
 if [ "$OS" = macos ]; then
-  ICON="$ROOT/src/ui/public/icons/app.icns"
-else
-  ICON="$ROOT/src/ui/public/icons/app.png"
+  run "$PYTHON" "$ROOT/scripts/pyconfig.py" "$OUTDIR/pyconfig.mk"
+  # relative, as make can't handle spaces in paths
+  run make -C "$ROOT/src/native/macos" -j "$(sysctl -n hw.ncpu)" \
+    OUTDIR="../../../bin/$OSARCH" CONFIG="$CONFIG"
 fi
 
 # Frontend assets into bin/assets
@@ -81,31 +89,13 @@ rm -rf "$ROOT/bin/locales"
 cp -r "$ROOT/locales" "$ROOT/bin/locales"
 run pybabel compile -d "$ROOT/bin/locales" -D backpack
 
-if [ "$APP" != 1 ]; then
+if [ "$OS" != macos ]; then
   exit 0
 fi
 
-# Standalone PyInstaller distributable + zip
-run "$PYTHON" -m PyInstaller --noconfirm --clean --onedir \
-  --contents-directory app --name backpack \
-  --distpath "$OUTDIR/dist" --workpath "$OUTDIR/build" \
-  --specpath "$OUTDIR/build" --paths "$ROOT/src" \
-  --add-data "$ROOT/bin/assets:assets" \
-  --add-data "$ROOT/bin/locales:locales" \
-  --collect-all webview \
-  --recursive-copy-metadata pydantic-ai-slim \
-  --exclude-module setuptools \
-  --exclude-module pkg_resources \
-  --exclude-module pip \
-  --icon "$ICON" "$WINDOW" \
-  "$ROOT/src/native/macos/__main__.py"
-
-if [ "$OS" = macos ] && [ "$WINDOW" = --windowed ]; then
-  ver="$("$PYTHON" -c \
-    "from importlib.metadata import version; print(version('backpack'))")"
-  run ditto -c -k --sequesterRsrc --keepParent \
-    "$OUTDIR/dist/backpack.app" \
-    "$OUTDIR/backpack-$ver-$OSARCH.zip"
-else
-  run "$PYTHON" "$ROOT/scripts/mkzip.py" "$OUTDIR/dist" "$OSARCH"
+# Assemble backpack.app, with --app also pack it into a versioned zip
+set -- "$OUTDIR" "$ROOT" "$OUTDIR/obj/$CONFIG/backpack"
+if [ "$APP" = 1 ]; then
+  set -- "$@" --archive
 fi
+run "$PYTHON" "$ROOT/scripts/macbundle.py" "$@"
