@@ -22,9 +22,9 @@
 #include "resource.h"
 #include "script_queue.h"
 #include "utf8.h"
-#include "webview.h"
 #include "winerr.h"
 #include "win32_log_sink.h"
+#include "win32_webview.h"
 #include "win32_window.h"
 
 /* The real Windows version. GetVersionExW reports 6.2 to apps without a
@@ -35,7 +35,7 @@ extern "C" NTSYSAPI LONG NTAPI RtlGetVersion(PRTL_OSVERSIONINFOW info);
 
 struct app_t {
 	win32_window_t window;
-	webview_t webview;
+	win32_webview_t webview;
 	event_queue_t event_q;
 	script_queue_t script_q;
 	std::wstring url;
@@ -192,7 +192,7 @@ static PyObject *build_py_app(app_t& app)
 	py_ref window(app.window.to_py(), Py_DecRef);
 	if (!window)
 		return nullptr;
-	py_ref webview(app.webview.to_py(), Py_DecRef);
+	py_ref webview(app.webview.to_py(app.window), Py_DecRef);
 	if (!webview)
 		return nullptr;
 	py_ref event_q(app.event_q.to_py(), Py_DecRef);

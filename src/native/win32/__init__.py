@@ -50,7 +50,7 @@ class Window(Protocol):
 
 
 class WebView(Protocol):
-    """native.win32.WebView over the C++ webview_t"""
+    """native.WebView over the C++ webview_t"""
 
     def close(self) -> None: ...
 

@@ -62,7 +62,7 @@ bool script_queue_t::process_cpl_msg(const std::wstring& msg)
 	return true;
 }
 
-script_queue_t::script_queue_t(HWND hwnd, webview_t& view)
+script_queue_t::script_queue_t(HWND hwnd, win32_webview_t& view)
 	: hwnd(hwnd), view(view)
 {
 }

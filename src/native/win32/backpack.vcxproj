@@ -84,8 +84,8 @@
     <ClCompile Include="dialog.cc" />
     <ClCompile Include="error_dialog.cc" />
     <ClCompile Include="main.cc" />
-    <ClCompile Include="webview.cc" />
     <ClCompile Include="win32_log_sink.cc" />
+    <ClCompile Include="win32_webview.cc" />
     <ClCompile Include="win32_window.cc" />
   </ItemGroup>
   <ItemGroup>
@@ -99,14 +99,15 @@
     <ClInclude Include="..\py\keep.h" />
     <ClInclude Include="..\script_queue.h" />
     <ClInclude Include="..\traced_error.h" />
+    <ClInclude Include="..\webview.h" />
     <ClInclude Include="..\window.h" />
     <ClInclude Include="defer_call.h" />
     <ClInclude Include="dialog.h" />
     <ClInclude Include="error_dialog.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="utf8.h" />
-    <ClInclude Include="webview.h" />
     <ClInclude Include="win32_log_sink.h" />
+    <ClInclude Include="win32_webview.h" />
     <ClInclude Include="win32_window.h" />
     <ClInclude Include="winerr.h" />
   </ItemGroup>

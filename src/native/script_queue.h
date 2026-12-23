@@ -8,7 +8,7 @@
 
 #include <windows.h>
 
-#include "webview.h"
+#include "win32_webview.h"
 
 typedef struct _object PyObject;
 
@@ -29,7 +29,7 @@ public:
 	/* Scripts run through webview on the UI thread that owns hwnd.
 	 * Both must outlive the queue.
 	 */
-	script_queue_t(HWND hwnd, webview_t& view);
+	script_queue_t(HWND hwnd, win32_webview_t& view);
 	~script_queue_t(void) = default;
 
 	script_queue_t(const script_queue_t&) = delete;
@@ -78,7 +78,7 @@ public:
 
 private:
 	HWND hwnd;
-	webview_t& view;
+	win32_webview_t& view;
 
 	mutable std::mutex mut;
 	std::map<uint64_t, callback_t> cb_map;

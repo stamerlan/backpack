@@ -1,25 +1,15 @@
-#ifndef WEBVIEW_H
-#define WEBVIEW_H
+#ifndef WIN32_WEBVIEW_H
+#define WIN32_WEBVIEW_H
 
 #include <functional>
 #include <string>
 #include <windows.h>
 #include <wrl/client.h>
 #include <WebView2.h>
+#include "webview.h"
 
-typedef struct _object PyObject;
-
-class webview_t {
+class win32_webview_t : public webview_t {
 public:
-	webview_t(void) = default;
-	~webview_t(void) = default;
-
-	webview_t(const webview_t&) = delete;
-	webview_t &operator=(const webview_t&) = delete;
-
-	webview_t(webview_t&&) = delete;
-	webview_t &operator=(webview_t&&) = delete;
-
 	/* The webview is created. */
 	std::function<void(HRESULT hr)> on_create;
 
@@ -69,7 +59,7 @@ public:
 	 * hide the parent window and fire on_closed. The parent window is left
 	 * to its owner to destroy. Calls after the first are ignored.
 	 */
-	void close(void);
+	void close(void) override;
 
 	/* Run one script in the frontend and call cb. Returns the HRESULT of
 	 * starting the call: on a success return cb fires later (from the UI
@@ -80,13 +70,6 @@ public:
 	 */
 	HRESULT execute_script(const std::wstring& script,
 		std::function<void(HRESULT)> cb);
-
-	/* New reference to a new Python object (native.win32.WebView)
-	 * borrowing this webview, or nullptr with a Python error set. Call
-	 * after create(): the object posts its calls to the parent window.
-	 * Requires the GIL.
-	 */
-	PyObject *to_py(void);
 
 private:
 	HRESULT on_env_created(HRESULT hr, ICoreWebView2Environment *e);
@@ -105,4 +88,4 @@ private:
 	Microsoft::WRL::ComPtr<ICoreWebView2> core;
 };
 
-#endif /* WEBVIEW_H */
+#endif /* WIN32_WEBVIEW_H */

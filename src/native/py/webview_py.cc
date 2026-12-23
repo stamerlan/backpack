@@ -1,11 +1,11 @@
 #include <Python.h>
-#include "defer_call.h"
 #include "webview.h"
+#include "window.h"
 
 struct WebViewObject {
 	PyObject_HEAD
 	webview_t *webview;
-	HWND hwnd;
+	window_t *window;
 };
 
 static PyObject *py_close(PyObject *self, PyObject *)
@@ -13,9 +13,9 @@ static PyObject *py_close(PyObject *self, PyObject *)
 	auto *o = reinterpret_cast<WebViewObject *>(self);
 	webview_t *wv = o->webview;
 	try {
-		defer_call(o->hwnd, [wv](void) { wv->close(); });
+		o->window->defer([wv](void) { wv->close(); });
 	} catch (...) {
-		/* the post failed (window gone); teardown is under way */
+		/* the window is gone; teardown is under way */
 	}
 	Py_RETURN_NONE;
 }
@@ -27,14 +27,14 @@ static PyMethodDef webview_methods[] = {
 
 static PyTypeObject WebViewType = {
 	.ob_base = PyVarObject_HEAD_INIT(nullptr, 0)
-	.tp_name = "native.win32.WebView",
+	.tp_name = "native.WebView",
 	.tp_basicsize = sizeof(WebViewObject),
 	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_doc = PyDoc_STR("Native WebView2 control"),
+	.tp_doc = PyDoc_STR("Native web view"),
 	.tp_methods = webview_methods,
 };
 
-PyObject *webview_t::to_py(void)
+PyObject *webview_t::to_py(window_t& window)
 {
 	if (PyType_Ready(&WebViewType) < 0)
 		return nullptr;
@@ -42,6 +42,6 @@ PyObject *webview_t::to_py(void)
 	if (!o)
 		return nullptr;
 	o->webview = this;
-	o->hwnd = hwnd;
+	o->window = &window;
 	return reinterpret_cast<PyObject *>(o);
 }

@@ -1,4 +1,4 @@
-#include "webview.h"
+#include "win32_webview.h"
 #include <memory>
 #include <utility>
 #include <wrl.h>
@@ -18,7 +18,7 @@ static constexpr wchar_t api[] =
 	L"    window.chrome.webview.postMessage({ name: name, args: args });\n"
 	L"};\n";
 
-void webview_t::create(HWND parent_hwnd, const std::wstring& user_data,
+void win32_webview_t::create(HWND parent_hwnd, const std::wstring& user_data,
 	const std::wstring& assets)
 {
 	hwnd = parent_hwnd;
@@ -31,26 +31,26 @@ void webview_t::create(HWND parent_hwnd, const std::wstring& user_data,
 		Microsoft::WRL::Callback<
 			ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler
 		>(
-			this, &webview_t::on_env_created
+			this, &win32_webview_t::on_env_created
 		).Get()
 	);
 	if (FAILED(hr))
 		defer_call(hwnd, [this, hr] { if (on_create) on_create(hr); });
 }
 
-void webview_t::navigate(const std::wstring& url) const noexcept
+void win32_webview_t::navigate(const std::wstring& url) const noexcept
 {
 	if (core)
 		core->Navigate(url.c_str());
 }
 
-void webview_t::resize(const RECT& r) const noexcept
+void win32_webview_t::resize(const RECT& r) const noexcept
 {
 	if (ctrl)
 		ctrl->put_Bounds(r);
 }
 
-void webview_t::close(void)
+void win32_webview_t::close(void)
 {
 	if (closed)
 		return;
@@ -68,7 +68,7 @@ void webview_t::close(void)
 		on_closed();
 }
 
-HRESULT webview_t::execute_script(const std::wstring& script,
+HRESULT win32_webview_t::execute_script(const std::wstring& script,
 	std::function<void(HRESULT)> cb
 )
 {
@@ -87,7 +87,7 @@ HRESULT webview_t::execute_script(const std::wstring& script,
 		).Get());
 }
 
-HRESULT webview_t::on_env_created(HRESULT hr, ICoreWebView2Environment *e)
+HRESULT win32_webview_t::on_env_created(HRESULT hr, ICoreWebView2Environment *e)
 {
 	if (FAILED(hr)) {
 		defer_call(hwnd, [this, hr] { if (on_create) on_create(hr); });
@@ -98,7 +98,7 @@ HRESULT webview_t::on_env_created(HRESULT hr, ICoreWebView2Environment *e)
 	auto handler = Microsoft::WRL::Callback<
 		ICoreWebView2CreateCoreWebView2ControllerCompletedHandler
 	>(
-		this, &webview_t::on_ctrl_created
+		this, &win32_webview_t::on_ctrl_created
 	);
 
 	/* Transparent default background, so the parent window's theme color
@@ -121,7 +121,7 @@ HRESULT webview_t::on_env_created(HRESULT hr, ICoreWebView2Environment *e)
 	return S_OK;
 }
 
-HRESULT webview_t::on_ctrl_created(HRESULT hr, ICoreWebView2Controller *c)
+HRESULT win32_webview_t::on_ctrl_created(HRESULT hr, ICoreWebView2Controller *c)
 {
 	if (FAILED(hr)) {
 		defer_call(hwnd, [this, hr] { if (on_create) on_create(hr); });
@@ -160,7 +160,7 @@ HRESULT webview_t::on_ctrl_created(HRESULT hr, ICoreWebView2Controller *c)
 		Microsoft::WRL::Callback<
 			ICoreWebView2WebMessageReceivedEventHandler
 		>(
-			this, &webview_t::on_web_msg_received
+			this, &win32_webview_t::on_web_msg_received
 		).Get(),
 		&token
 	);
@@ -273,7 +273,7 @@ HRESULT webview_t::on_ctrl_created(HRESULT hr, ICoreWebView2Controller *c)
 	return S_OK;
 }
 
-HRESULT webview_t::on_web_msg_received(
+HRESULT win32_webview_t::on_web_msg_received(
 	ICoreWebView2 *sender,
 	ICoreWebView2WebMessageReceivedEventArgs *args)
 {
