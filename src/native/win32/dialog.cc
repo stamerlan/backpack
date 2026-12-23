@@ -1,19 +1,34 @@
 #include "dialog.h"
+#include <expected>
+#include <utility>
+#include <vector>
 #include <wrl/client.h>
 #include <shobjidl.h>
 #include "logger.h"
+#include "utf8.h"
 #include "winerr.h"
 
 #pragma comment(lib, "ole32.lib")
 
 using Microsoft::WRL::ComPtr;
 
-static HRESULT item_to_path(IShellItem *item, std::wstring& out)
+using wfilters_t = std::vector<std::pair<std::wstring, std::wstring>>;
+
+static wfilters_t widen(const window_t::filters_t& filters)
+{
+	wfilters_t ret;
+	ret.reserve(filters.size());
+	for (const auto& [name, spec] : filters)
+		ret.emplace_back(utf8_to_wstr(name), utf8_to_wstr(spec));
+	return ret;
+}
+
+static HRESULT item_to_path(IShellItem *item, std::string& out)
 {
 	PWSTR psz = nullptr;
 	HRESULT hr = item->GetDisplayName(SIGDN_FILESYSPATH, &psz);
 	if (SUCCEEDED(hr) && psz)
-		out.assign(psz);
+		out = wstr_to_utf8(psz);
 	if (psz)
 		CoTaskMemFree(psz);
 	return hr;
@@ -21,7 +36,7 @@ static HRESULT item_to_path(IShellItem *item, std::wstring& out)
 
 static std::expected<ComPtr<IFileDialog>, HRESULT>
 new_dialog(REFCLSID clsid, FILEOPENDIALOGOPTIONS extra,
-	const dialog::filters_t& filters) noexcept
+	const wfilters_t& filters) noexcept
 {
 	ComPtr<IFileDialog> dlg;
 	HRESULT hr = CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER,
@@ -48,15 +63,15 @@ new_dialog(REFCLSID clsid, FILEOPENDIALOGOPTIONS extra,
 	return dlg;
 }
 
-static dialog::result_t show(IFileDialog *dlg, HWND owner) noexcept
+static window_t::paths_t show(IFileDialog *dlg, HWND owner) noexcept
 {
-	std::vector<std::wstring> paths;
+	std::vector<std::string> paths;
 
 	HRESULT hr = dlg->Show(owner);
 	if (FAILED(hr)) {
 		if (hr != HRESULT_FROM_WIN32(ERROR_CANCELLED))
 			logger::error("show dialog failed: {}", fmt_err(hr));
-		return std::unexpected(hr);
+		return std::unexpected(to_op_error(hr));
 	}
 
 	FILEOPENDIALOGOPTIONS fos = 0;
@@ -76,7 +91,7 @@ static dialog::result_t show(IFileDialog *dlg, HWND owner) noexcept
 		/* an unreadable item is skipped, the rest are still returned */
 		for (DWORD i = 0; SUCCEEDED(hr) && i < count; ++i) {
 			ComPtr<IShellItem> item;
-			std::wstring path;
+			std::string path;
 			HRESULT item_hr = items->GetItemAt(i, &item);
 			if (SUCCEEDED(item_hr))
 				item_hr = item_to_path(item.Get(), path);
@@ -88,7 +103,7 @@ static dialog::result_t show(IFileDialog *dlg, HWND owner) noexcept
 		}
 	} else {
 		ComPtr<IShellItem> item;
-		std::wstring path;
+		std::string path;
 		hr = dlg->GetResult(&item);
 		if (SUCCEEDED(hr))
 			hr = item_to_path(item.Get(), path);
@@ -98,35 +113,31 @@ static dialog::result_t show(IFileDialog *dlg, HWND owner) noexcept
 
 	if (FAILED(hr)) {
 		logger::error("get result failed: {}", fmt_err(hr));
-		return std::unexpected(hr);
+		return std::unexpected(to_op_error(hr));
 	}
 	return paths;
 }
 
-dialog::show_t dialog::open(bool select_multiple, filters_t filters)
+window_t::paths_t dialog::open(HWND owner, bool multiple,
+	const window_t::filters_t& filters)
 {
-	return [select_multiple, filters = std::move(filters)](HWND owner)
-		noexcept -> result_t
-	{
-		auto dlg = new_dialog(CLSID_FileOpenDialog,
-			select_multiple ? FOS_ALLOWMULTISELECT : 0, filters);
-		if (!dlg)
-			return std::unexpected(dlg.error());
-		return show(dlg->Get(), owner);
-	};
+	wfilters_t wfilters = widen(filters);
+	auto dlg = new_dialog(CLSID_FileOpenDialog,
+		multiple ? FOS_ALLOWMULTISELECT : 0, wfilters);
+	if (!dlg)
+		return std::unexpected(to_op_error(dlg.error()));
+	return show(dlg->Get(), owner);
 }
 
-dialog::show_t dialog::save(std::wstring filename, filters_t filters)
+window_t::paths_t dialog::save(HWND owner, const std::string& filename,
+	const window_t::filters_t& filters)
 {
-	return [filename = std::move(filename), filters = std::move(filters)]
-		(HWND owner) noexcept -> result_t
-	{
-		auto dlg = new_dialog(CLSID_FileSaveDialog, FOS_OVERWRITEPROMPT,
-			filters);
-		if (!dlg)
-			return std::unexpected(dlg.error());
-		if (!filename.empty())
-			(*dlg)->SetFileName(filename.c_str());
-		return show(dlg->Get(), owner);
-	};
+	wfilters_t wfilters = widen(filters);
+	auto dlg = new_dialog(CLSID_FileSaveDialog, FOS_OVERWRITEPROMPT,
+		wfilters);
+	if (!dlg)
+		return std::unexpected(to_op_error(dlg.error()));
+	if (!filename.empty())
+		(*dlg)->SetFileName(utf8_to_wstr(filename).c_str());
+	return show(dlg->Get(), owner);
 }

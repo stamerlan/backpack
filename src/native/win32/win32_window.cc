@@ -1,5 +1,9 @@
-#include "window.h"
+#include "win32_window.h"
+#include <utility>
 #include <dwmapi.h>
+#include "defer_call.h"
+#include "dialog.h"
+#include "utf8.h"
 
 #pragma comment(lib, "dwmapi.lib")
 
@@ -26,12 +30,12 @@ static bool is_system_dark_theme(void) noexcept
 	return value == 0;
 }
 
-window_t::window_t(HWND hwnd, ATOM atom) noexcept
+win32_window_t::win32_window_t(HWND hwnd, ATOM atom) noexcept
 	: handle(hwnd), atom(atom), theme{ true, is_system_dark_theme() }
 {
 }
 
-window_t::~window_t(void)
+win32_window_t::~win32_window_t(void)
 {
 	if (handle)
 		DestroyWindow(handle);
@@ -39,14 +43,19 @@ window_t::~window_t(void)
 		UnregisterClassW(MAKEINTATOM(atom), GetModuleHandleW(nullptr));
 }
 
-void window_t::set_title(const std::wstring& title) const noexcept
+void win32_window_t::defer(std::function<void(void)> fn)
+{
+	defer_call(handle, std::move(fn));
+}
+
+void win32_window_t::set_title(const std::string& title)
 {
 	if (!handle)
 		return;
-	SetWindowTextW(handle, title.c_str());
+	SetWindowTextW(handle, utf8_to_wstr(title).c_str());
 }
 
-void window_t::show(void) const noexcept
+void win32_window_t::show(void) const noexcept
 {
 	if (!handle)
 		return;
@@ -54,14 +63,14 @@ void window_t::show(void) const noexcept
 	UpdateWindow(handle);
 }
 
-void window_t::hide(void) const noexcept
+void win32_window_t::hide(void)
 {
 	if (!handle)
 		return;
 	ShowWindow(handle, SW_HIDE);
 }
 
-void window_t::fill(HDC dc, uint32_t rgb) const noexcept
+void win32_window_t::fill(HDC dc, uint32_t rgb) const noexcept
 {
 	RECT rect;
 	COLORREF color = RGB(rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF);
@@ -71,15 +80,15 @@ void window_t::fill(HDC dc, uint32_t rgb) const noexcept
 	FillRect(dc, &rect, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
 }
 
-void window_t::set_theme(const std::wstring& mode) noexcept
+void win32_window_t::set_theme(const std::string& mode)
 {
 	if (!handle)
 		return;
 
-	if (mode == L"dark") {
+	if (mode == "dark") {
 		theme.dark = true;
 		theme.sys = false;
-	} else if (mode == L"light") {
+	} else if (mode == "light") {
 		theme.dark = false;
 		theme.sys = false;
 	} else {
@@ -112,12 +121,24 @@ void window_t::set_theme(const std::wstring& mode) noexcept
 	InvalidateRect(handle, nullptr, TRUE);
 }
 
-bool window_t::is_system_theme(void) const noexcept
+window_t::paths_t win32_window_t::show_open_dialog(bool multiple,
+	const filters_t& filters)
+{
+	return dialog::open(handle, multiple, filters);
+}
+
+window_t::paths_t win32_window_t::show_save_dialog(const std::string& filename,
+	const filters_t& filters)
+{
+	return dialog::save(handle, filename, filters);
+}
+
+bool win32_window_t::is_system_theme(void) const noexcept
 {
 	return theme.sys;
 }
 
-bool window_t::is_dark_theme(void) const noexcept
+bool win32_window_t::is_dark_theme(void) const noexcept
 {
 	return theme.dark;
 }

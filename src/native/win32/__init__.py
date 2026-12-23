@@ -23,26 +23,29 @@ from native.js import JsCall
 
 logger = logging.getLogger(__name__)
 
-# HRESULT values the native callbacks report, as unsigned ints
+# Status the native callbacks report, op_error_t codes. 0 is success.
+ABORTED = 1  # the app shuts down
+CANCELLED = 2  # the user dismissed the dialog
+
+# HRESULT values the script queue reports, as unsigned ints
 E_ABORT = 0x80004004
-E_CANCELLED = 0x800704C7  # HRESULT_FROM_WIN32(ERROR_CANCELLED)
 FAILED_BIT = 0x80000000
 
 
 class Window(Protocol):
-    """native.win32.Window over the C++ window_t"""
+    """native.Window over the C++ window_t"""
 
     def set_title(self, title: str) -> None: ...
     def set_theme(self, mode: str) -> None: ...
 
     def show_open_dialog(
         self, multiple: bool, filters: list[tuple[str, str]],
-        cb: Callable[[int, list[str]], None]
+        cb: Callable[[int, list[str], str], None]
     ) -> None: ...
 
     def show_save_dialog(
         self, filename: str, filters: list[tuple[str, str]],
-        cb: Callable[[int, list[str]], None]
+        cb: Callable[[int, list[str], str], None]
     ) -> None: ...
 
 
@@ -162,15 +165,13 @@ class WinAppHost:
     ) -> Future[Any]:
         fut = Future[Any]()
 
-        def on_done(hresult: int, paths: list[str]) -> None:
+        def on_done(status: int, paths: list[str], error: str) -> None:
             if fut.done():
                 return
-            if hresult == E_ABORT:
+            if status == ABORTED:
                 fut.cancel()
-            elif hresult & FAILED_BIT and hresult != E_CANCELLED:
-                fut.set_exception(
-                    OSError(0, "file dialog failed", None, hresult)
-                )
+            elif status not in (0, CANCELLED):
+                fut.set_exception(OSError(f"file dialog failed: {error}"))
             elif not paths:
                 fut.set_result(None)
             elif multiple:
@@ -186,15 +187,13 @@ class WinAppHost:
     ) -> Future[Any]:
         fut = Future[Any]()
 
-        def on_done(hresult: int, paths: list[str]) -> None:
+        def on_done(status: int, paths: list[str], error: str) -> None:
             if fut.done():
                 return
-            if hresult == E_ABORT:
+            if status == ABORTED:
                 fut.cancel()
-            elif hresult & FAILED_BIT and hresult != E_CANCELLED:
-                fut.set_exception(
-                    OSError(0, "file dialog failed", None, hresult)
-                )
+            elif status not in (0, CANCELLED):
+                fut.set_exception(OSError(f"file dialog failed: {error}"))
             elif not paths:
                 fut.set_result(None)
             else:

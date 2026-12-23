@@ -23,9 +23,9 @@
 #include "script_queue.h"
 #include "utf8.h"
 #include "webview.h"
-#include "window.h"
 #include "winerr.h"
 #include "win32_log_sink.h"
+#include "win32_window.h"
 
 /* The real Windows version. GetVersionExW reports 6.2 to apps without a
  * supportedOS manifest entry. Declared in the WDK only.
@@ -34,7 +34,7 @@ extern "C" NTSYSAPI LONG NTAPI RtlGetVersion(PRTL_OSVERSIONINFOW info);
 #pragma comment(lib, "ntdll.lib")
 
 struct app_t {
-	window_t window;
+	win32_window_t window;
 	webview_t webview;
 	event_queue_t event_q;
 	script_queue_t script_q;
@@ -134,7 +134,7 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT m, WPARAM wp, LPARAM lp)
 	case WM_SETTINGCHANGE:
 		/* Apply system theme, just in case it's changed */
 		if (self->window.is_system_theme())
-			self->window.set_theme(L"system");
+			self->window.set_theme("system");
 		return 0;
 	default:
 		return DefWindowProcW(hwnd, m, wp, lp);
@@ -293,7 +293,7 @@ try {
 	std::wstring assets_dir = app_dir + L"\\assets";
 
 	app_t app(hwnd, atom, url, assets_dir);
-	app.window.set_theme(L"system");
+	app.window.set_theme("system");
 	app.window.show();
 
 	logger::info("url:{}", wstr_to_utf8(url));

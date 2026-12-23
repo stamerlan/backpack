@@ -8,6 +8,7 @@
 
 #include <windows.h>
 
+#include "op_error.h"
 #include "traced_error.h"
 #include "utf8.h"
 
@@ -36,6 +37,16 @@ static inline std::string fmt_err(DWORD code)
 static inline std::string fmt_err(HRESULT hr)
 {
 	return fmt_err(static_cast<DWORD>(hr));
+}
+
+inline op_error_t to_op_error(HRESULT hr)
+{
+	op_error_t::code_t code = op_error_t::FAILED;
+	if (hr == E_ABORT)
+		code = op_error_t::ABORTED;
+	else if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
+		code = op_error_t::CANCELLED;
+	return { code, fmt_err(hr) };
 }
 
 /* Win32 API error (comes from GetLastError()) */

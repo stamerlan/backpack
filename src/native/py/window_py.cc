@@ -1,14 +1,12 @@
 #include <Python.h>
 #include <exception>
+#include <functional>
+#include <memory>
 #include <new>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
-#include "defer_call.h"
-#include "dialog.h"
-#include "logger.h"
-#include "utf8.h"
 #include "window.h"
 #include "py/interp_view.h"
 #include "py/invoke.h"
@@ -22,14 +20,14 @@ struct WindowObject {
 /* Turn a Python iterable of (name, spec) str tuples into dialog filters.
  * Returns std::nullopt with a Python error set on failure.
  */
-static std::optional<dialog::filters_t> parse_filters(PyObject *obj) noexcept
+static std::optional<window_t::filters_t> parse_filters(PyObject *obj) noexcept
 {
 	PyObject *seq = PySequence_Fast(obj, "filters must be a sequence");
 	if (!seq)
 		return std::nullopt;
 
 	try {
-		dialog::filters_t filters;
+		window_t::filters_t filters;
 		Py_ssize_t n = PySequence_Fast_GET_SIZE(seq);
 		for (Py_ssize_t i = 0; i < n; ++i) {
 			PyObject *item = PySequence_Fast_GET_ITEM(seq, i);
@@ -39,8 +37,7 @@ static std::optional<dialog::filters_t> parse_filters(PyObject *obj) noexcept
 				Py_DECREF(seq);
 				return std::nullopt;
 			}
-			filters.emplace_back(
-				utf8_to_wstr(name), utf8_to_wstr(spec));
+			filters.emplace_back(name, spec);
 		}
 		Py_DECREF(seq);
 		return filters;
@@ -55,10 +52,8 @@ static std::optional<dialog::filters_t> parse_filters(PyObject *obj) noexcept
 	return std::nullopt;
 }
 
-/* Call py_cb with (hresult, paths). hresult is E_ABORT when aborted on shutdown
- * and HRESULT_FROM_WIN32(ERROR_CANCELLED) when dismissed.
- */
-static void call_dialog_cb(PyObject *py_cb, const dialog::result_t& result)
+/* Call py_cb with (status, paths, error) */
+static void call_dialog_cb(PyObject *py_cb, const window_t::paths_t& result)
 {
 	py::interp_view_t py;
 	if (!py)
@@ -67,9 +62,8 @@ static void call_dialog_cb(PyObject *py_cb, const dialog::result_t& result)
 	PyObject *paths = PyList_New(0);
 	if (paths && result) {
 		for (const auto& p : *result) {
-			std::string u = wstr_to_utf8(p);
 			PyObject *s = PyUnicode_FromStringAndSize(
-				u.data(), static_cast<Py_ssize_t>(u.size()));
+				p.data(), static_cast<Py_ssize_t>(p.size()));
 			if (s) {
 				PyList_Append(paths, s);
 				Py_DECREF(s);
@@ -77,31 +71,28 @@ static void call_dialog_cb(PyObject *py_cb, const dialog::result_t& result)
 		}
 	}
 	if (paths) {
-		HRESULT hr = result ? S_OK : result.error();
-		PyObject *args = Py_BuildValue("(kN)",
-			static_cast<unsigned long>(hr), paths);
-		py::invoke(py_cb, args);
+		int status = result ? 0 : result.error().code;
+		const char *msg = result ? "" : result.error().msg.c_str();
+		py::invoke(py_cb, Py_BuildValue("(iNs)", status, paths, msg));
 	} else {
 		PyErr_WriteUnraisable(py_cb);
 	}
 }
 
-/* Show dialog modally on the window's UI thread and call py_cb with its result.
- */
-static void show_dialog(PyObject *self, dialog::show_t show, PyObject *py_cb)
+/* Run show on the UI thread and call py_cb with its result */
+static void show_dialog(window_t *w,
+	std::function<window_t::paths_t(void)> show, PyObject *py_cb)
 {
-	HWND hwnd = reinterpret_cast<WindowObject *>(self)->window->hwnd();
 	std::shared_ptr<PyObject> py_cb_ref = py::keep(py_cb);
 
 	try {
-		defer_call(hwnd,
-			[hwnd, show = std::move(show), py_cb_ref](void) {
-				call_dialog_cb(py_cb_ref.get(), show(hwnd));
-			}
-		);
+		w->defer([show = std::move(show), py_cb_ref](void) {
+			call_dialog_cb(py_cb_ref.get(), show());
+		});
 	} catch (...) {
-		/* the post failed (window gone); teardown is under way */
-		call_dialog_cb(py_cb, std::unexpected(E_ABORT));
+		/* the window is gone; teardown is under way */
+		call_dialog_cb(py_cb, std::unexpected(op_error_t{
+			op_error_t::ABORTED, "the window is closed" }));
 	}
 }
 
@@ -112,11 +103,11 @@ static PyObject *py_set_title(PyObject *self, PyObject *args)
 		return nullptr;
 	window_t *w = reinterpret_cast<WindowObject *>(self)->window;
 	try {
-		defer_call(w->hwnd(), [w, wtitle = utf8_to_wstr(title)](void) {
-			w->set_title(wtitle);
+		w->defer([w, title = std::string(title)](void) {
+			w->set_title(title);
 		});
 	} catch (...) {
-		/* the post failed (window gone); teardown is under way */
+		/* the window is gone; teardown is under way */
 	}
 	Py_RETURN_NONE;
 }
@@ -125,9 +116,9 @@ static PyObject *py_hide(PyObject *self, PyObject *)
 {
 	window_t *w = reinterpret_cast<WindowObject *>(self)->window;
 	try {
-		defer_call(w->hwnd(), [w](void) { w->hide(); });
+		w->defer([w](void) { w->hide(); });
 	} catch (...) {
-		/* the post failed (window gone); teardown is under way */
+		/* the window is gone; teardown is under way */
 	}
 	Py_RETURN_NONE;
 }
@@ -139,13 +130,11 @@ static PyObject *py_set_theme(PyObject *self, PyObject *args)
 		return nullptr;
 	window_t *w = reinterpret_cast<WindowObject *>(self)->window;
 	try {
-		defer_call(w->hwnd(),
-			[w, wmode = utf8_to_wstr(mode)](void) mutable {
-				w->set_theme(std::move(wmode));
-			}
-		);
+		w->defer([w, mode = std::string(mode)](void) {
+			w->set_theme(mode);
+		});
 	} catch (...) {
-		/* the post failed (window gone); teardown is under way */
+		/* the window is gone; teardown is under way */
 	}
 	Py_RETURN_NONE;
 }
@@ -166,14 +155,10 @@ static PyObject *py_show_open_dialog(PyObject *self, PyObject *args)
 	if (!filters)
 		return nullptr;
 
-	try {
-		dialog::show_t show = dialog::open(multiple != 0,
-			std::move(*filters));
-		show_dialog(self, std::move(show), py_cb);
-	} catch (...) {
-		logger::error("open dialog failed");
-		call_dialog_cb(py_cb, std::unexpected(E_FAIL));
-	}
+	window_t *w = reinterpret_cast<WindowObject *>(self)->window;
+	show_dialog(w, [w, multiple, filters = std::move(*filters)](void) {
+		return w->show_open_dialog(multiple != 0, filters);
+	}, py_cb);
 	Py_RETURN_NONE;
 }
 
@@ -193,14 +178,11 @@ static PyObject *py_show_save_dialog(PyObject *self, PyObject *args)
 	if (!filters)
 		return nullptr;
 
-	try {
-		dialog::show_t show = dialog::save(utf8_to_wstr(filename),
-			std::move(*filters));
-		show_dialog(self, std::move(show), py_cb);
-	} catch (...) {
-		logger::error("save dialog failed");
-		call_dialog_cb(py_cb, std::unexpected(E_FAIL));
-	}
+	window_t *w = reinterpret_cast<WindowObject *>(self)->window;
+	show_dialog(w, [w, filename = std::string(filename),
+			filters = std::move(*filters)](void) {
+		return w->show_save_dialog(filename, filters);
+	}, py_cb);
 	Py_RETURN_NONE;
 }
 
@@ -227,7 +209,7 @@ static PyMethodDef window_methods[] = {
 
 static PyTypeObject WindowType = {
 	.ob_base = PyVarObject_HEAD_INIT(nullptr, 0)
-	.tp_name = "native.win32.Window",
+	.tp_name = "native.Window",
 	.tp_basicsize = sizeof(WindowObject),
 	.tp_flags = Py_TPFLAGS_DEFAULT,
 	.tp_doc = PyDoc_STR("Native window"),
