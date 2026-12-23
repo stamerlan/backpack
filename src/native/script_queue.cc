@@ -132,7 +132,7 @@ try {
 	cb(hr, json);
 } catch (const traced_error& e) {
 	logger::error("script callback failed: {}\nstack trace:\n{}",
-		e.what(), std::to_string(e.trace()));
+		e.what(), e.trace());
 } catch (const std::exception& e) {
 	logger::error("script callback failed: {}", e.what());
 } catch (...) {
@@ -157,7 +157,7 @@ void script_queue_t::abort(void)
 		} catch (const traced_error& e) {
 			logger::error(
 				"script callback failed: {}\nstack trace:\n{}",
-				e.what(), std::to_string(e.trace()));
+				e.what(), e.trace());
 		} catch (const std::exception& e) {
 			logger::error("script callback failed: {}", e.what());
 		} catch (...) {

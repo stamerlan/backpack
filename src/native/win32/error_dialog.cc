@@ -21,12 +21,11 @@ static HRESULT CALLBACK dialog_cb(HWND hwnd, UINT msg, WPARAM, LPARAM lp,
 /* The details keep the last 25 lines of text, at most about 2000 characters, so
  * the dialog fits on screen.
  */
-void show_fatal(const std::wstring& text, HWND owner,
-	const std::stacktrace *trace)
+void show_fatal(const std::wstring& text, HWND owner, std::string_view trace)
 {
-	if (trace && !trace->empty())
+	if (!trace.empty())
 		logger::critical("{}\nstack trace:\n{}", wstr_to_utf8(text),
-			std::to_string(*trace));
+			trace);
 	else
 		logger::critical("{}", wstr_to_utf8(text));
 

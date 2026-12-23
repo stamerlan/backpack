@@ -97,6 +97,7 @@
     <ClInclude Include="..\py\invoke.h" />
     <ClInclude Include="..\py\keep.h" />
     <ClInclude Include="..\script_queue.h" />
+    <ClInclude Include="..\traced_error.h" />
     <ClInclude Include="defer_call.h" />
     <ClInclude Include="dialog.h" />
     <ClInclude Include="error_dialog.h" />

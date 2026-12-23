@@ -3,13 +3,12 @@
 
 #include <format>
 #include <memory>
-#include <stacktrace>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
 #include <windows.h>
 
+#include "traced_error.h"
 #include "utf8.h"
 
 inline std::wstring get_err_str(DWORD code, DWORD lang = 0)
@@ -38,20 +37,6 @@ static inline std::string fmt_err(HRESULT hr)
 {
 	return fmt_err(static_cast<DWORD>(hr));
 }
-
-class traced_error : public std::runtime_error {
-public:
-	explicit traced_error(const std::string& msg)
-		: std::runtime_error(msg)
-		, trace_(std::stacktrace::current(1))
-	{
-	}
-
-	const std::stacktrace& trace(void) const noexcept { return trace_; }
-
-private:
-	std::stacktrace trace_;
-};
 
 /* Win32 API error (comes from GetLastError()) */
 class win32_error : public traced_error {

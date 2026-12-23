@@ -387,7 +387,7 @@ try {
 	show_fatal(msg);
 	return 1;
 } catch (const traced_error& e) {
-	show_fatal(utf8_to_wstr(e.what()), nullptr, &e.trace());
+	show_fatal(utf8_to_wstr(e.what()), nullptr, e.trace());
 	return 1;
 } catch (const std::exception& e) {
 	show_fatal(utf8_to_wstr(e.what()));

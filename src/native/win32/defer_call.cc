@@ -23,7 +23,7 @@ try {
 } catch (const traced_error& e) {
 	/* no exception may propagate out of WndProc */
 	logger::error("deferred call failed: {}\nstack trace:\n{}", e.what(),
-		std::to_string(e.trace()));
+		e.trace());
 } catch (const std::exception& e) {
 	logger::error("deferred call failed: {}", e.what());
 } catch (...) {
