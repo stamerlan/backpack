@@ -48,7 +48,7 @@ static PyMethodDef event_queue_methods[] = {
 
 static PyTypeObject EventQueueType = {
 	.ob_base = PyVarObject_HEAD_INIT(nullptr, 0)
-	.tp_name = "native.win32.EventQueue",
+	.tp_name = "native.EventQueue",
 	.tp_basicsize = sizeof(EventQueueObject),
 	.tp_flags = Py_TPFLAGS_DEFAULT,
 	.tp_doc =

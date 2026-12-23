@@ -53,7 +53,7 @@ class WebView(Protocol):
 
 
 class EventQueue(Protocol):
-    """native.win32.EventQueue over the C++ event_queue_t"""
+    """native.EventQueue over the C++ event_queue_t"""
 
     def get(self, cb: Callable[[str], None]) -> bool: ...
 

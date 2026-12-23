@@ -41,7 +41,7 @@ public:
 	 */
 	void abort(void);
 
-	/* New reference to a new Python object (native.win32.EventQueue)
+	/* New reference to a new Python object (native.EventQueue)
 	 * borrowing this queue, or nullptr with a Python error set. Requires
 	 * the GIL.
 	 */
