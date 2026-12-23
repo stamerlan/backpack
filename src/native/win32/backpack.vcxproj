@@ -74,6 +74,7 @@
   <ItemGroup>
     <ClCompile Include="..\event_queue.cc" />
     <ClCompile Include="..\py\event_queue_py.cc" />
+    <ClCompile Include="..\logger.cc" />
     <ClCompile Include="..\py\logger_py.cc" />
     <ClCompile Include="..\script_queue.cc" />
     <ClCompile Include="..\py\script_queue_py.cc" />
@@ -82,13 +83,14 @@
     <ClCompile Include="defer_call.cc" />
     <ClCompile Include="dialog.cc" />
     <ClCompile Include="error_dialog.cc" />
-    <ClCompile Include="logger.cc" />
     <ClCompile Include="main.cc" />
     <ClCompile Include="webview.cc" />
+    <ClCompile Include="win32_log_sink.cc" />
     <ClCompile Include="window.cc" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\event_queue.h" />
+    <ClInclude Include="..\log_sink.h" />
     <ClInclude Include="..\logger.h" />
     <ClInclude Include="..\py\config.h" />
     <ClInclude Include="..\py\interp_view.h" />
@@ -101,6 +103,7 @@
     <ClInclude Include="resource.h" />
     <ClInclude Include="utf8.h" />
     <ClInclude Include="webview.h" />
+    <ClInclude Include="win32_log_sink.h" />
     <ClInclude Include="window.h" />
     <ClInclude Include="winerr.h" />
   </ItemGroup>

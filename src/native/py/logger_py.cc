@@ -50,7 +50,7 @@ static PyGetSetDef logger_getset[] = {
 
 static PyTypeObject LoggerType = {
 	.ob_base = PyVarObject_HEAD_INIT(nullptr, 0)
-	.tp_name = "native.win32.Logger",
+	.tp_name = "native.Logger",
 	.tp_basicsize = sizeof(LoggerObject),
 	.tp_flags = Py_TPFLAGS_DEFAULT,
 	.tp_doc = PyDoc_STR("Native log sink"),

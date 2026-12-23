@@ -3,7 +3,7 @@ from typing import Protocol
 
 
 class NativeLogger(Protocol):
-    """native.win32.Logger over the C++ logger_t"""
+    """native.Logger over the C++ logger_t"""
 
     @property
     def level(self) -> int: ...

@@ -30,7 +30,7 @@ void show_fatal(const std::wstring& text, HWND owner,
 	else
 		logger::critical("{}", wstr_to_utf8(text));
 
-	const std::wstring& log = logger::path();
+	std::wstring log = utf8_to_wstr(logger::path());
 	std::wstring body = text;
 	while (!body.empty() && (body.back() == L'\n' || body.back() == L'\r'))
 		body.pop_back();

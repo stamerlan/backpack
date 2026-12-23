@@ -25,6 +25,13 @@
 #include "webview.h"
 #include "window.h"
 #include "winerr.h"
+#include "win32_log_sink.h"
+
+/* The real Windows version. GetVersionExW reports 6.2 to apps without a
+ * supportedOS manifest entry. Declared in the WDK only.
+ */
+extern "C" NTSYSAPI LONG NTAPI RtlGetVersion(PRTL_OSVERSIONINFOW info);
+#pragma comment(lib, "ntdll.lib")
 
 struct app_t {
 	window_t window;
@@ -39,7 +46,7 @@ struct app_t {
 
 using py_ref = std::unique_ptr<PyObject, decltype(&Py_DecRef)>;
 
-static std::wstring get_module_dir(void)
+static std::wstring get_module_path(void)
 {
 	std::wstring path(MAX_PATH, L'\0');
 	for (;;) {
@@ -53,9 +60,6 @@ static std::wstring get_module_dir(void)
 		}
 		path.resize(path_size * 2);
 	}
-	size_t slash = path.find_last_of(L"\\/");
-	if (slash != std::wstring::npos)
-		path.resize(slash);
 	return path;
 }
 
@@ -242,6 +246,18 @@ static void setup_logger(void)
  */
 static int run(int argc, LPWSTR *argv, const std::wstring& url)
 try {
+	std::wstring exe = get_module_path();
+	std::wstring app_dir = exe.substr(0, exe.find_last_of(L"\\/"));
+
+	RTL_OSVERSIONINFOW ver = {};
+	ver.dwOSVersionInfoSize = sizeof(ver);
+	RtlGetVersion(&ver);
+
+	logger::info("{} (pid {})", wstr_to_utf8(exe), GetCurrentProcessId());
+	logger::info("command line: {}", wstr_to_utf8(GetCommandLineW()));
+	logger::info("Windows {}.{}.{}", ver.dwMajorVersion,
+		ver.dwMinorVersion, ver.dwBuildNumber);
+
 	HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 	if (FAILED(hr))
 		throw win32_error(hr, "CoInitializeEx() failed");
@@ -274,7 +290,6 @@ try {
 		throw win32_error("CreateWindowExW() failed");
 	logger::debug("window ready");
 
-	std::wstring app_dir = get_module_dir();
 	std::wstring assets_dir = app_dir + L"\\assets";
 
 	app_t app(hwnd, atom, url, assets_dir);
@@ -403,7 +418,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 			url = argv.get()[i + 1];
 	}
 
-	logger::open(level);
+	logger::open(level, std::make_unique<win32_log_sink_t>());
 	int rc = run(argc, argv.get(), url);
 	logger::info("exit code {}", rc);
 	logger::close();

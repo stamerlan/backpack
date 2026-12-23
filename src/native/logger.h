@@ -3,13 +3,14 @@
 
 #include <chrono>
 #include <format>
+#include <memory>
 #include <mutex>
 #include <source_location>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include <windows.h>
+#include "log_sink.h"
 
 typedef struct _object PyObject;
 
@@ -43,11 +44,16 @@ public:
 
 	static logger_t& instance(void) noexcept;
 
-	static void open(int level) noexcept;
+	/* Start logging records of level and above to sink */
+	static void open(int level, std::unique_ptr<log_sink_t> sink) noexcept;
 	static void close(void) noexcept;
 	static int level(void) noexcept;
 	static bool enabled(int level) noexcept;
-	static const std::wstring& path(void) noexcept;
+
+	/* Log file path in UTF-8, empty when there is no log file. Valid after
+	 * close().
+	 */
+	static const std::string& path(void) noexcept;
 
 	/* Format and write one record. Thread safe. name/func/msg are
 	 * UTF-8.
@@ -107,23 +113,17 @@ public:
 		log(CRITICAL_LEVEL, f, std::forward<Args>(args)...);
 	}
 
-	/* New reference to a new Python object (native.win32.Logger)
+	/* New reference to a new Python object (native.Logger)
 	 * borrowing this logger, or nullptr with a Python error set. Requires
 	 * the GIL.
 	 */
 	PyObject *to_py(void);
 
 private:
-	/* Output callbacks. An output that is not open uses the *_none
-	 * pair.
-	 */
-	using write_fn = void (*)(HANDLE h, const std::string& s);
-	using close_fn = void (*)(HANDLE h);
+	logger_t(void) = default;
+	~logger_t(void) = default;
 
-	logger_t(void) noexcept;
-	~logger_t(void);
-
-	void do_open(int level) noexcept;
+	void do_open(int level, std::unique_ptr<log_sink_t> out) noexcept;
 	void do_close(void) noexcept;
 	void write_line(int level, std::string_view source,
 		std::string_view msg) noexcept;
@@ -131,19 +131,8 @@ private:
 	std::mutex mut;
 	int logger_level = INFO_LEVEL;
 
-	/* log file */
-	HANDLE file = INVALID_HANDLE_VALUE;
-	write_fn file_write;
-	close_fn file_close;
-	std::wstring log_path;
-
-	/* Terminal handle.
-	 * The handle might be a redirected or inherited stderr (not ours to
-	 * close), or CONOUT$ of the parent console
-	 */
-	HANDLE term = INVALID_HANDLE_VALUE;
-	write_fn term_write;
-	close_fn term_close;
+	std::unique_ptr<log_sink_t> sink;	/* null when closed */
+	std::string log_path;
 
 	/* process creation on the monotonic clock, for the elapsed field */
 	std::chrono::steady_clock::time_point start_tp;
