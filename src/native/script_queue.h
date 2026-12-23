@@ -1,35 +1,36 @@
 #ifndef SCRIPT_QUEUE_H
 #define SCRIPT_QUEUE_H
 
+#include <cstdint>
+#include <expected>
 #include <functional>
 #include <map>
 #include <mutex>
 #include <string>
 
-#include <windows.h>
-
-#include "win32_webview.h"
+#include "op_error.h"
+#include "webview.h"
+#include "window.h"
 
 typedef struct _object PyObject;
 
 class script_queue_t {
 public:
-	/* Result of a script.
+	/* Result of a script: the settled value as UTF-8 JSON. If JS code
+	 * throws or rejects, it's a pywebviewJavascriptError420 JSON object
+	 * (same as pywebview).
 	 *
-	 * hresult:
-	 *   - S_OK: the script's value settled, then string contains it as
-	 *     JSON. If JS code throws or rejects, a pywebviewJavascriptError420
-	 *     JSON object is returned (same as pywebview).
-	 *   - E_ABORT: queue was aborted or the webview is gone. String
-	 *     argument is empty.
-	 *   - Any other failure the call never started or failed in flight.
+	 * Error codes:
+	 *   - ABORTED: queue was aborted or the webview is gone.
+	 *   - Any other: the call never started or failed in flight.
 	 */
-	using callback_t = std::function<void(HRESULT, const std::wstring&)>;
+	using result_t = std::expected<std::string, op_error_t>;
+	using callback_t = std::function<void(const result_t&)>;
 
-	/* Scripts run through webview on the UI thread that owns hwnd.
-	 * Both must outlive the queue.
+	/* Scripts run through view on the UI thread of window. Both must
+	 * outlive the queue.
 	 */
-	script_queue_t(HWND hwnd, win32_webview_t& view);
+	script_queue_t(window_t& window, webview_t& view);
 	~script_queue_t(void) = default;
 
 	script_queue_t(const script_queue_t&) = delete;
@@ -41,7 +42,7 @@ public:
 	 * calling thread when the UI thread is gone). Returns false without
 	 * queuing or firing cb after abort().
 	 */
-	bool exec_script(const std::wstring& script, callback_t cb);
+	bool exec_script(const std::string& script, callback_t cb);
 
 	/* Settle a script with the result message its wrapper posted.
 	 *
@@ -49,17 +50,16 @@ public:
 	 * when the script is already settled or aborted and the result is
 	 * dropped).
 	 */
-	bool process_cpl_msg(const std::wstring& msg);
+	bool process_cpl_msg(const std::string& msg);
 
 	/* Settle script by ID. The script callback is executed in current
 	 * thread.
 	 *
 	 * If the script ID is already settled or aborted - does nothing.
 	 */
-	void settle_script(uint64_t id, HRESULT hr,
-		const std::wstring& json) noexcept;
+	void settle_script(uint64_t id, const result_t& result) noexcept;
 
-	/* Abort pending scripts with E_ABORT and reject further exec_script()
+	/* Abort pending scripts with ABORTED and reject further exec_script()
 	 * calls. A script not started yet never runs (a script about to start
 	 * might still start after abort returns). Already started may execute,
 	 * their results are dropped (exactly one callback call per
@@ -70,15 +70,15 @@ public:
 	 */
 	void abort(void);
 
-	/* New reference to a new Python object (native.win32.ScriptQueue)
+	/* New reference to a new Python object (native.ScriptQueue)
 	 * borrowing this queue, or nullptr with a Python error set. Requires
 	 * the GIL.
 	 */
 	PyObject *to_py(void);
 
 private:
-	HWND hwnd;
-	win32_webview_t& view;
+	window_t& window;
+	webview_t& view;
 
 	mutable std::mutex mut;
 	std::map<uint64_t, callback_t> cb_map;

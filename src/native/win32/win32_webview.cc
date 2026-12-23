@@ -5,6 +5,7 @@
 #include "defer_call.h"
 #include "logger.h"
 #include "utf8.h"
+#include "winerr.h"
 
 /* A string the webview allocated, freed even when a copy of it throws */
 using co_str = std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)>;
@@ -68,23 +69,32 @@ void win32_webview_t::close(void)
 		on_closed();
 }
 
-HRESULT win32_webview_t::execute_script(const std::wstring& script,
-	std::function<void(HRESULT)> cb
-)
+void win32_webview_t::execute_script(const std::string& script,
+	std::function<void(const op_error_t&)> on_error)
 {
-	if (!core)
-		return E_ABORT;
+	if (!core) {
+		on_error({ op_error_t::ABORTED, "the webview is closed" });
+		return;
+	}
 
-	return core->ExecuteScript(
-		script.c_str(),
+	HRESULT hr = core->ExecuteScript(
+		utf8_to_wstr(script).c_str(),
 		Microsoft::WRL::Callback<
 			ICoreWebView2ExecuteScriptCompletedHandler
 		>(
-			[cb = std::move(cb)] (HRESULT hr, LPCWSTR) -> HRESULT {
-				cb(hr);
+			[on_error] (HRESULT hr, LPCWSTR) -> HRESULT {
+				if (FAILED(hr))
+					on_error(to_op_error(hr));
 				return S_OK;
 			}
 		).Get());
+	if (FAILED(hr))
+		on_error(to_op_error(hr));
+}
+
+const char *win32_webview_t::post_func(void) const noexcept
+{
+	return "window.chrome.webview.postMessage";
 }
 
 HRESULT win32_webview_t::on_env_created(HRESULT hr, ICoreWebView2Environment *e)
@@ -288,7 +298,7 @@ HRESULT win32_webview_t::on_web_msg_received(
 		if (SUCCEEDED(args->TryGetWebMessageAsString(&raw)) && raw) {
 			co_str msg(raw, CoTaskMemFree);
 			if (on_str_msg)
-				on_str_msg(msg.get());
+				on_str_msg(wstr_to_utf8(msg.get()));
 			return S_OK;
 		}
 

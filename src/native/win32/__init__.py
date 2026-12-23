@@ -27,10 +27,6 @@ logger = logging.getLogger(__name__)
 ABORTED = 1  # the app shuts down
 CANCELLED = 2  # the user dismissed the dialog
 
-# HRESULT values the script queue reports, as unsigned ints
-E_ABORT = 0x80004004
-FAILED_BIT = 0x80000000
-
 
 class Window(Protocol):
     """native.Window over the C++ window_t"""
@@ -62,7 +58,7 @@ class EventQueue(Protocol):
 
 
 class ScriptQueue(Protocol):
-    """native.win32.ScriptQueue over the C++ script_queue_t"""
+    """native.ScriptQueue over the C++ script_queue_t"""
 
     def exec_script(
         self, script: str, cb: Callable[[int, str], None]
@@ -134,17 +130,17 @@ class WinAppHost:
         if call.fut.done():
             return call.fut
 
-        def on_done(hresult: int, payload: str) -> None:
+        def on_done(status: int, payload: str) -> None:
             # Settled from the script queue when the call completes. Success
             # carries the raw JSON result - a value, or a
-            # pywebviewJavascriptError420 object on a throw; E_ABORT means
-            # the call was aborted (the webview is gone).
-            if hresult == E_ABORT:
+            # pywebviewJavascriptError420 object on a throw; ABORTED means
+            # the webview is gone. A failure carries the error text.
+            if status == ABORTED:
                 call.fut.cancel()
                 return
-            if hresult & FAILED_BIT:
+            if status:
                 call.set_exception(
-                    OSError(0, "script failed to run", None, hresult))
+                    OSError(f"script failed to run: {payload}"))
                 return
             try:
                 result = json.loads(payload) if payload else None

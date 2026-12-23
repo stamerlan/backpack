@@ -1,73 +1,73 @@
 #include "script_queue.h"
-#include <cwchar>
+#include <cstdlib>
 #include <utility>
-#include "defer_call.h"
 #include "logger.h"
-#include "winerr.h"
+#include "traced_error.h"
 
 /* a script result message is "script_cb:<id>:<json>" */
-static const std::wstring msg_prefix = L"script_cb:";
+static const std::string msg_prefix = "script_cb:";
 
 /* turn a JS throw into a pywebviewJavascriptError420 object, the same shape
  * as pywebview uses
  */
-static std::wstring wrap_script(const std::wstring& script, uint64_t id)
+static std::string wrap_script(const std::string& script, uint64_t id,
+	const std::string& post_func)
 {
 	return
-		L"(function () {\n"
-		L"  var to_error = function (e) {\n"
-		L"    var err = {\n"
-		L"      name: e && e.name,\n"
-		L"      pywebviewJavascriptError420: true\n"
-		L"    };\n"
-		L"    if (e)\n"
-		L"      Object.getOwnPropertyNames(e).forEach(function (k) {\n"
-		L"        err[k] = e[k];\n"
-		L"      });\n"
-		L"    return err;\n"
-		L"  };\n"
-		L"  var post = function (v) {\n"
-		L"    var json;\n"
-		L"    try {\n"
-		L"      json = JSON.stringify(v === undefined ? null : v);\n"
-		L"    } catch (e) {\n"
-		L"      try {\n"
-		L"        json = JSON.stringify(to_error(e));\n"
-		L"      } catch (e2) {\n"
-		L"        json = '{\"pywebviewJavascriptError420\":true}';\n"
-		L"      }\n"
-		L"    }\n"
-		L"    window.chrome.webview.postMessage(\"" + msg_prefix
-			+ std::to_wstring(id) + L":\" + json);\n"
-		L"  };\n"
-		L"  try {\n"
-		L"    Promise.resolve(" + script + L")\n"
-		L"      .then(post, function (e) { post(to_error(e)); });\n"
-		L"  } catch (e) {\n"
-		L"    post(to_error(e));\n"
-		L"  }\n"
-		L"})()";
+		"(function () {\n"
+		"  var to_error = function (e) {\n"
+		"    var err = {\n"
+		"      name: e && e.name,\n"
+		"      pywebviewJavascriptError420: true\n"
+		"    };\n"
+		"    if (e)\n"
+		"      Object.getOwnPropertyNames(e).forEach(function (k) {\n"
+		"        err[k] = e[k];\n"
+		"      });\n"
+		"    return err;\n"
+		"  };\n"
+		"  var post = function (v) {\n"
+		"    var json;\n"
+		"    try {\n"
+		"      json = JSON.stringify(v === undefined ? null : v);\n"
+		"    } catch (e) {\n"
+		"      try {\n"
+		"        json = JSON.stringify(to_error(e));\n"
+		"      } catch (e2) {\n"
+		"        json = '{\"pywebviewJavascriptError420\":true}';\n"
+		"      }\n"
+		"    }\n"
+		"    " + post_func + "(\"" + msg_prefix
+			+ std::to_string(id) + ":\" + json);\n"
+		"  };\n"
+		"  try {\n"
+		"    Promise.resolve(" + script + ")\n"
+		"      .then(post, function (e) { post(to_error(e)); });\n"
+		"  } catch (e) {\n"
+		"    post(to_error(e));\n"
+		"  }\n"
+		"})()";
 }
 
-bool script_queue_t::process_cpl_msg(const std::wstring& msg)
+bool script_queue_t::process_cpl_msg(const std::string& msg)
 {
 	if (!msg.starts_with(msg_prefix))
 		return false;
-	const wchar_t *num = msg.c_str() + msg_prefix.size();
-	wchar_t *end;
-	uint64_t id = wcstoull(num, &end, 10);
-	if (end == num || *end != L':')
+	const char *num = msg.c_str() + msg_prefix.size();
+	char *end;
+	uint64_t id = std::strtoull(num, &end, 10);
+	if (end == num || *end != ':')
 		return false;
-	settle_script(id, S_OK, end + 1);
+	settle_script(id, std::string(end + 1));
 	return true;
 }
 
-script_queue_t::script_queue_t(HWND hwnd, win32_webview_t& view)
-	: hwnd(hwnd), view(view)
+script_queue_t::script_queue_t(window_t& window, webview_t& view)
+	: window(window), view(view)
 {
 }
 
-bool script_queue_t::exec_script(const std::wstring& script, callback_t cb)
+bool script_queue_t::exec_script(const std::string& script, callback_t cb)
 {
 	uint64_t id;
 	{
@@ -79,9 +79,8 @@ bool script_queue_t::exec_script(const std::wstring& script, callback_t cb)
 	}
 
 	try {
-		defer_call(hwnd, [this, js = wrap_script(script, id), id] {
-			HRESULT hr;
-
+		std::string js = wrap_script(script, id, view.post_func());
+		window.defer([this, js = std::move(js), id] {
 			{
 				std::lock_guard lock(mut);
 				if (!cb_map.contains(id))
@@ -89,29 +88,26 @@ bool script_queue_t::exec_script(const std::wstring& script, callback_t cb)
 			}
 
 			try {
-				hr = view.execute_script(js,
-					[this, id](HRESULT hr) {
-						if (SUCCEEDED(hr))
-							return;
-						settle_script(id, hr, {});
+				view.execute_script(js,
+					[this, id](const op_error_t& err) {
+						settle_script(id,
+							std::unexpected(err));
 					}
 				);
-			} catch (...) {
-				hr = E_FAIL;
+			} catch (const std::exception& e) {
+				settle_script(id, std::unexpected(op_error_t{
+					op_error_t::FAILED, e.what() }));
 			}
-
-			if (FAILED(hr))
-				settle_script(id, hr, {});
 		});
 	} catch (...) {
-		/* the post failed (window gone) */
+		/* the window is gone */
 		abort();
 	}
 	return true;
 }
 
-void script_queue_t::settle_script(uint64_t id, HRESULT hr,
-	const std::wstring& json) noexcept
+void script_queue_t::settle_script(uint64_t id,
+	const result_t& result) noexcept
 try {
 	callback_t cb;
 
@@ -126,10 +122,10 @@ try {
 		cb_map.erase(cb_it);
 	}
 
-	if (FAILED(hr) && hr != E_ABORT)
-		logger::error("script failed: {}", fmt_err(hr));
+	if (!result && result.error().code != op_error_t::ABORTED)
+		logger::error("script failed: {}", result.error().msg);
 
-	cb(hr, json);
+	cb(result);
 } catch (const traced_error& e) {
 	logger::error("script callback failed: {}\nstack trace:\n{}",
 		e.what(), e.trace());
@@ -153,7 +149,8 @@ void script_queue_t::abort(void)
 
 	for (auto const& [id, cb] : abort_map) {
 		try {
-			cb(E_ABORT, {});
+			cb(std::unexpected(op_error_t{
+				op_error_t::ABORTED, "script aborted" }));
 		} catch (const traced_error& e) {
 			logger::error(
 				"script callback failed: {}\nstack trace:\n{}",

@@ -16,8 +16,8 @@ public:
 	/* A non-string message the frontend posted, as UTF-8 JSON. */
 	std::function<void(std::string json)> on_msg;
 
-	/* A string message the frontend posted. */
-	std::function<void(std::wstring msg)> on_str_msg;
+	/* A string message the frontend posted, in UTF-8. */
+	std::function<void(std::string msg)> on_str_msg;
 
 	/* A navigation finished. ok is false when it failed; web_error is the
 	 * failure reason (COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN on success) and
@@ -61,15 +61,9 @@ public:
 	 */
 	void close(void) override;
 
-	/* Run one script in the frontend and call cb. Returns the HRESULT of
-	 * starting the call: on a success return cb fires later (from the UI
-	 * thread) with the HRESULT of running the script. On a failure return
-	 * the call never started and cb is not invoked. Returns E_ABORT when
-	 * the core webview is gone. Must run on the UI thread that owns the
-	 * webview.
-	 */
-	HRESULT execute_script(const std::wstring& script,
-		std::function<void(HRESULT)> cb);
+	void execute_script(const std::string& script,
+		std::function<void(const op_error_t&)> on_error) override;
+	const char *post_func(void) const noexcept override;
 
 private:
 	HRESULT on_env_created(HRESULT hr, ICoreWebView2Environment *e);

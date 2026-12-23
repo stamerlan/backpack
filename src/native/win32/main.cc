@@ -143,7 +143,7 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT m, WPARAM wp, LPARAM lp)
 
 app_t::app_t(HWND hwnd, ATOM atom, std::wstring url, std::wstring assets)
 	: window(hwnd, atom),
-	script_q(hwnd, webview),
+	script_q(window, webview),
 	url(std::move(url))
 {
 	SetWindowLongPtrW(hwnd, GWLP_USERDATA,
@@ -163,7 +163,7 @@ app_t::app_t(HWND hwnd, ATOM atom, std::wstring url, std::wstring assets)
 		event_q.abort();
 	};
 	/* the script queue posts each script result as a string message */
-	webview.on_str_msg = [this](std::wstring msg) {
+	webview.on_str_msg = [this](std::string msg) {
 		script_q.process_cpl_msg(msg);
 	};
 	webview.on_msg = [this](std::string json) {
