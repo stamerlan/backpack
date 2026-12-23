@@ -12,8 +12,9 @@ builds and test runs stay fast; it is wiped by ``clean`` with the rest of
 create your own (e.g. ``.venv`` at the repo root); the build never touches it.
 
 Build the frontend and message catalogs once so the app has assets to load. Node
-packages and the compiled UI land under ``bin/``. On Windows this also builds
-the native app, which requires ``msvc``::
+packages and the compiled UI land under ``bin/``. This also builds the native
+app, which requires ``msvc`` on Windows and the Xcode command line tools on
+macOS::
 
     build.bat        # Windows
     sh build.sh      # macOS
@@ -23,19 +24,20 @@ Development
 
 Use two terminals. The first serves the frontend with hot reload::
 
-    dev.bat
+    dev.bat                                                       # Windows
+    npm --prefix bin exec -- vite --config src/ui/vite.config.ts  # macOS
 
-The second runs the app built by ``build.bat`` pointed at that dev server, so
-frontend edits refresh without a rebuild::
+The second runs the built app pointed at that dev server, so frontend edits
+refresh without a rebuild::
 
-    bin\windows-x64\backpack.exe --dev
+    bin\windows-x64\backpack.exe --dev                          # Windows
+    bin/macos-arm64/backpack.app/Contents/MacOS/backpack --dev      # macOS
 
 ``--dev`` takes an optional URL for a dev server other than
-``http://localhost:5173``. The app runs the Python code bundled under
-``bin/windows-x64/lib``, compiled to ``.pyc`` with the sources stripped, so
-run ``build.bat`` after Python changes. Without ``--dev`` the app loads the
-built ``bin/assets/index.html``, so run ``build.bat`` after frontend changes
-when testing that path.
+``http://localhost:5173``, ``--debug`` logs more and on macOS lets Safari
+inspect the page. The app runs the Python code bundled with it, compiled to
+``.pyc`` with the sources stripped, and without ``--dev`` its own copy of the
+frontend, so run the build script after changing them.
 
 Checks
 ------
@@ -137,10 +139,10 @@ shown; use ``sh <name>.sh`` on macOS)::
     test.bat vitest    # UI tests only
     dev.bat            # serve the frontend with hot reload (Windows only)
 
-The native ``backpack.exe`` host is Windows only and requires ``msvc`` (run from
-a Visual Studio developer prompt, or install the VS Build Tools). On macOS
-``build.sh`` builds the frontend assets and catalogs, and ``--app`` produces the
-distributable.
+The native host requires ``msvc`` on Windows (run from a Visual Studio developer
+prompt, or install the VS Build Tools) and the Xcode command line tools on
+macOS. On other systems ``build.sh`` builds the frontend assets and catalogs
+only.
 
 On Windows ARM64, the ``cryptography`` python package has no prebuilt wheels, so
 pip builds it from source with Rust, which needs OpenSSL. Use ``vcpkg`` (run
@@ -202,12 +204,12 @@ Packaging cannot cross-compile, so build on the target OS::
     build.bat --app        # Windows
     sh build.sh --app      # macOS
 
-On Windows the native ``backpack.exe`` launcher embeds CPython, so the bundle
-ships its own interpreter instead of using PyInstaller. Everything comes from
-the build's own Python, the base install behind the build venv
-(``sys.base_prefix``). Because the launcher is linked against that same
-interpreter, the bundled DLLs, extension modules, and standard library match
-its ABI. ``scripts/winbundle.py`` assembles the bundle in place under
+The native host embeds CPython, so the app ships its own interpreter. Everything
+comes from the build's own Python, the base install behind the build venv
+(``sys.base_prefix``). Because the host is linked against that same interpreter,
+the bundled libraries, extension modules, and standard library match its ABI.
+
+On Windows ``scripts/winbundle.py`` assembles the bundle in place under
 ``bin/windows-x64/`` next to ``backpack.exe``: the interpreter DLLs sit beside
 the exe, while the standard library, extension modules, the ``backpack``
 package, and its runtime dependencies (``pip install --target lib .``) all
@@ -216,7 +218,15 @@ alongside. ``build.bat`` runs this on every build, so ``backpack.exe`` runs
 straight from ``bin/windows-x64/``; ``--app`` additionally packs it into the
 versioned ``.zip`` written to ``bin/windows-x64/``.
 
-On macOS the standalone package is built with PyInstaller (installed with the
-``dev`` extras above), producing a ``backpack.app`` bundle under ``dist/``
-and the versioned ``.zip`` in ``bin/{os}-{arch}/``. Pass ``--debug`` to keep a
-console window for debugging (``sh build.sh --app --debug``).
+On macOS ``scripts/macbundle.py`` assembles ``bin/{os}-{arch}/backpack.app``:
+the standard library, extension modules, the ``backpack`` package, and its
+dependencies land under ``Contents/Resources/lib/``, next to ``assets`` and
+``locales``. The Python library and every library it or an extension module needs
+beyond those of macOS are copied to ``Contents/Frameworks/``. ``build.sh`` runs
+this on every build; ``--app`` additionally packs the app into the versioned
+``.zip``.
+
+The app requires at least the macOS version its libraries were built for. With a
+Homebrew Python that is close to the version of the build machine, a Python from
+python.org supports older ones. The signature is ad-hoc, so Gatekeeper blocks a
+copy downloaded with a browser until it is allowed in System Settings.
