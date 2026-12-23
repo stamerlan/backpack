@@ -234,8 +234,8 @@ try {
 	std::exception_ptr core_exc;
 	std::thread core_thread([&app, &core_exc] {
 		try {
-			py::run_core("native.win32", "WinAppHost", app.window,
-				app.webview, app.event_q, app.script_q);
+			py::run_core(app.window, app.webview, app.event_q,
+				app.script_q);
 		} catch (...) {
 			core_exc = std::current_exception();
 		}

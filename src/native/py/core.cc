@@ -37,9 +37,8 @@ static std::string get_py_exception(void)
  * native window, webview and queues. Returns a new reference, or nullptr with a
  * Python error set.
  */
-static PyObject *build_host(const char *module, const char *cls_name,
-	window_t& window, webview_t& webview, event_queue_t& event_q,
-	script_queue_t& script_q)
+static PyObject *build_host(window_t& window, webview_t& webview,
+	event_queue_t& event_q, script_queue_t& script_q)
 {
 	py_ref py_window(window.to_py(), Py_DecRef);
 	if (!py_window)
@@ -54,10 +53,11 @@ static PyObject *build_host(const char *module, const char *cls_name,
 	if (!py_script_q)
 		return nullptr;
 
-	py_ref mod(PyImport_ImportModule(module), Py_DecRef);
+	py_ref mod(PyImport_ImportModule("native.app_host"), Py_DecRef);
 	if (!mod)
 		return nullptr;
-	py_ref cls(PyObject_GetAttrString(mod.get(), cls_name), Py_DecRef);
+	py_ref cls(PyObject_GetAttrString(mod.get(), "NativeAppHost"),
+		Py_DecRef);
 	if (!cls)
 		return nullptr;
 
@@ -86,16 +86,15 @@ static void setup_logger(void)
 	logger::debug("python log ready");
 }
 
-void py::run_core(const char *module, const char *cls, window_t& window,
-	webview_t& webview, event_queue_t& event_q, script_queue_t& script_q)
+void py::run_core(window_t& window, webview_t& webview, event_queue_t& event_q,
+	script_queue_t& script_q)
 {
 	py::interp_view_t py;
 	if (!py)
 		throw std::runtime_error("python attach failed");
 	setup_logger();
 
-	py_ref host(build_host(module, cls, window, webview, event_q, script_q),
-		Py_DecRef);
+	py_ref host(build_host(window, webview, event_q, script_q), Py_DecRef);
 	if (!host)
 		throw std::runtime_error(get_py_exception());
 	logger::debug("app host ready");

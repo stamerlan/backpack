@@ -1,7 +1,6 @@
-"""Windows app host over the native window, webview and queue objects.
+"""App host over the native window, webview and queue objects.
 
-The native backpack.exe owns the window, the WebView2 control and the message
-loop. It injects Python objects for the window, the webview, the inbound event
+The native executable owns the window, the web view and the UI event loop. It injects Python objects for the window, the webview, the inbound event
 queue and the outbound script queue - each a native type wrapping a C++ class,
 and this host drives them into the AppHost interface Core expects. Each call
 settles a concurrent future Core bridges onto its loop, so this host keeps no
@@ -65,7 +64,7 @@ class ScriptQueue(Protocol):
     ) -> bool: ...
 
 
-class WinAppHost:
+class NativeAppHost:
     """App host backed by the native window, webview and queue objects.
 
     The native launcher injects one object per native class - the window, the
