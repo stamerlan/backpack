@@ -18,7 +18,7 @@
 #include "event_queue.h"
 #include "logger.h"
 #include "py/config.h"
-#include "py/interp_view.h"
+#include "py/core.h"
 #include "resource.h"
 #include "script_queue.h"
 #include "utf8.h"
@@ -44,8 +44,6 @@ struct app_t {
 	~app_t(void);
 };
 
-using py_ref = std::unique_ptr<PyObject, decltype(&Py_DecRef)>;
-
 static std::wstring get_module_path(void)
 {
 	std::wstring path(MAX_PATH, L'\0');
@@ -61,29 +59,6 @@ static std::wstring get_module_path(void)
 		path.resize(path_size * 2);
 	}
 	return path;
-}
-
-/* Take the raised Python exception and return it as "Type: message".
- * The caller must hold GIL.
- */
-static std::string get_py_exception(void)
-{
-	PyObject *exc = PyErr_GetRaisedException();
-	if (!exc)
-		return "unknown Python error";
-	std::string msg = Py_TYPE(exc)->tp_name;
-	if (PyObject *s = PyObject_Str(exc)) {
-		if (const char *u = PyUnicode_AsUTF8(s)) {
-			if (*u) {
-				msg += ": ";
-				msg += u;
-			}
-		}
-		Py_DECREF(s);
-	}
-	PyErr_Clear();
-	Py_DECREF(exc);
-	return msg;
 }
 
 static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT m, WPARAM wp, LPARAM lp)
@@ -183,64 +158,6 @@ app_t::~app_t(void)
 	SetWindowLongPtrW(window.hwnd(), GWLP_USERDATA, 0);
 }
 
-/* Build the Windows app host (native.win32.WinAppHost) that Core drives,
- * injecting the Python objects over the native window, webview and queues.
- * Returns a new reference, or nullptr with a Python error set.
- */
-static PyObject *build_py_app(app_t& app)
-{
-	py_ref window(app.window.to_py(), Py_DecRef);
-	if (!window)
-		return nullptr;
-	py_ref webview(app.webview.to_py(app.window), Py_DecRef);
-	if (!webview)
-		return nullptr;
-	py_ref event_q(app.event_q.to_py(), Py_DecRef);
-	if (!event_q)
-		return nullptr;
-	py_ref script_q(app.script_q.to_py(), Py_DecRef);
-	if (!script_q)
-		return nullptr;
-
-	PyObject *mod = PyImport_ImportModule("native.win32");
-	if (!mod)
-		return nullptr;
-
-	PyObject *cls = PyObject_GetAttrString(mod, "WinAppHost");
-	Py_DECREF(mod);
-
-	if (!cls)
-		return nullptr;
-
-	PyObject *py_app = PyObject_CallFunctionObjArgs(
-		cls, window.get(), webview.get(), event_q.get(), script_q.get(),
-		nullptr);
-	Py_DECREF(cls);
-
-	return py_app;
-}
-
-/* Import native.logger and call setup() */
-static void setup_logger(void)
-{
-	PyObject *py_logger = logger::instance().to_py();
-	PyObject *ret = nullptr;
-	if (py_logger) {
-		PyObject *mod = PyImport_ImportModule("native.logger");
-		if (mod) {
-			ret = PyObject_CallMethod(mod, "setup", "O", py_logger);
-			Py_DECREF(mod);
-		}
-		Py_DECREF(py_logger);
-	}
-
-	if (ret)
-		Py_DECREF(ret);
-	else
-		logger::error("py logger setup failed: {}", get_py_exception());
-	logger::debug("python log ready");
-}
-
 /* Run the app: window, webview, Python and the core thread. Returns the
  * process exit code. Fatal errors are logged and shown to the user.
  */
@@ -316,30 +233,9 @@ try {
 
 	std::exception_ptr core_exc;
 	std::thread core_thread([&app, &core_exc] {
-		py::interp_view_t py;
 		try {
-			if (!py)
-				throw std::runtime_error(
-					"python attach failed");
-			setup_logger();
-
-			py_ref pyapp(build_py_app(app), Py_DecRef);
-			if (!pyapp)
-				throw std::runtime_error(get_py_exception());
-			logger::debug("app host ready");
-
-			PyObject *core = PyImport_ImportModule("backpack");
-			if (core) {
-				PyObject *r = PyObject_CallMethod(
-					core, "main", "O", pyapp.get());
-				if (!r)
-					PyErr_Print();
-				else
-					Py_DECREF(r);
-				Py_DECREF(core);
-			} else {
-				PyErr_Print();
-			}
+			py::run_core("native.win32", "WinAppHost", app.window,
+				app.webview, app.event_q, app.script_q);
 		} catch (...) {
 			core_exc = std::current_exception();
 		}

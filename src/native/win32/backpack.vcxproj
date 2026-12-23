@@ -72,6 +72,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\py\core.cc" />
     <ClCompile Include="..\event_queue.cc" />
     <ClCompile Include="..\py\event_queue_py.cc" />
     <ClCompile Include="..\logger.cc" />
@@ -94,6 +95,7 @@
     <ClInclude Include="..\logger.h" />
     <ClInclude Include="..\op_error.h" />
     <ClInclude Include="..\py\config.h" />
+    <ClInclude Include="..\py\core.h" />
     <ClInclude Include="..\py\interp_view.h" />
     <ClInclude Include="..\py\invoke.h" />
     <ClInclude Include="..\py\keep.h" />
