@@ -24,8 +24,7 @@ def main(app: AppHost) -> None:
     logger.info(
         f"Starting {APP_NAME} {APP_VERSION} ("
         f"{sys.platform}-{platform.machine().lower()} "
-        f"python-{platform.python_version()} "
-        f"frozen:{getattr(sys, 'frozen', False)})"
+        f"python-{platform.python_version()})"
     )
 
     # The stdlib ssl module (http.client, urllib) has no usable trust store on

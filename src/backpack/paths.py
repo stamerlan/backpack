@@ -64,13 +64,10 @@ def applogs() -> Path:
 def assets_dir() -> Path:
     """Locate the bundled assets directory.
 
-    Works both for a normal run (source tree or installed wheel), where the
-    directory is looked up in the parents of this file, and for a PyInstaller
-    build, where data files are unpacked under sys._MEIPASS.
+    Works for a normal run (source tree or installed wheel) and for the native
+    app: the directory is looked up in the parents of this file.
     """
-    base = getattr(sys, "_MEIPASS", None)
-    dirs = [Path(base)] if base else Path(__file__).resolve().parents
-    for d in dirs:
+    for d in Path(__file__).resolve().parents:
         for sub in ("assets", "bin/assets"):
             assets = d / sub
             if (assets / "index.html").is_file():
@@ -80,28 +77,12 @@ def assets_dir() -> Path:
 
 def locales_dir() -> Path:
     """Locate the bundled gettext catalogs, <tag>/LC_MESSAGES within."""
-    base = getattr(sys, "_MEIPASS", None)
-    if base:
-        return Path(base) / "locales"
     for d in Path(__file__).resolve().parents:
         for sub in ("bin/locales", "locales"):
             locales = d / sub
             if locales.is_dir():
                 return locales
     return Path(__file__).resolve().parents[0] / "locales"
-
-
-def app_icon_path(name: str | None = None) -> str | None:
-    """Pick a window icon the platform backend can actually decode.
-
-    Windows loads it through System.Drawing.Icon, which reads ICO only.
-    Cocoa (NSImage), GTK (GdkPixbuf) and QT (QIcon) all read PNG, while
-    SVG needs librsvg or the QT svg plugin and fails on Cocoa.
-    """
-    if name is None:
-        name = "app.ico" if sys.platform == "win32" else "app.png"
-    icon = assets_dir() / "icons" / name
-    return str(icon) if icon.is_file() else None
 
 
 def app_settings_path() -> Path:

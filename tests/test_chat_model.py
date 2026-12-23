@@ -6,8 +6,6 @@ logic used by ask_assist, and on_change -> ui.assist.* dispatch.
 from typing import Any
 from unittest.mock import MagicMock, call
 
-import webview
-
 from backpack import model
 from backpack.model import (
     AddChat,

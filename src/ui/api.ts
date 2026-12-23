@@ -1,8 +1,8 @@
 /* Send backend calls through window.pywebview.api, serialized on action_chain
  * so one is in flight at a time and Python sees them in order. Dispatch is
- * fire-and-forget: no result comes back, so every method returns void. Both
- * hosts publish the bridge under that name - pywebview on macOS, a native shim
- * over the WebView2 web-message channel on Windows.
+ * fire-and-forget: no result comes back, so every method returns void. The
+ * native hosts publish the bridge under that name, a shim over the message
+ * channel of the web view.
  */
 interface PyWebView {
   api: { dispatch(name: string, ...args: unknown[]): Promise<unknown> };
