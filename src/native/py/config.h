@@ -2,6 +2,7 @@
 #define PY_CONFIG_H
 
 #include <Python.h>
+#include <memory>
 
 namespace py {
 
@@ -50,6 +51,23 @@ public:
 			throw status;
 	}
 
+	/* The same from strings in the filesystem encoding, UTF-8 on macOS */
+	void set_program_name(const char *name)
+	{
+		PyStatus status = PyConfig_SetBytesString(
+			&cfg, &cfg.program_name, name);
+		if (PyStatus_Exception(status))
+			throw status;
+	}
+
+	void set_home(const char *home)
+	{
+		PyStatus status = PyConfig_SetBytesString(
+			&cfg, &cfg.home, home);
+		if (PyStatus_Exception(status))
+			throw status;
+	}
+
 	/* Module executed as __main__, equivalent to the -m command line option
 	 * (the app runs "backpack").
 	 */
@@ -81,12 +99,28 @@ public:
 			throw status;
 	}
 
+	void add_module_search_path(const char *path)
+	{
+		std::unique_ptr<wchar_t, decltype(&PyMem_RawFree)> wpath(
+			Py_DecodeLocale(path, nullptr), PyMem_RawFree);
+		if (!wpath)
+			throw PyStatus_NoMemory();
+		add_module_search_path(wpath.get());
+	}
+
 	/* Interpreter sys.argv. With parse_argv zero it is passed through
 	 * unchanged; argv[0] conventionally names the running program.
 	 */
 	void set_argv(Py_ssize_t argc, wchar_t *const *argv)
 	{
 		PyStatus status = PyConfig_SetArgv(&cfg, argc, argv);
+		if (PyStatus_Exception(status))
+			throw status;
+	}
+
+	void set_argv(Py_ssize_t argc, char *const *argv)
+	{
+		PyStatus status = PyConfig_SetBytesArgv(&cfg, argc, argv);
 		if (PyStatus_Exception(status))
 			throw status;
 	}
