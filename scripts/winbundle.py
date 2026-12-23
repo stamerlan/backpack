@@ -1,19 +1,12 @@
 import argparse
-import compileall
-import hashlib
 import shutil
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
-
-def matches(stamp: Path, value: str) -> bool:
-    """True when the stamp file exists and already holds value."""
-    try:
-        return stamp.read_text(encoding="utf-8") == value
-    except OSError:
-        return False
+from bundle import (
+    STDLIB_SKIP, compile_lib, copy_resources, install_app, matches
+)
 
 
 def install_runtime(base: Path, bin: Path, lib: Path, pyver: str) -> None:
@@ -41,61 +34,9 @@ def install_runtime(base: Path, bin: Path, lib: Path, pyver: str) -> None:
         shutil.copy2(src, lib / src.name)
 
     # Standard library as plain source, sharing lib/ with third-party modules
-    # so every import resolves from a single directory. Drop the packaging and
-    # dev-only trees the app never imports at runtime
-    shutil.copytree(
-        base / "Lib", lib, dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns(
-            "site-packages", "test", "__pycache__", "idlelib", "ensurepip",
-            "venv", "pydoc_data", "tkinter", "turtledemo", "turtle.py",
-            "lib2to3"
-        )
-    )
-
-
-def prune_babel(lib: Path, locales: Path) -> None:
-    """Drop the CLDR data Babel ships for languages the app never loads.
-
-    Babel bundles locale data for every locale; keep only the app's languages
-    (plus root and en that Babel falls back to) to save tens of megabytes.
-    """
-    locale_data = lib / "babel" / "locale-data"
-    if not locale_data.is_dir():
-        return
-    langs = {"root", "en"}
-    for p in locales.iterdir():
-        if p.is_dir():
-            langs.add(p.name.split("_")[0])
-    for dat in locale_data.glob("*.dat"):
-        if dat.stem.split("_")[0] not in langs:
-            dat.unlink()
-
-
-def compile_lib(lib: Path) -> None:
-    """Compile the sources under lib/ to .pyc files and drop the sources.
-
-    Each .pyc sits beside its source, where the import system loads it
-    without the .py, so the app never compiles at startup and never writes
-    into its bundle. Sources compiled by a previous build are already gone,
-    so only what this build added gets compiled. Code objects record paths
-    relative to lib/, keeping the build machine's paths out of tracebacks.
-    """
-    # Interpreter-written caches from runs before sources were stripped
-    for cache in list(lib.rglob("__pycache__")):
-        shutil.rmtree(cache)
-    if not compileall.compile_dir(lib, quiet=1, legacy=True, force=True,
-                                  workers=0, stripdir=str(lib)):
-        sys.exit("compiling the bundled Python sources failed")
-    for src in lib.rglob("*.py"):
-        src.unlink()
-
-
-def pip_install(lib: Path, project: Path, *extra: str) -> None:
-    """Install project into lib/ with pip, without writing .pyc files."""
-    subprocess.run(
-        [sys.executable, "-m", "pip", "install", "--target", str(lib),
-         "--no-compile", *extra, str(project)],
-        check=True)
+    # so every import resolves from a single directory
+    shutil.copytree(base / "Lib", lib, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns(*STDLIB_SKIP))
 
 
 def main() -> None:
@@ -137,37 +78,9 @@ def main() -> None:
         install_runtime(base, bin, lib, pyver)
         runtime_stamp.write_text(runtime_key, encoding="utf-8")
 
-    # Deps layer, keyed on pyproject. On a change resolve and install the full
-    # tree (backpack plus its dependencies) and prune Babel; otherwise
-    # reinstall only backpack with --no-deps. --force-reinstall refreshes
-    # backpack even when the VCS-derived version string has not moved between
-    # edits, and --upgrade lets pip overwrite the existing backpack/ and
-    # dist-info under --target instead of warning and leaving the previous
-    # build in place.
-    deps_stamp = bin / ".stamp-deps"
-    deps_key = hashlib.sha256(
-        (args.project / "pyproject.toml").read_bytes()).hexdigest()
-    if not matches(deps_stamp, deps_key):
-        pip_install(lib, args.project, "--upgrade")
-        prune_babel(lib, locales)
-        deps_stamp.write_text(deps_key, encoding="utf-8")
-    else:
-        pip_install(lib, args.project, "--no-deps", "--upgrade",
-                    "--force-reinstall")
-
-    # pip leaves console-script launchers under bin/ that nothing invokes
-    shutil.rmtree(lib / "bin", ignore_errors=True)
-
+    install_app(lib, args.project, locales, bin / ".stamp-deps")
     compile_lib(lib)
-
-    # Bundled resources next to the exe. paths.py probes the backpack package
-    # parents and finds them there. Only the compiled *.mo catalogs are used
-    # at runtime
-    shutil.copytree(assets, bin / "assets", dirs_exist_ok=True)
-    for mo in locales.rglob("*.mo"):
-        dst = bin / "locales" / mo.relative_to(locales)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(mo, dst)
+    copy_resources(assets, locales, bin)
 
     if not args.archive:
         return
