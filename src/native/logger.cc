@@ -7,6 +7,21 @@
 #include <string_view>
 #include <utility>
 
+/* Function name without its signature. MSVC gives the bare name and "operator ()"
+ * for a lambda body. Clang gives the whole signature, or "-[class method:]" for
+ * an Objective-C method.
+ */
+static std::string short_name(std::string_view func)
+{
+	if (func.starts_with("-[") || func.starts_with("+["))
+		return std::string(func);
+	if (func.contains("operator()") || func.contains("operator ()"))
+		return "operator()";
+	func = func.substr(0, func.find('('));
+	func.remove_prefix(func.find_last_of(" *&") + 1);
+	return std::string(func) + "()";
+}
+
 logger_t &logger_t::instance(void) noexcept
 {
 	static logger_t instance;
@@ -120,15 +135,8 @@ try {
 	std::string_view file = loc.file_name();
 	file.remove_prefix(file.find_last_of("\\/") + 1);
 
-	/* MSVC names a lambda body "operator ()" */
-	std::string func = loc.function_name();
-	if (size_t sp = func.find(" ("); sp != std::string::npos)
-		func.erase(sp, 1);
-	if (!func.ends_with("()"))
-		func += "()";
-
-	instance().write_line(msg_level,
-		std::format("{}:{}: {}", file, loc.line(), func), msg);
+	instance().write_line(msg_level, std::format("{}:{}: {}", file,
+		loc.line(), short_name(loc.function_name())), msg);
 } catch (...) {
 	/* a log call never throws */
 }
