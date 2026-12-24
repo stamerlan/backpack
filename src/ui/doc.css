@@ -1,10 +1,6 @@
 .doc-content {
   flex: 1 1 auto;
-  /* Keep the document at least this wide so the assistant panel can never be
-   * dragged over it in panel mode. Below 900px the panel becomes a full-width
-   * overlay instead, so the document no longer has to share the row.
-   */
-  min-width: 600px;
+  min-width: var(--doc-min);
   min-height: 0;
   display: flex;
 }

@@ -5,12 +5,21 @@
 }
 
 /* The work area under the app bar: the document, and the assistant panel
- * along its right edge.
+ * along its right edge. The minimum widths are what dragging the panels
+ * leaves: always a strip of map, and beside the assistant also room for the
+ * side panel at its narrowest.
  */
 .app-body {
+  --map-min: 240px;
+  --doc-min: 600px;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: row;
   position: relative;
+}
+
+/* Too narrow for the side panel and the assistant at once. */
+.app-body.narrow {
+  --doc-min: var(--map-min);
 }

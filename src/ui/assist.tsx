@@ -38,12 +38,6 @@ import "./assist.css";
 
 const ASSIST_MIN = 300;
 const DEFAULT_WIDTH = 500;
-/* The document keeps at least this width while the panel sits beside it, so
- * dragging the handle stops here rather than squeezing the document away.
- * assist.css caps the panel with the same number. Below 900px the panel is a
- * full-width overlay, so this clamp no longer applies.
- */
-const DOC_MIN = 600;
 
 interface ChatMeta {
   id: string;
@@ -103,6 +97,7 @@ export function Assist(props: {
   const [unread, set_unread] = useState<Record<string, boolean>>({});
   const [width, set_width] = useState(DEFAULT_WIDTH);
   const [resizing, set_resizing] = useState(false);
+  const panel_ref = useRef<HTMLElement>(null);
   const active_ref = useRef("");
   /* get_model lives on the once-built assist object, so it reaches the live
    * selection and model list through refs rather than the captured state.
@@ -238,10 +233,12 @@ export function Assist(props: {
     if (!resizing)
       return;
     const on_move = (e: PointerEvent): void => {
+      /* The stylesheet caps the panel by the window width. Stop there too, so
+       * the panel does not jump wider when the window grows later.
+       */
+      const max = parseFloat(getComputedStyle(panel_ref.current!).maxWidth);
       const w = window.innerWidth - e.clientX;
-      set_width(
-        Math.max(ASSIST_MIN, Math.min(window.innerWidth - DOC_MIN, w))
-      );
+      set_width(Math.max(ASSIST_MIN, Math.min(max, w)));
     };
     const on_up = (): void => set_resizing(false);
     window.addEventListener("pointermove", on_move);
@@ -267,6 +264,7 @@ export function Assist(props: {
 
   return (
     <aside
+      ref={panel_ref}
       className={mergeClasses(
         "assist-panel",
         props.open && "open",

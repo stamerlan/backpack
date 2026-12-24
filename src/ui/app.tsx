@@ -12,19 +12,23 @@
  *   - filename: Base name of the open file, or null for a trip not saved to
  *     a file yet. The backend pushes it through the bridge.
  *   - dirty: Whether the document has unsaved changes, pushed by the backend.
- *   - panel_open: Whether the side panel is shown beside the map.
+ *   - panel_open: Whether the user wants the side panel shown. In a narrow
+ *     window the open assistant takes its place until it is closed.
  *   - assist_open: Whether the assistant panel is slid out.
  *   - theme_mode: The theme the user picked, which the backend sets through
  *     the bridge: system, light or dark.
  *   - sys_theme_dark: Whether the OS asks for a dark theme, tracked so
  *     "system" follows it without a restart.
+ *   - narrow: Whether the window is too narrow for the side panel and the
+ *     assistant at once.
  *   - locale: The last set_locale push (tag and resolved units). Holding it
  *     forces a tree re-render after i18n swaps elev_str and dist_str, so every
  *     number is redrawn in the new system.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   FluentProvider,
+  mergeClasses,
   webDarkTheme,
   webLightTheme,
 } from "@fluentui/react-components";
@@ -49,6 +53,18 @@ interface Locale {
   units: string;
 }
 
+/* Whether a media query matches, kept up to date while mounted. */
+function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback((on_change: () => void) => {
+    const list = window.matchMedia(query);
+    list.addEventListener("change", on_change);
+    return () => list.removeEventListener("change", on_change);
+  }, [query]);
+  return useSyncExternalStore(
+    subscribe, () => window.matchMedia(query).matches,
+  );
+}
+
 export function App() {
   const [menu_open, set_menu_open] = useState(false);
   const [title, set_title] = useState("");
@@ -57,21 +73,12 @@ export function App() {
   const [panel_open, set_panel_open] = useState(true);
   const [assist_open, set_assist_open] = useState(false);
   const [theme_mode, set_theme_mode] = useState<ThemeMode>("system");
-  const [sys_theme_dark, set_sys_theme_dark] = useState(
-    () => window.matchMedia("(prefers-color-scheme: dark)").matches
-  );
+  const sys_theme_dark = useMediaQuery("(prefers-color-scheme: dark)");
+  const narrow = useMediaQuery("(max-width: 1399.98px)");
   const [locale, set_locale] = useState<Locale>({
     tag: "en",
     units: "metric",
   });
-
-  /* Track the OS preference so "Follow system" reacts without a restart. */
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-color-scheme: dark)");
-    const on_change = (e: MediaQueryListEvent) => set_sys_theme_dark(e.matches);
-    query.addEventListener("change", on_change);
-    return () => query.removeEventListener("change", on_change);
-  }, []);
 
   useEffect(() => {
     window.set_theme_mode = (mode) =>
@@ -125,6 +132,8 @@ export function App() {
     return () => window.removeEventListener("set_locale", on_locale);
   }, []);
 
+  const panel_shown = panel_open && !(narrow && assist_open);
+
   const is_dark_theme = (
     theme_mode === "dark" || (theme_mode === "system" && sys_theme_dark)
   );
@@ -154,15 +163,19 @@ export function App() {
           title={title}
           filename={filename}
           dirty={dirty}
-          panel_open={panel_open}
+          panel_open={panel_shown}
           assist_open={assist_open}
           on_menu_click={() => set_menu_open(true)}
-          on_panel_toggle={() => set_panel_open((o) => !o)}
+          on_panel_toggle={() => {
+            set_panel_open(!panel_shown);
+            if (narrow)
+              set_assist_open(false);
+          }}
           on_assist_toggle={() => set_assist_open((o) => !o) }
         />
         <NotifyHost />
-        <div className="app-body">
-          <Doc panel_open={panel_open} on_title_change={set_title} />
+        <div className={mergeClasses("app-body", narrow && "narrow")}>
+          <Doc panel_open={panel_shown} on_title_change={set_title} />
           <Assist open={assist_open} />
         </div>
         <Menu open={menu_open} show_menu={set_menu_open} />

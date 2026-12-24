@@ -1,11 +1,8 @@
-/* The cap leaves a usable strip of map when the assistant takes most of the
- * window.
- */
 .side-panel {
   flex: none;
   box-sizing: border-box;
   position: relative;
-  max-width: calc(100% - 240px);
+  max-width: calc(100% - var(--map-min));
   border-right: 1px solid var(--colorNeutralStroke1);
 }
 
