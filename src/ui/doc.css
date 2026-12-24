@@ -6,20 +6,27 @@
    */
   min-width: 600px;
   min-height: 0;
-  overflow-y: auto;
-  padding: 12px;
+  display: flex;
   /* Contain Leaflet's internal z-index (panes and controls reach ~1000) in a
    * private stacking context so the map cannot paint over sibling UI.
    */
   isolation: isolate;
 }
 
+.doc-panel {
+  flex: none;
+  box-sizing: border-box;
+  width: 380px;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 1px solid var(--colorNeutralStroke1);
+}
+
 .doc-stack {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 800px;
-  margin: 0 auto;
 }
 
 .doc-route {

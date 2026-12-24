@@ -165,13 +165,43 @@ describe("document view", () => {
     expect(on_title_change).toHaveBeenLastCalledWith("");
   });
 
-  it("shows the map for an unfolded route card", async () => {
+  it("shows one map for all routes", async () => {
     const { container } = mount_host();
+    act_bridge(() => {
+      window.doc!.add_route_card("route-1", "Day 1", "", [], null);
+      window.doc!.add_route_card("route-2", "Day 2", "", [], null);
+    });
+    await screen.findByDisplayValue("Day 2");
+    expect(container.querySelectorAll(".route-map")).toHaveLength(1);
+  });
+
+  function route_color(id: string): string {
+    return document.getElementById(id)!
+      .querySelector<HTMLElement>("span[style]")!.style.backgroundColor;
+  }
+
+  it("keeps route colors when routes are moved or deleted", async () => {
+    mount_host();
+    act_bridge(() => {
+      window.doc!.add_route_card("route-1", "R1", "", [], null);
+      window.doc!.add_route_card("route-2", "R2", "", [], null);
+      window.doc!.add_route_card("route-3", "R3", "", [], null);
+    });
+    await screen.findByDisplayValue("R3");
+    const [first, second, third] =
+      ["route-1", "route-2", "route-3"].map(route_color);
+    expect(new Set([first, second, third]).size).toBe(3);
+
+    act_bridge(() => window.doc!.move_card("route-3", null));
+    act_bridge(() => window.doc!.remove_card("route-1"));
+    expect(route_color("route-2")).toBe(second);
+    expect(route_color("route-3")).toBe(third);
+
+    /* The color the deleted route had is free again. */
     act_bridge(() =>
-      window.doc!.add_route_card("route-1", "Day 1", "", [], null),
+      window.doc!.add_route_card("route-4", "R4", "", [], null),
     );
-    await screen.findByDisplayValue("Day 1");
-    expect(container.querySelector(".route-map")).toBeInTheDocument();
+    expect(route_color("route-4")).toBe(first);
   });
 
   it("adds a route card carrying its track from the backend", async () => {

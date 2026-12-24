@@ -115,7 +115,6 @@
     "slope": "Уклон"
   },
   "route_map": {
-    "resize": "Перетащите для изменения размера",
     "layer": {
       "opentopo": "OpenTopoMap",
       "osm": "OpenStreetMap",

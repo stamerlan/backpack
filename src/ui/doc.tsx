@@ -1,24 +1,29 @@
-/* The trip document: a scrolling stack of cards, the trip card first and one
- * route card per leg below it. While mounted the view publishes itself as
- * window.doc, the surface the backend pushes every change through, so the
- * methods below mirror UI in src/backpack/ui.py.
+/* The trip document: a side panel with the trip card and one card per route,
+ * next to one map that shows every route. While mounted the view publishes
+ * itself as window.doc, the surface the backend pushes every change through, so
+ * the methods below mirror the backend's UI class.
  *
  * Properties:
  *   - on_title_change: Reports the trip title so the app bar can show it.
  *
  * State:
  *   - cards: The trip card and the route cards, in display order.
- *   - tracks: Sampled points per route id, held apart from the cards so
- *     every map can draw the whole trip rather than just its own leg.
+ *   - tracks: Color and sampled points per route id, held apart from the
+ *     cards so typing in a card does not repaint the map.
+ *   - selected: Id of the route the user picked last, in a card or on the
+ *     map, or null.
+ *   - map: Handle of the map, for echoing the point under a profile cursor.
  *
  * Reordering runs through dnd-kit: a DndContext with pointer, touch and
  * keyboard sensors wraps a vertical SortableContext of the route cards, so a
  * drag started from a card's grip works the same on a mouse or a finger and
- * auto-scrolls the document when it reaches an edge.
+ * auto-scrolls the panel when it reaches an edge.
  */
 import {
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
 } from "react";
@@ -49,7 +54,15 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import api from "./api";
 import { RouteCard, type RouteStats } from "./route-card";
-import type { MapOverlay, TrackPoint } from "./route-map";
+import {
+  ROUTE_COLORS,
+  RouteMap,
+  type Coord,
+  type RouteMapApi,
+  type RouteTrack,
+  type RouteTracks,
+  type TrackPoint,
+} from "./route-map";
 import { TripCard } from "./trip-card";
 import "./doc.css";
 
@@ -70,8 +83,6 @@ interface RouteCardView {
 }
 
 type CardView = TripCardView | RouteCardView;
-
-type RouteTracks = Record<string, TrackPoint[]>;
 
 /* Everything the backend may call on window.doc. */
 export interface DocApi {
@@ -100,12 +111,6 @@ export interface DocApi {
   move_card(id: string, after_id: string | null): void;
 }
 
-/* Shared stand-ins for a route the tracks do not cover. A fresh literal per
- * render would look like new data to the map and profile effects below.
- */
-const EMPTY_TRACK: TrackPoint[] = [];
-const EMPTY_OVERLAY: MapOverlay = { polylines: [], markers: [], fit: null };
-
 const useStyles = makeStyles({
   /* Centered under the cards rather than stretched across the column. */
   add_route: {
@@ -113,43 +118,16 @@ const useStyles = makeStyles({
   },
 });
 
-/* Turn one route and the trip's tracks into a map overlay. Every route map
- * shows the whole trip: the sibling routes as dim dashed context lines, then
- * this route's own track on top, colored and capped with start and end dots.
- * The class names key into route-map.css, which paints them from Fluent
- * tokens.
+/* The color for a new route: the first of those the fewest routes have. It is
+ * picked once and kept, so reordering or deleting routes recolors nothing.
  */
-function route_overlay(route_id: string, tracks: RouteTracks): MapOverlay {
-  const overlay: MapOverlay = { polylines: [], markers: [], fit: null };
-
-  /* Context first so the own route stacks on top. */
-  for (const [id, track] of Object.entries(tracks)) {
-    if (id === route_id || track.length === 0)
-      continue;
-    overlay.polylines.push(
-      { points: track, className: "route-map-casing", weight: 9 },
-      { points: track, className: "route-map-context", weight: 6 },
-    );
-    overlay.markers.push(
-      { point: track[0]!, className: "route-map-context-dot" },
-      { point: track[track.length - 1]!, className: "route-map-context-dot" },
-    );
-  }
-
-  const own = tracks[route_id] ?? [];
-  if (own.length === 0)
-    return overlay;
-
-  overlay.polylines.push(
-    { points: own, className: "route-map-casing", weight: 9 },
-    { points: own, className: "route-map-line", weight: 6 },
+function pick_color(tracks: RouteTracks): string {
+  const used = Object.values(tracks).map((track) => track.color);
+  const count = (color: string): number =>
+    used.filter((other) => other === color).length;
+  return ROUTE_COLORS.reduce((best, color) =>
+    count(color) < count(best) ? color : best
   );
-  overlay.markers.push(
-    { point: own[0]!, className: "route-map-start" },
-    { point: own[own.length - 1]!, className: "route-map-end" },
-  );
-  overlay.fit = own;
-  return overlay;
 }
 
 /* Reorder the moment the pointer moves into a neighbour card, instead of
@@ -170,8 +148,10 @@ const track_pointer: CollisionDetection = (args) => {
  */
 function SortableRoute(props: {
   card: RouteCardView;
-  track: TrackPoint[];
-  overlay: MapOverlay;
+  track: RouteTrack;
+  selected: boolean;
+  on_select: (id: string) => void;
+  on_hover: (point: Coord | null) => void;
   on_change: (title: string, notes: string) => void;
   on_remove: (id: string) => void;
 }) {
@@ -187,27 +167,33 @@ function SortableRoute(props: {
   /* Translate only, never the scaleX/scaleY dnd-kit also packs into the
    * transform: with folded and expanded cards differing in height, scaling
    * would squash the lifted card to the size of whichever card it hovers.
+   * Vertical only, so a drag cannot scroll the panel sideways.
    */
   const style = {
-    transform: CSS.Translate.toString(transform),
+    transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
     transition,
   };
   return (
     <div
       ref={setNodeRef}
+      id={props.card.id}
       style={style}
       className={mergeClasses("doc-route", isDragging && "dragging")}
+      onClick={() => props.on_select(props.card.id)}
+      onFocus={() => props.on_select(props.card.id)}
     >
       <RouteCard
         id={props.card.id}
         title={props.card.title}
         notes={props.card.notes}
         stats={props.card.stats}
-        track={props.track}
-        overlay={props.overlay}
+        track={props.track.points}
+        color={props.track.color}
+        selected={props.selected}
         route_loading={props.card.route_loading}
         on_change={props.on_change}
         on_remove={props.on_remove}
+        on_hover={props.on_hover}
         grip_ref={setActivatorNodeRef}
         grip_props={{ ...attributes, ...listeners } as
           ButtonHTMLAttributes<HTMLButtonElement>}
@@ -223,6 +209,8 @@ export function Doc(props: {
   const styles = useStyles();
   const [cards, set_cards] = useState<CardView[]>([]);
   const [tracks, set_tracks] = useState<RouteTracks>({});
+  const [selected, set_selected] = useState<string | null>(null);
+  const map = useRef<RouteMapApi>(null);
 
   /* A small distance gate lets a plain tap on the grip fall through as a
    * click, so a drag only starts once the pointer or finger actually moves.
@@ -242,6 +230,8 @@ export function Doc(props: {
     clear() {
       set_cards([]);
       set_tracks({});
+      set_selected(null);
+      map.current?.set_hover(null);
     },
     add_trip_card(id, title, notes) {
       set_cards((all) => [...all, { id, kind: "trip", title, notes }]);
@@ -263,7 +253,9 @@ export function Doc(props: {
         ...all,
         { id, kind: "route", title, notes, stats, route_loading: false },
       ]);
-      set_tracks((all) => ({ ...all, [id]: track }));
+      set_tracks((all) => ({
+        ...all, [id]: { color: pick_color(all), points: track },
+      }));
     },
     set_route_loading(id, loading) {
       set_cards((all) => all.map((card) =>
@@ -278,6 +270,8 @@ export function Doc(props: {
         const { [id]: _removed, ...rest } = all;
         return rest;
       });
+      /* A chart removed under the cursor never reports it leaving. */
+      map.current?.set_hover(null);
     },
     move_card(id, after_id) {
       set_cards((all) => {
@@ -313,13 +307,11 @@ export function Doc(props: {
     on_title_change(trip_title);
   }, [on_title_change, trip_title]);
 
-  /* RouteMap refits its bounds whenever the overlay it is given changes, so
-   * building one per render would throw away the user's pan and zoom on every
-   * keystroke. Cache them until a track actually moves.
-   */
-  const overlays = useMemo(() => Object.fromEntries(
-    Object.keys(tracks).map((id) => [id, route_overlay(id, tracks)])
-  ), [tracks]);
+  /* Kept stable, because the map repaints when it changes. */
+  const select_on_map = useCallback((id: string): void => {
+    set_selected(id);
+    document.getElementById(id)?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   const route_ids = cards
     .filter((card) => card.kind === "route")
@@ -346,54 +338,64 @@ export function Doc(props: {
 
   return (
     <main className="doc-content">
-      <DndContext
-        sensors={sensors}
-        collisionDetection={track_pointer}
-        onDragEnd={on_drag_end}
-      >
-        <div className="doc-stack">
-          <SortableContext
-            items={route_ids}
-            strategy={verticalListSortingStrategy}
-          >
-            {cards.map((card) => {
-              switch (card.kind) {
-                case "trip":
-                  return (
-                    <TripCard
-                      key={card.id}
-                      id={card.id}
-                      title={card.title}
-                      notes={card.notes}
-                      on_change={(title, notes) =>
-                        doc.set_trip_card(title, notes)}
-                    />
-                  );
-                case "route":
-                  return (
-                    <SortableRoute
-                      key={card.id}
-                      card={card}
-                      track={tracks[card.id] ?? EMPTY_TRACK}
-                      overlay={overlays[card.id] ?? EMPTY_OVERLAY}
-                      on_change={(title, notes) =>
-                        doc.set_route_card(card.id, title, notes)}
-                      on_remove={(id) => doc.remove_card(id)}
-                    />
-                  );
-                default:
-                  return null;
-              }
-            })}
-          </SortableContext>
-          <Button
-            className={styles.add_route}
-            onClick={() => { void api.add_route(); }}
-          >
-            + {t("doc.add_route")}
-          </Button>
-        </div>
-      </DndContext>
+      <div className="doc-panel">
+        <DndContext
+          sensors={sensors}
+          collisionDetection={track_pointer}
+          onDragEnd={on_drag_end}
+        >
+          <div className="doc-stack">
+            <SortableContext
+              items={route_ids}
+              strategy={verticalListSortingStrategy}
+            >
+              {cards.map((card) => {
+                switch (card.kind) {
+                  case "trip":
+                    return (
+                      <TripCard
+                        key={card.id}
+                        id={card.id}
+                        title={card.title}
+                        notes={card.notes}
+                        on_change={(title, notes) =>
+                          doc.set_trip_card(title, notes)}
+                      />
+                    );
+                  case "route":
+                    return (
+                      <SortableRoute
+                        key={card.id}
+                        card={card}
+                        track={tracks[card.id]!}
+                        selected={card.id === selected}
+                        on_select={set_selected}
+                        on_hover={(point) => map.current?.set_hover(point)}
+                        on_change={(title, notes) =>
+                          doc.set_route_card(card.id, title, notes)}
+                        on_remove={(id) => doc.remove_card(id)}
+                      />
+                    );
+                  default:
+                    return null;
+                }
+              })}
+            </SortableContext>
+            <Button
+              className={styles.add_route}
+              onClick={() => { void api.add_route(); }}
+            >
+              + {t("doc.add_route")}
+            </Button>
+          </div>
+        </DndContext>
+      </div>
+      <RouteMap
+        tracks={tracks}
+        selected={selected}
+        ref={map}
+        on_select={select_on_map}
+      />
     </main>
   );
 }

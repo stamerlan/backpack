@@ -1,7 +1,7 @@
 /* Elevation and slope profile for one route's track, drawn with uPlot. uPlot
  * owns everything inside the host element, so the chart is built once the
  * host has been laid out and driven imperatively after that. Hovering a
- * sample reports it so the card can echo the spot on its map.
+ * sample reports it so the spot can be echoed on the map.
  *
  * Properties:
  *   - track: The route's sampled points, from the start of the route.
@@ -24,7 +24,7 @@ import { DarkTheme } from "./theme";
 import type { TrackPoint } from "./route-map";
 import type { UnitSystem } from "./i18n";
 
-/* Fixed chart height, matching the map's minimum, in px. */
+/* Fixed chart height, in px. */
 const PROFILE_H = 160;
 
 interface Profile {

@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render } from "@testing-library/react";
+import * as leaflet from "leaflet";
+import {
+  RouteMap,
+  type RouteTracks,
+  type TrackPoint,
+} from "../../src/ui/route-map";
+
+/* Leaflet looks for this method, which jsdom lacks, when it is imported and
+ * falls back to a canvas without it. The canvas leaves nothing to query.
+ */
+vi.hoisted(() => {
+  Object.assign(SVGSVGElement.prototype, { createSVGRect: () => {} });
+});
+
+function point(lat: number, long: number): TrackPoint {
+  return { lat, long, elev_m: 0, slope: 0, dist_m: 0, dur_s: 0 };
+}
+
+const tracks: RouteTracks = {
+  "route-1": { color: "#111111", points: [point(53, 18), point(53.1, 18.1)] },
+  "route-2": { color: "#222222", points: [point(53.1, 18.1), point(53.2, 18)] },
+};
+
+function map_view(
+  props: { tracks: RouteTracks; selected?: string },
+) {
+  return (
+    <RouteMap
+      tracks={props.tracks}
+      selected={props.selected ?? null}
+      on_select={on_select}
+    />
+  );
+}
+
+const on_select = vi.fn();
+
+/* What the browser calls once the map has been laid out. */
+let lay_out: () => void = () => {};
+
+function mount_map(props: Parameters<typeof map_view>[0]) {
+  const view = render(map_view(props));
+  act(() => lay_out());
+  return view;
+}
+
+describe("route map", () => {
+  const fit = vi.spyOn(leaflet.Map.prototype, "fitBounds");
+
+  beforeEach(() => {
+    fit.mockClear();
+    on_select.mockClear();
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private readonly notify: () => void) {}
+      observe() { lay_out = this.notify; }
+      disconnect() {}
+    });
+  });
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function line(container: HTMLElement, id: string): SVGPathElement {
+    return container.querySelector<SVGPathElement>(
+      `path[stroke="${tracks[id]!.color}"]`
+    )!;
+  }
+
+  it("draws every route in its own color", () => {
+    const { container } = mount_map({ tracks });
+    expect(line(container, "route-1")).toBeInTheDocument();
+    expect(line(container, "route-2")).toBeInTheDocument();
+  });
+
+  it("draws the selected route thicker and above the others", () => {
+    const { container } = mount_map({ tracks, selected: "route-1" });
+    const selected = line(container, "route-1");
+    const other = line(container, "route-2");
+    expect(Number(selected.getAttribute("stroke-width")))
+      .toBeGreaterThan(Number(other.getAttribute("stroke-width")));
+    expect(
+      other.compareDocumentPosition(selected)
+        & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("reports the route whose line is clicked", () => {
+    const { container } = mount_map({ tracks });
+    fireEvent.click(line(container, "route-2"));
+    expect(on_select).toHaveBeenCalledWith("route-2");
+  });
+
+  it("moves the view only when a route is added", () => {
+    const { "route-1": first } = tracks;
+    const view = mount_map({ tracks: { "route-1": first! } });
+    expect(fit).toHaveBeenCalledTimes(1);
+    view.rerender(map_view({ tracks }));
+    expect(fit).toHaveBeenCalledTimes(2);
+    view.rerender(map_view({ tracks, selected: "route-2" }));
+    view.rerender(map_view({ tracks: { "route-1": first! } }));
+    expect(fit).toHaveBeenCalledTimes(2);
+  });
+});

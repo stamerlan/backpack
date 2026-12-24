@@ -1,22 +1,22 @@
-/* A Leaflet map showing one route in the context of its trip. Leaflet owns
- * everything inside the host element, so the map is built once on mount and
- * driven imperatively after that; route-map.css paints the layers from
- * Fluent tokens.
+/* The trip map: a Leaflet map showing every route of the trip, each in its own
+ * color. Leaflet owns everything inside the host element, so the map is built
+ * once the host has been laid out and driven imperatively after that.
  *
  * Properties:
- *   - overlay: The lines and markers to draw, and the bounds to frame.
- *   - hover: Point to echo as a dot, following the profile chart's cursor.
+ *   - tracks: The routes to draw, by route id.
+ *   - selected: Id of the route to draw thicker and on top, or null.
+ *   - ref: Receives the handle that moves the hover dot.
+ *   - on_select: Reports the route whose line was clicked.
  *
  * State:
- *   - height: Map height in pixels, set by dragging the handle below it.
- *   - ctl: The Leaflet handles, in a ref rather than state because React
- *     never renders them and must not re-render when they change.
+ *   - ctl: The Leaflet handles, null until the host has a size.
  */
 import {
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
+  type Ref,
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -58,12 +58,18 @@ const MAP_LAYERS = [
 ];
 const MAX_ZOOM = 19;
 
-/* Default height and the drag-resize clamps, in px. */
-const DEFAULT_H = 320;
-const MIN_H = 160;
-const MAX_H = 900;
+/* Route colors, in the order routes get them. The base maps look the same in
+ * both themes, so what is drawn over them does not follow the theme either.
+ */
+export const ROUTE_COLORS = [
+  "#0b5cad", "#b3261e", "#6b3fa0", "#9a5b00", "#00696b", "#3f3f3f",
+];
 
-const MARKER_RADIUS = 6;
+const LINE_WEIGHT = 4;
+const SELECTED_WEIGHT = 7;
+const CASING_WEIGHT = 4;    /* added to the weight of the line it outlines */
+const END_RADIUS = 4;
+const HOVER_RADIUS = 6;
 const MARKER_WEIGHT = 2;
 
 export interface Coord {
@@ -78,21 +84,20 @@ export interface TrackPoint extends Coord {
   dur_s: number;    /* estimated time from route start, seconds */
 }
 
-export interface MapPolyline {
-  points: Coord[];
-  className: string;
-  weight: number;
+/* One route as the map draws it. */
+export interface RouteTrack {
+  color: string;
+  points: TrackPoint[];
 }
 
-export interface MapMarker {
-  point: Coord;
-  className: string;
-}
+export type RouteTracks = Record<string, RouteTrack>;
 
-export interface MapOverlay {
-  polylines: MapPolyline[];
-  markers: MapMarker[];
-  fit: Coord[] | null;   /* bounds to frame, or null to leave the view alone */
+/* Moves the dot that follows a profile chart's cursor, null to hide it. It is
+ * a call rather than a property because the cursor moves many times a second,
+ * and a render of the document each time makes the dot lag behind.
+ */
+export interface RouteMapApi {
+  set_hover(point: Coord | null): void;
 }
 
 /* One base map: its spec, the Leaflet layer and the attribution currently
@@ -107,11 +112,11 @@ interface MapTile {
 /* The live map, built together on mount and torn down together. */
 interface MapCtl {
   map: leaflet.Map;
-  routes: leaflet.LayerGroup;     /* the trip's lines and end dots */
+  routes: leaflet.FeatureGroup;   /* the trip's lines and end dots */
+  shown: Set<string>;             /* ids of the routes painted last */
   hover: leaflet.LayerGroup;      /* the dot echoing the profile cursor */
   layers: leaflet.Control.Layers; /* the base-map switcher */
   tiles: MapTile[];
-  destroy(): void;
 }
 
 function to_coords(point: Coord): leaflet.LatLngTuple {
@@ -120,7 +125,7 @@ function to_coords(point: Coord): leaflet.LatLngTuple {
 
 function create_map(host: HTMLDivElement): MapCtl {
   const map = leaflet.map(host, {
-    scrollWheelZoom: false,
+    zoomControl: false,
     doubleClickZoom: false,
     keyboard: false,
   });
@@ -139,36 +144,21 @@ function create_map(host: HTMLDivElement): MapCtl {
     return { spec, layer, attribution: "" };
   });
   const layers = leaflet.control.layers().addTo(map);
+  leaflet.control.zoom({ position: "topright" }).addTo(map);
   map.attributionControl.setPrefix(false);
 
-  const container = map.getContainer();
-
   /* Keep the map and its controls out of the Tab order. */
-  container
+  map.getContainer()
     .querySelectorAll("a, input")
     .forEach((node) => { (node as HTMLElement).tabIndex = -1; });
 
-  /* Ctrl + wheel zooms; a bare wheel keeps scrolling the document. */
-  const on_wheel = (event: WheelEvent): void => {
-    if (!event.ctrlKey)
-      return;
-    event.preventDefault();
-    const dir = event.deltaY < 0 ? 1 : -1;
-    const around = map.mouseEventToLatLng(event);
-    map.setZoomAround(around, map.getZoom() + dir);
-  };
-  container.addEventListener("wheel", on_wheel, { passive: false });
-
   return {
     map,
-    routes: leaflet.layerGroup().addTo(map),
+    routes: leaflet.featureGroup().addTo(map),
+    shown: new Set(),
     hover: leaflet.layerGroup().addTo(map),
     layers,
     tiles,
-    destroy() {
-      container.removeEventListener("wheel", on_wheel);
-      map.remove();
-    },
   };
 }
 
@@ -194,22 +184,51 @@ function apply_locale(ctl: MapCtl, t: TFunction): void {
   }
 }
 
-function paint(ctl: MapCtl, overlay: MapOverlay): void {
-  ctl.routes.clearLayers();
-  for (const line of overlay.polylines)
-    leaflet.polyline(line.points.map(to_coords), {
-      weight: line.weight, className: line.className, interactive: false,
-    }).addTo(ctl.routes);
-  for (const marker of overlay.markers)
-    leaflet.circleMarker(to_coords(marker.point), {
-      radius: MARKER_RADIUS, weight: MARKER_WEIGHT, fillOpacity: 1,
-      className: marker.className, interactive: false,
-    }).addTo(ctl.routes);
+/* Draws the routes, the selected one last so it lies on top. The view only
+ * moves when a route is added: selecting or removing one must not throw away
+ * the user's pan and zoom.
+ */
+function paint(
+  ctl: MapCtl,
+  tracks: RouteTracks,
+  selected: string | null,
+  on_select: (id: string) => void,
+): void {
+  const ids = Object.keys(tracks).filter((id) => id !== selected);
+  if (selected !== null && tracks[selected] !== undefined)
+    ids.push(selected);
 
-  if (overlay.fit !== null && overlay.fit.length > 0)
-    ctl.map.fitBounds(overlay.fit.map(to_coords), {
-      animate: false, padding: [20, 20],
-    });
+  ctl.routes.clearLayers();
+  for (const id of ids) {
+    const { color, points } = tracks[id]!;
+    const weight = id === selected ? SELECTED_WEIGHT : LINE_WEIGHT;
+    const line = points.map(to_coords);
+    leaflet.polyline(line, {
+      weight: weight + CASING_WEIGHT, color: "#fff", opacity: 1,
+    }).on("click", () => on_select(id)).addTo(ctl.routes);
+    leaflet.polyline(line, {
+      weight, color, opacity: 1,
+    }).on("click", () => on_select(id)).addTo(ctl.routes);
+  }
+
+  /* The end dots go over every line, since routes tend to meet there. */
+  for (const id of ids) {
+    const { points } = tracks[id]!;
+    for (const point of [points[0], points[points.length - 1]]) {
+      if (point === undefined)
+        continue;
+      leaflet.circleMarker(to_coords(point), {
+        radius: END_RADIUS, weight: MARKER_WEIGHT, color: "#242424",
+        fillColor: "#fff", fillOpacity: 1, interactive: false,
+      }).addTo(ctl.routes);
+    }
+  }
+
+  const added = ids.some((id) => !ctl.shown.has(id));
+  ctl.shown = new Set(ids);
+  const bounds = ctl.routes.getBounds();
+  if (added && bounds.isValid())
+    ctl.map.fitBounds(bounds, { animate: false, padding: [40, 40] });
 }
 
 function put_hover(ctl: MapCtl, point: Coord | null): void {
@@ -217,83 +236,65 @@ function put_hover(ctl: MapCtl, point: Coord | null): void {
   if (point === null)
     return;
   leaflet.circleMarker(to_coords(point), {
-    radius: MARKER_RADIUS, weight: MARKER_WEIGHT, fillOpacity: 1,
-    className: "route-map-hover", interactive: false,
+    radius: HOVER_RADIUS, weight: MARKER_WEIGHT, color: "#fff",
+    fillColor: "#ff8c00", fillOpacity: 1, interactive: false,
   }).addTo(ctl.hover);
 }
 
 export function RouteMap(props: {
-  overlay: MapOverlay;
-  hover?: Coord | null;
+  tracks: RouteTracks;
+  selected: string | null;
+  on_select: (id: string) => void;
+  ref?: Ref<RouteMapApi>;
 }) {
   const { t, i18n } = useTranslation();
+  const { tracks, selected, on_select } = props;
   const host = useRef<HTMLDivElement>(null);
-  const ctl = useRef<MapCtl | null>(null);
-  const [height, set_height] = useState(DEFAULT_H);
+  const [ctl, set_ctl] = useState<MapCtl | null>(null);
 
+  /* Leaflet cannot frame anything in a host without a size, so the map waits
+   * for the first layout. After that it follows the host, which changes size
+   * with the window and the assistant panel.
+   */
   useEffect(() => {
-    /* A host with no height yet cannot hold a map, and a folded card never
-     * gets one until it is opened again and this component remounts.
-     */
-    if (host.current === null || host.current.clientHeight === 0)
+    const el = host.current;
+    if (el === null)
       return;
-    const created = create_map(host.current);
-    ctl.current = created;
+    let created: MapCtl | null = null;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === 0 || el.clientHeight === 0)
+        return;
+      if (created === null) {
+        created = create_map(el);
+        set_ctl(created);
+      } else {
+        created.map.invalidateSize(false);
+      }
+    });
+    observer.observe(el);
     return () => {
-      created.destroy();
-      ctl.current = null;
+      observer.disconnect();
+      created?.map.remove();
+      set_ctl(null);
     };
   }, []);
 
   useEffect(() => {
-    if (ctl.current !== null)
-      apply_locale(ctl.current, t);
-  }, [i18n.language, t]);
+    if (ctl !== null)
+      apply_locale(ctl, t);
+  }, [ctl, i18n.language, t]);
 
   useEffect(() => {
-    if (ctl.current !== null)
-      paint(ctl.current, props.overlay);
-  }, [props.overlay]);
+    if (ctl !== null)
+      paint(ctl, tracks, selected, on_select);
+  }, [ctl, tracks, selected, on_select]);
 
-  useEffect(() => {
-    if (ctl.current !== null)
-      put_hover(ctl.current, props.hover ?? null);
-  }, [props.hover]);
+  useImperativeHandle(props.ref, () => ({
+    set_hover(point) {
+      if (ctl !== null)
+        put_hover(ctl, point);
+    },
+  }), [ctl]);
 
-  useEffect(() => {
-    ctl.current?.map.invalidateSize(false);
-  }, [height]);
-
-  function start_resize(event: ReactPointerEvent<HTMLDivElement>): void {
-    event.preventDefault();
-    const handle = event.currentTarget;
-    handle.setPointerCapture(event.pointerId);
-    const start_y = event.clientY;
-    const start_h = height;
-
-    const on_move = (move: PointerEvent): void => {
-      const next = start_h + move.clientY - start_y;
-      set_height(Math.min(Math.max(next, MIN_H), MAX_H));
-    };
-    const on_up = (): void => {
-      handle.releasePointerCapture(event.pointerId);
-      handle.removeEventListener("pointermove", on_move);
-      handle.removeEventListener("pointerup", on_up);
-      handle.removeEventListener("pointercancel", on_up);
-    };
-    handle.addEventListener("pointermove", on_move);
-    handle.addEventListener("pointerup", on_up);
-    handle.addEventListener("pointercancel", on_up);
-  }
-
-  return (
-    <div className="route-map-block">
-      <div ref={host} className="route-map" style={{ height }} />
-      <div
-        className="route-map-handle"
-        title={t("route_map.resize")}
-        onPointerDown={start_resize}
-      />
-    </div>
-  );
+  return <div ref={host} className="route-map" />;
 }

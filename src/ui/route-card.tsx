@@ -1,5 +1,5 @@
 /* One route of the trip: a header with the title, the distance and elevation
- * badges, then the map, the elevation profile and the route notes. Edits are
+ * badges under it, then the elevation profile and the route notes. Edits are
  * reported upwards and sent to the backend on every keystroke, so the backend
  * knows about unsaved changes even if the window closes mid-edit.
  *
@@ -9,17 +9,19 @@
  *   - notes: Route notes as markdown, owned by the document view.
  *   - stats: Distance, duration and elevation totals, null while unknown.
  *   - track: The route's own sampled points, drawn by the profile chart.
- *   - overlay: What the map paints: this route over its dimmed siblings.
+ *   - color: Color of the route on the map, repeated beside the title.
+ *   - selected: Outlines the card of the route the map emphasizes.
  *   - route_loading: Shows the header spinner while details load.
  *   - on_change: Reports the edited title and notes on every keystroke.
  *   - on_remove: Drops the card once the backend has been told.
+ *   - on_hover: Reports the point under the profile cursor, null once the
+ *     cursor has left.
  *   - grip_ref: Registers the grip as the drag activator for the sortable.
  *   - grip_props: dnd-kit attributes and listeners spread onto the grip so
  *     pointer, touch and keyboard all start a drag from the handle.
  *
  * State:
- *   - folded: Hides the map, profile and notes, leaving only the header.
- *   - hover: Point the profile is hovering, echoed as a dot on the map.
+ *   - folded: Hides the profile and notes, leaving the header and badges.
  */
 import { useState, type ButtonHTMLAttributes } from "react";
 import {
@@ -39,12 +41,7 @@ import api from "./api";
 import { confirm_delete } from "./dialog-host";
 import { icon } from "./icon";
 import { MdInput } from "./md-input";
-import {
-  RouteMap,
-  type Coord,
-  type MapOverlay,
-  type TrackPoint,
-} from "./route-map";
+import type { Coord, TrackPoint } from "./route-map";
 import { RouteProfile } from "./route-profile";
 
 /* Styling Fluent components through makeStyles keeps the overrides in Griffel's
@@ -57,6 +54,10 @@ const useStyles = makeStyles({
     flexDirection: "column",
     gap: "8px",
     padding: "8px 12px 12px",
+  },
+  selected: {
+    outline: `2px solid ${tokens.colorBrandStroke1}`,
+    outlineOffset: "-2px",
   },
   header: {
     display: "flex",
@@ -79,6 +80,14 @@ const useStyles = makeStyles({
     cursor: "grab",
     touchAction: "none",
     ":active": { cursor: "grabbing" },
+  },
+  /* The outline keeps the darkest route color visible on a dark card. */
+  swatch: {
+    flex: "none",
+    width: "5px",
+    height: "24px",
+    borderRadius: tokens.borderRadiusSmall,
+    outline: `1px solid ${tokens.colorNeutralStroke1}`,
   },
   title: {
     flex: "1 1 auto",
@@ -110,9 +119,8 @@ const useStyles = makeStyles({
   },
   summary: {
     display: "flex",
-    alignItems: "center",
+    flexWrap: "wrap",
     gap: "6px",
-    flex: "none",
   },
 });
 
@@ -156,17 +164,18 @@ export function RouteCard(props: {
   notes: string;
   stats: RouteStats | null;
   track: TrackPoint[];
-  overlay: MapOverlay;
+  color: string;
+  selected: boolean;
   route_loading?: boolean;
   on_change: (title: string, notes: string) => void;
   on_remove: (id: string) => void;
+  on_hover: (point: Coord | null) => void;
   grip_ref?: (node: HTMLButtonElement | null) => void;
   grip_props?: ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const [folded, set_folded] = useState(false);
-  const [hover, set_hover] = useState<Coord | null>(null);
   const stats = props.stats;
 
   const change = (title: string, notes: string): void => {
@@ -188,7 +197,9 @@ export function RouteCard(props: {
   };
 
   return (
-    <Card className={styles.card}>
+    <Card
+      className={mergeClasses(styles.card, props.selected && styles.selected)}
+    >
       <div className={styles.header}>
         <button
           type="button"
@@ -213,6 +224,10 @@ export function RouteCard(props: {
           }
           onClick={() => set_folded((f) => !f)}
         />
+        <span
+          className={styles.swatch}
+          style={{ backgroundColor: props.color }}
+        />
         <Input
           className={styles.title}
           input={{ className: styles.titleInput }}
@@ -226,35 +241,6 @@ export function RouteCard(props: {
               event.currentTarget.blur();
           }}
         />
-        {stats && (
-          <div className={styles.summary}>
-            <Badge
-              appearance="tint"
-              color="informative"
-              shape="rounded"
-              title={t("route_card.distance_hint")}
-            >
-              {dist_str(stats.dist_m)}
-            </Badge>
-            <Badge
-              appearance="tint"
-              color="informative"
-              shape="rounded"
-              title={t("route_card.duration_hint")}
-            >
-              {fmt_hm(stats.dur_s)}
-            </Badge>
-            <Badge
-              appearance="tint"
-              color="informative"
-              shape="rounded"
-              title={elev_title(t, stats)}
-            >
-              {`\u2197${elev_str(stats.ascent_m, false)} ` +
-                `\u2198${elev_str(stats.descent_m)}`}
-            </Badge>
-          </div>
-        )}
         {props.route_loading && (
           <Spinner size="tiny"
             title={t("route_card.loading")}
@@ -269,14 +255,42 @@ export function RouteCard(props: {
           onClick={() => void remove()}
         />
       </div>
+      {stats && (
+        <div className={styles.summary}>
+          <Badge
+            appearance="tint"
+            color="informative"
+            shape="rounded"
+            title={t("route_card.distance_hint")}
+          >
+            {dist_str(stats.dist_m)}
+          </Badge>
+          <Badge
+            appearance="tint"
+            color="informative"
+            shape="rounded"
+            title={t("route_card.duration_hint")}
+          >
+            {fmt_hm(stats.dur_s)}
+          </Badge>
+          <Badge
+            appearance="tint"
+            color="informative"
+            shape="rounded"
+            title={elev_title(t, stats)}
+          >
+            {`\u2197${elev_str(stats.ascent_m, false)} ` +
+              `\u2198${elev_str(stats.descent_m)}`}
+          </Badge>
+        </div>
+      )}
       {!folded && (
         <div className={styles.body}>
-          <RouteMap overlay={props.overlay} hover={hover} />
           {props.track.length > 0 && (
             <RouteProfile
               track={props.track}
-              on_hover={set_hover}
-              on_leave={() => set_hover(null)}
+              on_hover={props.on_hover}
+              on_leave={() => props.on_hover(null)}
             />
           )}
           <MdInput

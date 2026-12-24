@@ -1,51 +1,14 @@
-.route-map-block {
-  display: flex;
-  flex-direction: column;
+.route-map {
+  flex: 1 1 auto;
   min-width: 0;
 }
-
-.route-map {
-  display: block;
-  position: relative;
-  height: 320px;
-  width: 100%;
-  overflow: hidden;
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: var(--borderRadiusMedium);
-}
-.route-map .leaflet-container {
-  height: 100%;
+.route-map.leaflet-container {
   background: var(--colorNeutralBackground3);
   font-family: var(--fontFamilyBase);
   font-size: var(--fontSizeBase200);
   cursor: grab;
 }
-.route-map .leaflet-container:active { cursor: grabbing; }
-
-.route-map .route-map-casing { stroke: var(--colorNeutralBackground1); }
-.route-map .route-map-line { stroke: var(--colorBrandStroke1); }
-.route-map .route-map-start {
-  stroke: var(--colorNeutralBackground1);
-  fill: var(--colorPaletteGreenForeground1);
-}
-.route-map .route-map-end {
-  stroke: var(--colorNeutralBackground1);
-  fill: var(--colorPaletteRedForeground1);
-}
-.route-map .route-map-context {
-  stroke: var(--colorNeutralForeground4);
-  stroke-dasharray: 4 4;
-  opacity: 0.7;
-}
-.route-map .route-map-context-dot {
-  stroke: var(--colorNeutralBackground1);
-  fill: var(--colorNeutralForeground4);
-  opacity: 0.7;
-}
-.route-map .route-map-hover {
-  stroke: var(--colorNeutralBackground1);
-  fill: #ff8c00;
-}
+.route-map.leaflet-container:active { cursor: grabbing; }
 
 .route-map .leaflet-bar {
   border: 1px solid var(--colorNeutralStroke1);
@@ -94,50 +57,4 @@
 }
 .route-map .leaflet-control-attribution a {
   color: var(--colorBrandForeground1);
-}
-
-.route-map-handle {
-  position: relative;
-  height: 12px;
-  cursor: ns-resize;
-  touch-action: none;
-  background: var(--colorNeutralBackground3);
-  border: 1px solid var(--colorNeutralStroke2);
-  border-top: none;
-  border-radius: 0 0 var(--borderRadiusMedium) var(--borderRadiusMedium);
-  transition: background 0.15s ease;
-}
-.route-map-handle::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 32px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--colorNeutralStroke1);
-  transition: background 0.15s ease, width 0.15s ease;
-}
-.route-map-handle:hover {
-  background: var(--colorNeutralBackground3Hover);
-}
-.route-map-handle:hover::after {
-  width: 40px;
-  background: var(--colorBrandForeground1);
-}
-.route-map-handle:active::after {
-  background: var(--colorBrandForeground2);
-}
-
-/* Touch pointers cannot aim at a 12px strip, so give the finger a taller
- * bar with a wider grip. Mouse layouts keep the compact size above.
- */
-@media (pointer: coarse) {
-  .route-map-handle {
-    height: 24px;
-  }
-  .route-map-handle::after {
-    width: 48px;
-    height: 5px;
-  }
 }
