@@ -1,4 +1,5 @@
 import math
+from bisect import bisect_left
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -7,6 +8,11 @@ import gpxpy.geo
 from geopy.distance import geodesic
 
 from backpack import model
+
+
+# Shortest stretch to measure a slope over. Recorded elevation jitters by a
+# meter or more, which over a few meters between points looks like a cliff.
+SLOPE_WINDOW_M = 50.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,8 +73,10 @@ def parse_gpx(text: str) -> GpxRoute:
 
     Reads the file's name and description and converts every track point into
     a model TrackPoint, computing cumulative distance, estimated arrival time
-    and per segment slope along the way. The name and description fall back to
-    the first track's when the file carries no metadata level ones.
+    and per segment slope along the way. Distance and time are based on that
+    slope, so elevation noise inflates neither; elev_m stays as recorded. The
+    name and description fall back to the first track's when the file carries no
+    metadata level ones.
 
     :raises ValueError: If the file holds no track points.
     """
@@ -84,29 +92,26 @@ def parse_gpx(text: str) -> GpxRoute:
     name = gpx.name or gpx.tracks[0].name or ""
     description = gpx.description or gpx.tracks[0].description or ""
 
-    track = list[model.TrackPoint]()
-    track.append(model.TrackPoint(
-        lat=gpx_points[0].latitude,
-        long=gpx_points[0].longitude,
-        slope=0.0,
-        elev_m=gpx_points[0].elevation or 0.0,
-        dist_m=0.0,
-        dur_s=0.0
-    ))
-
-    total_dist_m, total_dur_s = 0.0, 0.0
+    elev_m = [p.elevation or 0.0 for p in gpx_points]
+    run_m = [0.0]   # horizontal distance from the start
     for a, b in zip(gpx_points, gpx_points[1:]):
-        d_m = distance_m(a, b)
-        dh_m = (b.elevation or 0) - (a.elevation or 0)
+        run_m.append(run_m[-1] + distance_m(a, b))
 
-        total_dist_m += math.sqrt(d_m * d_m + dh_m * dh_m)
-        total_dur_s  += hike_time(d_m, dh_m)
+    track = list[model.TrackPoint]()
+    total_dist_m, total_dur_s = 0.0, 0.0
+    for i, p in enumerate(gpx_points):
+        slope = 0.0
+        if i > 0:
+            slope = _segment_slope(run_m, elev_m, i)
+            d_m = run_m[i] - run_m[i - 1]
+            total_dist_m += math.hypot(d_m, slope * d_m)
+            total_dur_s  += hike_time(d_m, slope * d_m)
 
         track.append(model.TrackPoint(
-            lat=b.latitude,
-            long=b.longitude,
-            elev_m=b.elevation or 0.0,
-            slope=(dh_m / d_m * 100) if d_m else 0.0,
+            lat=p.latitude,
+            long=p.longitude,
+            elev_m=elev_m[i],
+            slope=slope * 100,
             dist_m=total_dist_m,
             dur_s=total_dur_s
         ))
@@ -213,6 +218,32 @@ def hike_time(d_m: float, dh_m: float, slowdown_factor: float = 1.33) -> float:
     slope = dh_m / d_m
     speed_kmh = 6.0 * math.exp(-3.5 * abs(slope + 0.05))
     return d_m / (speed_kmh * 1000 / 3600) * slowdown_factor
+
+
+def _segment_slope(run_m: list[float], elev_m: list[float], i: int) -> float:
+    """Slope of the segment ending at point i, as rise over run.
+
+    A segment shorter than SLOPE_WINDOW_M is widened to it around its middle,
+    as far as the track goes. A longer one keeps its own slope.
+
+    :param list[float] run_m: Horizontal distance from the start per point.
+    :param list[float] elev_m: Elevation per point.
+    :param int i: Index of the point the segment ends at, 1 or above.
+    """
+    middle = (run_m[i - 1] + run_m[i]) / 2
+    half = max(run_m[i] - run_m[i - 1], SLOPE_WINDOW_M) / 2
+    start = max(middle - half, 0.0)
+    end = min(middle + half, run_m[-1])
+    if start == end:
+        return 0.0
+
+    def elev_at(x: float) -> float:
+        j = min(max(bisect_left(run_m, x), 1), len(run_m) - 1)
+        span = run_m[j] - run_m[j - 1]
+        t = (x - run_m[j - 1]) / span if span else 0.0
+        return elev_m[j - 1] + (elev_m[j] - elev_m[j - 1]) * t
+
+    return (elev_at(end) - elev_at(start)) / (end - start)
 
 
 def _gain_loss(elev: list[float], threshold_m: float) -> tuple[float, float]:
