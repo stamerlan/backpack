@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
@@ -30,6 +30,9 @@ const sample_stats: RouteStats = {
 };
 
 describe("document view", () => {
+  const dispatch = vi.spyOn(window.pywebview!.api, "dispatch");
+  beforeEach(() => { dispatch.mockClear(); });
+
   it("adds a trip card with its title and notes", async () => {
     mount_host();
     act_bridge(() =>
@@ -90,6 +93,57 @@ describe("document view", () => {
     const field = await screen.findByPlaceholderText(t("common.untitled_trip"));
     await user.type(field, "Hi");
     expect(on_title_change).toHaveBeenLastCalledWith("Hi");
+  });
+
+  it("sends trip edits to the backend while the field has focus", async () => {
+    const user = userEvent.setup();
+    const { container } = mount_host();
+    act_bridge(() => window.doc!.add_trip_card("trip-1", "Alps", "Hut"));
+    const title = await screen.findByDisplayValue("Alps");
+    await user.type(title, "!");
+    expect(title).toHaveFocus();
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "set_trip_info", "trip-1", "Alps!", "Hut",
+    );
+    await user.dblClick(container.querySelector(".md-preview")!);
+    await user.keyboard("{End}s");
+    expect(container.querySelector(".md-editor")).toHaveFocus();
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "set_trip_info", "trip-1", "Alps!", "Huts",
+    );
+  });
+
+  it("sends route edits to the backend while the field has focus", async () => {
+    const user = userEvent.setup();
+    const { container } = mount_host();
+    act_bridge(() =>
+      window.doc!.add_route_card("route-1", "Day", "Hut", [], null),
+    );
+    const title = await screen.findByDisplayValue("Day");
+    await user.type(title, "!");
+    expect(title).toHaveFocus();
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "set_route_info", "route-1", "Day!", "Hut",
+    );
+    await user.dblClick(container.querySelector(".md-preview")!);
+    await user.keyboard("{End}s");
+    expect(container.querySelector(".md-editor")).toHaveFocus();
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "set_route_info", "route-1", "Day!", "Huts",
+    );
+  });
+
+  it("sends nothing when a field is left unedited", async () => {
+    const user = userEvent.setup();
+    mount_host();
+    act_bridge(() => {
+      window.doc!.add_trip_card("trip-1", "Alps", "");
+      window.doc!.add_route_card("route-1", "Day", "", [], null);
+    });
+    await user.click(await screen.findByDisplayValue("Alps"));
+    await user.click(screen.getByDisplayValue("Day"));
+    await user.tab();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("adds a route card with its title and notes", async () => {

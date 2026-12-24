@@ -1,8 +1,9 @@
 /* The document's lead card, carrying the trip title and its notes. Edits are
- * reported upwards on every keystroke and sent to the backend on blur.
+ * reported upwards and sent to the backend on every keystroke, so the backend
+ * knows about unsaved changes even if the window closes mid-edit.
  *
  * Properties:
- *   - id: Model id of the trip card, quoted back on every commit.
+ *   - id: Model id of the trip card, quoted back on every edit.
  *   - title: Trip title, owned by the document view.
  *   - notes: Trip notes as markdown, owned by the document view.
  *   - on_change: Reports the edited title and notes on every keystroke.
@@ -64,8 +65,9 @@ export function TripCard(props: {
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
-  const commit = (): void => {
-    void api.set_trip_info(props.id, props.title, props.notes);
+  const change = (title: string, notes: string): void => {
+    props.on_change(title, notes);
+    api.set_trip_info(props.id, title, notes);
   };
 
   return (
@@ -76,15 +78,13 @@ export function TripCard(props: {
         appearance="underline"
         placeholder={t("common.untitled_trip")}
         value={props.title}
-        onChange={(_event, data) => props.on_change(data.value, props.notes)}
-        onBlur={commit}
+        onChange={(_event, data) => change(data.value, props.notes)}
       />
       <MdInput
         placeholder={t("trip_card.notes_placeholder")}
         value={props.notes}
         min_height={160}
-        on_change={(value) => props.on_change(props.title, value)}
-        on_commit={commit}
+        on_change={(value) => change(props.title, value)}
       />
     </Card>
   );

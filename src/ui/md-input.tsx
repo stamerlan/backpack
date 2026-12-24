@@ -11,8 +11,6 @@
  * Properties:
  *   - value: Raw markdown text, owned by the caller.
  *   - on_change: Fired on every keystroke with the new raw text.
- *   - on_commit: Fired on blur, once the preview is back, mirroring how a
- *     plain textarea reports a finished edit.
  *   - placeholder: Stands in for the text while it is empty, in both halves.
  *   - rows: How many lines tall the editor opens.
  *   - min_height: Floor under both halves, in pixels, so a short field does
@@ -22,10 +20,9 @@
  * While editing, a small formatting toolbar rides above the textarea with
  * bold, italic, bulleted list and link actions. Its buttons prevent the
  * default mouse down so pressing one does not blur the textarea (a blur
- * commits and swaps back to preview); each runs a pure transform from
- * md-edit.ts through execCommand so native undo and the caret survive.
- * Ctrl/Cmd+B, Ctrl/Cmd+I and Ctrl/Cmd+K run the same bold, italic and
- * link actions for power users.
+ * swaps back to preview); each runs a pure transform from md-edit.ts through
+ * execCommand so native undo and the caret survive. Ctrl/Cmd+B, Ctrl/Cmd+I
+ * and Ctrl/Cmd+K run the same bold, italic and link actions for power users.
  *
  * State:
  *   - editing: Which half is showing, the editor or the preview.
@@ -62,7 +59,6 @@ function render_markdown(raw: string): string {
 export function MdInput(props: {
   value: string;
   on_change: (value: string) => void;
-  on_commit?: () => void;
   placeholder?: string;
   rows?: number;
   min_height?: number;
@@ -110,11 +106,6 @@ export function MdInput(props: {
     ta.setSelectionRange(edit.start, edit.end);
     document.execCommand?.("insertText", false, edit.insert);
     ta.setSelectionRange(edit.sel_start, edit.sel_end);
-  }
-
-  function on_blur(): void {
-    set_editing(false);
-    props.on_commit?.();
   }
 
   function on_editor_keydown(
@@ -223,7 +214,7 @@ export function MdInput(props: {
         onInput={() => resize()}
         onChange={(event) => props.on_change(event.target.value)}
         onKeyDown={on_editor_keydown}
-        onBlur={on_blur}
+        onBlur={() => set_editing(false)}
       />
       <div
         ref={preview}

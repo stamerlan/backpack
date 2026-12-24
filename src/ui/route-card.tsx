@@ -1,9 +1,10 @@
 /* One route of the trip: a header with the title, the distance and elevation
  * badges, then the map, the elevation profile and the route notes. Edits are
- * reported upwards on every keystroke and sent to the backend on blur.
+ * reported upwards and sent to the backend on every keystroke, so the backend
+ * knows about unsaved changes even if the window closes mid-edit.
  *
  * Properties:
- *   - id: Model id of the route, quoted back on every commit.
+ *   - id: Model id of the route, quoted back on every edit.
  *   - title: Route title, owned by the document view.
  *   - notes: Route notes as markdown, owned by the document view.
  *   - stats: Distance, duration and elevation totals, null while unknown.
@@ -168,8 +169,9 @@ export function RouteCard(props: {
   const [hover, set_hover] = useState<Coord | null>(null);
   const stats = props.stats;
 
-  const commit = (): void => {
-    void api.set_route_info(props.id, props.title, props.notes);
+  const change = (title: string, notes: string): void => {
+    props.on_change(title, notes);
+    api.set_route_info(props.id, title, notes);
   };
 
   /* Deleting a route is destructive, so ask before telling the backend. */
@@ -217,13 +219,12 @@ export function RouteCard(props: {
           appearance="underline"
           placeholder={t("route_card.untitled")}
           value={props.title}
-          onChange={(_event, data) => props.on_change(data.value, props.notes)}
+          onChange={(_event, data) => change(data.value, props.notes)}
           onKeyDown={(event) => {
-            /* Enter commits the same way leaving the field does. */
+            /* Enter finishes the edit by leaving the field. */
             if (event.key === "Enter")
               event.currentTarget.blur();
           }}
-          onBlur={commit}
         />
         {stats && (
           <div className={styles.summary}>
@@ -282,8 +283,7 @@ export function RouteCard(props: {
             placeholder={t("route_card.notes_placeholder")}
             value={props.notes}
             min_height={120}
-            on_change={(value) => props.on_change(props.title, value)}
-            on_commit={commit}
+            on_change={(value) => change(props.title, value)}
           />
         </div>
       )}

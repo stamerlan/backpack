@@ -1,21 +1,17 @@
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MdInput } from "../../src/ui/md-input";
 
 /* Small host so the field stays controlled, the way the cards drive it. */
-function Host(props: {
-  initial?: string;
-  on_commit?: () => void;
-}) {
+function Host(props: { initial?: string }) {
   const [value, set_value] = useState(props.initial ?? "");
   return (
     <MdInput
       placeholder="Notes"
       value={value}
       on_change={set_value}
-      on_commit={props.on_commit}
     />
   );
 }
@@ -58,14 +54,12 @@ describe("md-input", () => {
       .toBe(false);
   });
 
-  it("commits and re-renders the preview on blur", async () => {
+  it("re-renders the preview on blur", async () => {
     const user = userEvent.setup();
-    const on_commit = vi.fn();
-    const { container } = render(<Host on_commit={on_commit} />);
+    const { container } = render(<Host />);
     await user.dblClick(container.querySelector(".md-preview")!);
     await user.keyboard("# Title");
     fireEvent.blur(container.querySelector(".md-editor")!);
-    expect(on_commit).toHaveBeenCalledOnce();
     expect(container.querySelector(".md-preview h1")).toHaveTextContent("Title");
   });
 
@@ -122,16 +116,14 @@ describe("md-input", () => {
       expect(editor.value).toBe("**hi**");
     });
 
-    it("keeps focus and does not commit when a button is clicked", async () => {
+    it("keeps the editor focused when a button is clicked", async () => {
       const user = userEvent.setup();
-      const on_commit = vi.fn();
-      const { container } = render(<Host initial="hi" on_commit={on_commit} />);
+      const { container } = render(<Host initial="hi" />);
       const editor = container.querySelector(
         ".md-editor",
       ) as HTMLTextAreaElement;
       await user.dblClick(container.querySelector(".md-preview")!);
       await user.click(screen.getByRole("button", { name: "Italic" }));
-      expect(on_commit).not.toHaveBeenCalled();
       expect(editor.hidden).toBe(false);
       expect(editor).toHaveFocus();
     });

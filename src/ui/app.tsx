@@ -90,23 +90,21 @@ export function App() {
     const on_keydown = (e: KeyboardEvent): void => {
       if (e.altKey || !(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
-      /* Notes and titles commit on blur, so flush the focused field
-       * first; api.ts serializes calls, so the action waits for that
-       * commit.
+      /* Leave the focused field before the document is replaced, so keys
+       * typed meanwhile do not end up in the next one.
        */
-      const flush = (): void =>
+      const blur = (): void =>
         (document.activeElement as HTMLElement | null)?.blur();
       if (key === "n" && !e.shiftKey) {
         e.preventDefault();
-        flush();
+        blur();
         api.new_doc();
       } else if (key === "o" && !e.shiftKey) {
         e.preventDefault();
-        flush();
+        blur();
         api.open_doc();
       } else if (key === "s") {
         e.preventDefault();
-        flush();
         if (e.shiftKey) api.save_doc(null, true);
         else api.save_doc();
       }
