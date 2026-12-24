@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build"
+         xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{7D0B6E52-3C1F-4A8E-B2D9-5F4C8A17E603}</ProjectGuid>
+    <RootNamespace>tests</RootNamespace>
+    <ProjectName>tests</ProjectName>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset Condition="'$(PlatformToolset)'==''">v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <EnableASAN>true</EnableASAN>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <RepoDir>$(ProjectDir)..\..\</RepoDir>
+    <GoogleTestDir>$(RepoDir)lib\googletest\googletest\</GoogleTestDir>
+    <GoogleMockDir>$(RepoDir)lib\googletest\googlemock\</GoogleMockDir>
+    <OutDir>$(RepoDir)bin\windows-$(Platform.ToLowerInvariant())\tests\</OutDir>
+    <IntDir>$(RepoDir)bin\windows-$(Platform.ToLowerInvariant())\obj\$(ProjectName)\</IntDir>
+    <!-- ASan doesn't support incremental linking -->
+    <LinkIncremental>false</LinkIncremental>
+    <!-- lets the tests run outside of a Visual Studio prompt -->
+    <CopyAsanBinariesToOutDir>true</CopyAsanBinariesToOutDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <LanguageStandard>stdcpp23</LanguageStandard>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;UNICODE;_UNICODE;_USE_DETAILED_FUNCTION_NAME_IN_SOURCE_LOCATION=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(RepoDir)src\native;$(GoogleTestDir)include;$(GoogleTestDir);$(GoogleMockDir)include;$(GoogleMockDir);%(ClCompile.AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <Optimization>Disabled</Optimization>
+      <!-- ASan doesn't support /ZI and /RTC -->
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="$(GoogleTestDir)src\gtest-all.cc" />
+    <ClCompile Include="$(GoogleMockDir)src\gmock-all.cc" />
+    <ClCompile Include="$(GoogleMockDir)src\gmock_main.cc" />
+    <ClCompile Include="$(RepoDir)src\native\event_queue.cc" />
+    <ClCompile Include="test_event_queue.cc" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="$(RepoDir)src\native\event_queue.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

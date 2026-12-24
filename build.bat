@@ -50,7 +50,7 @@ call :run "%PYTHON%" "%ROOT%\scripts\pyconfig.py" "%OUTDIR%\pyconfig.props" ^
   || exit /b 1
 
 rem Native Windows host
-call :run msbuild "%ROOT%\src\native\win32\backpack.slnx" ^
+call :run msbuild "%ROOT%\src\native\win32\backpack.vcxproj" ^
   -maxCpuCount -restore ^
   -property:Configuration=%CONFIG% ^
   -property:Platform=%ARCH%^

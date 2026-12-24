@@ -31,10 +31,8 @@
     <ConfigurationType>Application</ConfigurationType>
     <PlatformToolset Condition="'$(PlatformToolset)'==''">v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
-    <UseDebugLibraries
-      Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
-    <UseDebugLibraries
-      Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+    <!-- The debug CRT defines _DEBUG, Python.h then wants a debug Python -->
+    <UseDebugLibraries>false</UseDebugLibraries>
     <WholeProgramOptimization
       Condition="'$(Configuration)'=='Release'">true</WholeProgramOptimization>
   </PropertyGroup>
@@ -42,8 +40,8 @@
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
   <PropertyGroup>
-    <OutDir>$(SolutionDir)..\..\..\bin\windows-$(Platform.ToLowerInvariant())\</OutDir>
-    <IntDir>$(SolutionDir)..\..\..\bin\windows-$(Platform.ToLowerInvariant())\obj\$(ProjectName)\</IntDir>
+    <OutDir>$(ProjectDir)..\..\..\bin\windows-$(Platform.ToLowerInvariant())\</OutDir>
+    <IntDir>$(ProjectDir)..\..\..\bin\windows-$(Platform.ToLowerInvariant())\obj\$(ProjectName)\</IntDir>
     <NuGetPackagesDir>$(OutDir)packages</NuGetPackagesDir>
     <RestoreRepositoryPath>$(NuGetPackagesDir)</RestoreRepositoryPath>
     <PythonPropsFile Condition="'$(PythonPropsFile)'==''">$(OutDir)pyconfig.props</PythonPropsFile>

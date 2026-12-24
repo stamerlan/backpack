@@ -66,10 +66,19 @@ Vitest runs the frontend tests once::
     test.bat vitest        # Windows
     sh test.sh vitest      # macOS
 
-Run both suites together with ``test.bat`` / ``sh test.sh`` (no
-argument). Use this to re-run the frontend tests as files change::
+Use this to re-run the frontend tests as files change::
 
     npm --prefix bin exec -- vitest --config src/ui/vite.config.ts
+
+``gtest`` builds and runs the C++ tests from ``tests/native``. They use
+GoogleTest from ``lib/googletest`` and need the same compiler as the native app,
+but no Python. The tests run under AddressSanitizer, on macOS also under
+ThreadSanitizer. The build scripts don't build them::
+
+    test.bat gtest         # Windows
+    sh test.sh gtest       # macOS
+
+Run all suites together with ``test.bat`` / ``sh test.sh`` (no argument).
 
 Translations
 ------------
@@ -134,9 +143,10 @@ shown; use ``sh <name>.sh`` on macOS)::
     build.bat          # frontend assets + catalogs + native host + bundle
     build.bat --debug  # same, native host built in Debug
     build.bat --app    # also pack the bundle into a distributable zip
-    test.bat           # run pytest + vitest (reports in bin/{os}-{arch}/)
+    test.bat           # run all tests (reports in bin/{os}-{arch}/)
     test.bat pytest    # python tests only
     test.bat vitest    # UI tests only
+    test.bat gtest     # build and run C++ tests only
     dev.bat            # serve the frontend with hot reload (Windows only)
 
 The native host requires ``msvc`` on Windows (run from a Visual Studio developer

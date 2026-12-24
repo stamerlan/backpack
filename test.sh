@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run the test suites. With no arguments it runs every suite. Pass one or more
-# suite names (pytest, vitest) to run just those, in order.
+# suite names (pytest, vitest, gtest) to run just those, in order.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -46,7 +46,7 @@ PYTHON="$VENV/bin/python"
 
 # Each suite is a run_<name> function. Routing is a name lookup, so a
 # new suite is just a new function plus its name in ALL.
-ALL="pytest vitest"
+ALL="pytest vitest gtest"
 
 run_pytest() {
   ensure_venv
@@ -62,6 +62,18 @@ run_vitest() {
     --config "$ROOT/src/ui/vite.config.ts" \
     --reporter=default --reporter=junit \
     --outputFile.junit="$OUTDIR/vitest-report.xml"
+}
+
+# C++ tests via GoogleTest. build.sh doesn't build them, so build here. ASan
+# and TSan can't share a binary, so each gets its own.
+run_gtest() {
+  for sanitize in address thread; do
+    # relative, as make can't handle spaces in paths
+    run make -C "$ROOT/tests/native" -j \
+      OUTDIR="../../bin/$OS-$ARCH" SANITIZE="$sanitize"
+    run "$OUTDIR/tests/tests-$sanitize" \
+      --gtest_output="xml:$OUTDIR/gtest-$sanitize-report.xml"
+  done
 }
 
 [ "$#" -gt 0 ] || set -- $ALL

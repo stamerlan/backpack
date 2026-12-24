@@ -2,7 +2,8 @@
 setlocal
 
 rem Run the test suites. With no arguments it runs every suite. Pass one or more
-rem suite names (pytest, vitest) to run just those, in order.
+rem suite names (pytest, vitest, gtest) to run just those, in order. The
+rem gtest suite needs msbuild on PATH.
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 
@@ -21,12 +22,13 @@ rem No suite named -> run them all
 if "%~1"=="" (
   call :pytest || exit /b 1
   call :vitest || exit /b 1
+  call :gtest || exit /b 1
   exit /b 0
 )
 
 rem Reject unknown suites before running any
 for %%a in (%*) do (
-  if /i not "%%a"=="pytest" if /i not "%%a"=="vitest" (
+  if /i not %%a==pytest if /i not %%a==vitest if /i not %%a==gtest (
     echo Unknown argument: %%a 1>&2
     exit /b 2
   )
@@ -53,6 +55,16 @@ call :run npm --prefix "%ROOT%\bin" exec -- vitest run ^
   --config "%ROOT%\src\ui\vite.config.ts" ^
   --reporter=default --reporter=junit ^
   --outputFile.junit="%OUTDIR%\vitest-report.xml" || exit /b 1
+exit /b 0
+
+:gtest
+rem C++ tests via GoogleTest. build.bat doesn't build them, so build here
+call :run msbuild "%ROOT%\tests\native\tests.vcxproj" ^
+  -maxCpuCount ^
+  -property:Configuration=Debug ^
+  -property:Platform=%ARCH% || exit /b 1
+call :run "%OUTDIR%\tests\tests.exe" ^
+  --gtest_output="xml:%OUTDIR%\gtest-report.xml" || exit /b 1
 exit /b 0
 
 rem Ensure the build venv exists with the package installed
