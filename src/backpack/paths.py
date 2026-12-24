@@ -51,7 +51,7 @@ def applogs() -> Path:
     match sys.platform:
         case "win32":
             root = os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")
-            return Path(root) / APP_NAME / "Logs"
+            return Path(root) / APP_NAME / "logs"
         case "darwin":
             return Path.home() / "Library/Logs" / APP_NAME
         case _:

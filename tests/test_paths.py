@@ -11,14 +11,14 @@ class TestApplogs:
         with patch("backpack.paths.sys.platform", "win32"), patch.dict(
             "os.environ", {"LOCALAPPDATA": "C:/Local"}, clear=True
         ), patch("backpack.paths.Path.home", return_value=Path("C:/home")):
-            assert applogs() == Path("C:/Local") / APP_NAME / "Logs"
+            assert applogs() == Path("C:/Local") / APP_NAME / "logs"
 
     def test_windows_falls_back_to_home(self) -> None:
         home = Path("C:/Users/tester")
         with patch("backpack.paths.sys.platform", "win32"), patch.dict(
             "os.environ", {}, clear=True
         ), patch("backpack.paths.Path.home", return_value=home):
-            assert applogs() == home / "AppData/Local" / APP_NAME / "Logs"
+            assert applogs() == home / "AppData/Local" / APP_NAME / "logs"
 
     def test_macos_uses_library_logs(self) -> None:
         home = Path("/Users/tester")

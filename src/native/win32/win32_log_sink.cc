@@ -7,9 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include <knownfolders.h>
-#include <shlobj.h>
-
+#include "localappdata.h"
 #include "utf8.h"
 
 /* Retention (D1), counting the current run */
@@ -70,19 +68,8 @@ void win32_log_sink_t::open_term(void) noexcept
 
 void win32_log_sink_t::open_file(void)
 {
-	/* This run's log file in %LOCALAPPDATA%\Backpack\Logs */
-	PWSTR base = nullptr;
-	std::wstring log_dir;
-	HRESULT hr = SHGetKnownFolderPath(
-		FOLDERID_LocalAppData, 0, nullptr, &base);
-	if (SUCCEEDED(hr))
-		log_dir = std::wstring(base) + L"\\Backpack";
-	CoTaskMemFree(base);
-	if (log_dir.empty())
-		return;
-
-	CreateDirectoryW(log_dir.c_str(), nullptr);
-	log_dir += L"\\Logs";
+	/* This run's log file */
+	std::wstring log_dir = localappdata() + L"\\logs";
 	CreateDirectoryW(log_dir.c_str(), nullptr);
 
 	SYSTEMTIME t;

@@ -25,10 +25,8 @@ void win32_webview_t::create(HWND parent_hwnd, const std::wstring& user_data,
 	hwnd = parent_hwnd;
 	assets_dir = assets;
 
-	const wchar_t *data_dir = user_data.empty()
-		? nullptr : user_data.c_str();
 	HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(
-		nullptr, data_dir, nullptr,
+		nullptr, user_data.c_str(), nullptr,
 		Microsoft::WRL::Callback<
 			ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler
 		>(

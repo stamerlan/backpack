@@ -1,14 +1,11 @@
 #include <exception>
-#include <format>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 
 #include <windows.h>
-#include <objbase.h>
 #include <shellapi.h>
 
 #include <Python.h>
@@ -16,6 +13,7 @@
 #include "defer_call.h"
 #include "error_dialog.h"
 #include "event_queue.h"
+#include "localappdata.h"
 #include "logger.h"
 #include "py/config.h"
 #include "py/core.h"
@@ -40,7 +38,8 @@ struct app_t {
 	script_queue_t script_q;
 	std::wstring url;
 
-	app_t(HWND hwnd, ATOM atom, std::wstring url, std::wstring assets);
+	app_t(HWND hwnd, ATOM atom, std::wstring url,
+		const std::wstring& user_data, const std::wstring& assets);
 	~app_t(void);
 };
 
@@ -116,7 +115,8 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT m, WPARAM wp, LPARAM lp)
 	}
 }
 
-app_t::app_t(HWND hwnd, ATOM atom, std::wstring url, std::wstring assets)
+app_t::app_t(HWND hwnd, ATOM atom, std::wstring url,
+	const std::wstring& user_data, const std::wstring& assets)
 	: window(hwnd, atom),
 	script_q(window, webview),
 	url(std::move(url))
@@ -150,7 +150,7 @@ app_t::app_t(HWND hwnd, ATOM atom, std::wstring url, std::wstring assets)
 				"webview.on_load: ok:{} web_err:{} http:{}",
 				ok, static_cast<int>(web_err), http);
 		};
-	webview.create(hwnd, L"", assets);
+	webview.create(hwnd, user_data, assets);
 }
 
 app_t::~app_t(void)
@@ -209,7 +209,12 @@ try {
 
 	std::wstring assets_dir = app_dir + L"\\assets";
 
-	app_t app(hwnd, atom, url, assets_dir);
+	/* By default WebView2 keeps its profile next to the exe, but the app
+	 * folder may be read-only and is replaced by each release
+	 */
+	std::wstring user_data_dir = localappdata() + L"\\webview2";
+
+	app_t app(hwnd, atom, url, user_data_dir, assets_dir);
 	app.window.set_theme("system");
 	app.window.show();
 

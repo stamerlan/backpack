@@ -82,6 +82,7 @@
     <ClCompile Include="defer_call.cc" />
     <ClCompile Include="dialog.cc" />
     <ClCompile Include="error_dialog.cc" />
+    <ClCompile Include="localappdata.cc" />
     <ClCompile Include="main.cc" />
     <ClCompile Include="win32_log_sink.cc" />
     <ClCompile Include="win32_webview.cc" />
@@ -104,6 +105,7 @@
     <ClInclude Include="defer_call.h" />
     <ClInclude Include="dialog.h" />
     <ClInclude Include="error_dialog.h" />
+    <ClInclude Include="localappdata.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="utf8.h" />
     <ClInclude Include="win32_log_sink.h" />

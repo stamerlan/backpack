@@ -45,7 +45,7 @@ public:
 	std::function<void(void)> on_closed;
 
 	/* Asynchronously build the WebView2 environment and controller for
-	 * parent, storing the browser profile under user_data_dir. Once the
+	 * parent, storing the browser profile under user_data. Once the
 	 * controller and core webview are available (or construction fails)
 	 * on_create is invoked from the host message loop.
 	 */

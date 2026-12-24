@@ -5,7 +5,7 @@
 #include <windows.h>
 #include "log_sink.h"
 
-/* Log to a new file in %LOCALAPPDATA%\Backpack\Logs and to the terminal the app
+/* Log to a new file in %LOCALAPPDATA%\backpack\logs and to the terminal the app
  * was started from. An output that can't be opened is skipped.
  */
 class win32_log_sink_t : public log_sink_t {
