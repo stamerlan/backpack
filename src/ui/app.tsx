@@ -37,6 +37,7 @@ import { Menu } from "./menu";
 import { NotifyHost } from "./notify";
 import { SettingsDialog } from "./settings";
 import { Splash } from "./splash";
+import { DarkTheme } from "./theme";
 import type { LocaleDetail } from "./i18n";
 import "./app.css";
 
@@ -146,24 +147,26 @@ export function App() {
       data-locale={locale.tag}
       data-units={locale.units}
     >
-      <AppBar
-        title={title}
-        filename={filename}
-        dirty={dirty}
-        assist_open={assist_open}
-        on_menu_click={() => set_menu_open(true)}
-        on_assist_toggle={() => set_assist_open((o) => !o) }
-      />
-      <NotifyHost />
-      <div className="app-body">
-        <Doc on_title_change={set_title} />
-        <Assist open={assist_open} />
-      </div>
-      <Menu open={menu_open} show_menu={set_menu_open} />
-      <DialogHost />
-      <SettingsDialog />
-      <Busy />
-      <Splash />
+      <DarkTheme value={is_dark_theme}>
+        <AppBar
+          title={title}
+          filename={filename}
+          dirty={dirty}
+          assist_open={assist_open}
+          on_menu_click={() => set_menu_open(true)}
+          on_assist_toggle={() => set_assist_open((o) => !o) }
+        />
+        <NotifyHost />
+        <div className="app-body">
+          <Doc on_title_change={set_title} />
+          <Assist open={assist_open} />
+        </div>
+        <Menu open={menu_open} show_menu={set_menu_open} />
+        <DialogHost />
+        <SettingsDialog />
+        <Busy />
+        <Splash />
+      </DarkTheme>
     </FluentProvider>
   );
 }

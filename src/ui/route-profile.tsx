@@ -13,13 +13,14 @@
  *     plugin reaches for. A ref, because React renders none of it and must
  *     not re-render when it changes.
  */
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import "./route-profile.css";
 import { dist_str, elev_str, to_dist, to_elev, unit_system } from "./i18n";
+import { DarkTheme } from "./theme";
 import type { TrackPoint } from "./route-map";
 import type { UnitSystem } from "./i18n";
 
@@ -33,6 +34,7 @@ interface Profile {
   width: number;
   height: number;
   unit_system: UnitSystem;
+  dark: boolean;
   t: TFunction;
   on_hover: (point: TrackPoint) => void;
   on_leave: () => void;
@@ -218,6 +220,7 @@ export function RouteProfile(props: {
   on_leave: () => void;
 }) {
   const { t } = useTranslation();
+  const dark = useContext(DarkTheme);
   const host = useRef<HTMLDivElement>(null);
   const held = useRef<Profile | null>(null);
   const profile = held.current ??= {
@@ -227,6 +230,7 @@ export function RouteProfile(props: {
     width: 0,
     height: 0,
     unit_system: unit_system,
+    dark,
     t,
     on_hover: props.on_hover,
     on_leave: props.on_leave,
@@ -256,23 +260,27 @@ export function RouteProfile(props: {
     const el = host.current;
     if (el === null)
       return;
-    const system_changed = profile.unit_system !== unit_system;
+    const stale =
+      profile.unit_system !== unit_system || profile.dark !== dark;
     profile.unit_system = unit_system;
+    profile.dark = dark;
     profile.track = props.track;
     profile.data = [
       props.track.map((p) => to_dist(p.dist_m)), /* x: km or mi   */
       props.track.map((p) => to_elev(p.elev_m)), /* elev: m or ft */
       props.track.map((p) => p.slope),           /* slope, %      */
     ];
-    if (profile.plot && !system_changed) {
+    if (profile.plot && !stale) {
       profile.plot.setData(profile.data);
     } else {
-      /* A new system rebuilds the plot so its axis units follow along. */
+      /* The plot fixes its axis units and theme colors when built, so a
+       * new unit system or theme needs a new one.
+       */
       profile.plot?.destroy();
       profile.plot = null;
       requestAnimationFrame(() => sync(el, profile)); /* let layout settle */
     }
-  }, [props.track, unit_system]);
+  }, [props.track, unit_system, dark]);
 
   return (
     <div ref={host} className="route-profile" style={{ height: PROFILE_H }} />
