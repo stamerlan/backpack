@@ -17,7 +17,7 @@ app, which requires ``msvc`` on Windows and the Xcode command line tools on
 macOS::
 
     build.bat        # Windows
-    sh build.sh      # macOS
+    ./build.sh       # macOS
 
 Development
 -----------
@@ -46,7 +46,7 @@ From the root, ``pytest`` type checks the Python sources through pytest-mypy,
 one item per file::
 
     test.bat pytest        # Windows
-    sh test.sh pytest      # macOS
+    ./test.sh pytest       # macOS
 
 TypeScript is checked separately::
 
@@ -59,12 +59,12 @@ From the root, ``pytest`` runs the Python test suite (the same command also
 type checks the sources through pytest-mypy)::
 
     test.bat pytest        # Windows
-    sh test.sh pytest      # macOS
+    ./test.sh pytest       # macOS
 
 Vitest runs the frontend tests once::
 
     test.bat vitest        # Windows
-    sh test.sh vitest      # macOS
+    ./test.sh vitest       # macOS
 
 Use this to re-run the frontend tests as files change::
 
@@ -76,9 +76,9 @@ but no Python. The tests run under AddressSanitizer, on macOS also under
 ThreadSanitizer. The build scripts don't build them::
 
     test.bat gtest         # Windows
-    sh test.sh gtest       # macOS
+    ./test.sh gtest        # macOS
 
-Run all suites together with ``test.bat`` / ``sh test.sh`` (no argument).
+Run all suites together with ``test.bat`` / ``./test.sh`` (no argument).
 
 Translations
 ------------
@@ -138,7 +138,7 @@ Building
 
 Build tasks are driven by small per OS scripts at the repository root:
 ``.bat`` on Windows and ``.sh`` on macOS. Common commands (Windows form
-shown; use ``sh <name>.sh`` on macOS)::
+shown; use ``./<name>.sh`` on macOS)::
 
     build.bat          # frontend assets + catalogs + native host + bundle
     build.bat --debug  # same, native host built in Debug
@@ -212,7 +212,7 @@ Packaging
 Packaging cannot cross-compile, so build on the target OS::
 
     build.bat --app        # Windows
-    sh build.sh --app      # macOS
+    ./build.sh --app       # macOS
 
 The native host embeds CPython, so the app ships its own interpreter. Everything
 comes from the build's own Python, the base install behind the build venv
