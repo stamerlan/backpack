@@ -241,6 +241,12 @@ void macos_webview_t::create(NSWindow *parent, const std::string& assets,
 	config.applicationNameForUserAgent =
 		[NSString stringWithFormat:@"backpack/%@", version ?: @"0"];
 
+	/* By default WebKit suspends a page that is not visible, and its messages
+	 * to Core wait until the window shows up again
+	 */
+	config.preferences.inactiveSchedulingPolicy =
+		WKInactiveSchedulingPolicyNone;
+
 	WKUserContentController *content = config.userContentController;
 	[content addScriptMessageHandler:delegate name:msg_event];
 	[content addScriptMessageHandler:delegate name:msg_script];
