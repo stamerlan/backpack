@@ -1,13 +1,14 @@
-/* The profile chart paints on a canvas, so it copies the theme colors out of
- * CSS when it is built. jsdom has no canvas; a stub stands in for uPlot and
- * records the options each chart was built with.
+/* The profile chart paints on a canvas, so it copies the theme colors and unit
+ * labels when it is built and needs a new chart to change them. jsdom has no
+ * canvas; a stub stands in for uPlot and records the options each chart was
+ * built with.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { webDarkTheme, webLightTheme } from "@fluentui/react-components";
 import type uPlot from "uplot";
 import { App } from "../../src/ui/app";
-import { act_bridge } from "./test-utils";
+import { act_bridge, reset_locale, set_locale, t } from "./test-utils";
 
 const { built, destroy } = vi.hoisted(() => ({
   built: [] as uPlot.Options[],
@@ -30,7 +31,7 @@ const track = [
   { lat: 47.01, long: 11, dist_m: 1000, dur_s: 900, elev_m: 950, slope: 5 },
 ];
 
-describe("route profile theme", () => {
+describe("route profile rebuild", () => {
   beforeEach(() => {
     built.length = 0;
     destroy.mockClear();
@@ -38,7 +39,12 @@ describe("route profile theme", () => {
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(600);
     vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(160);
   });
-  afterEach(() => { vi.restoreAllMocks(); });
+  afterEach(async () => {
+    /* Unmount first, or the reset would rebuild this test's chart. */
+    cleanup();
+    vi.restoreAllMocks();
+    await reset_locale();
+  });
 
   it("rebuilds the chart in the new colors on a theme switch", async () => {
     render(<App />);
@@ -55,5 +61,29 @@ describe("route profile theme", () => {
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(built[1]!.axes![0]!.grid!.stroke)
       .toBe(webDarkTheme.colorNeutralStroke2);
+  });
+
+  it("relabels the axis when only the language changes", async () => {
+    render(<App />);
+    act_bridge(() =>
+      window.doc!.add_route_card("route-1", "Leg", "", track, null));
+    await waitFor(() => expect(built).toHaveLength(1));
+
+    await set_locale("ru", "metric");
+    await waitFor(() => expect(built).toHaveLength(2));
+    const values = built[1]!.axes![0]!.values as unknown as
+      (u: null, splits: number[]) => string[];
+    expect(values(null, [0, 1])).toEqual([
+      `0 ${t("units.m")}`, `1 ${t("units.km")}`,
+    ]);
+  });
+
+  it("keeps the chart when an edit re-renders the card", async () => {
+    render(<App />);
+    act_bridge(() =>
+      window.doc!.add_route_card("route-1", "Leg", "", track, null));
+    await waitFor(() => expect(built).toHaveLength(1));
+    act_bridge(() => window.doc!.set_route_card("route-1", "Renamed", ""));
+    expect(destroy).not.toHaveBeenCalled();
   });
 });

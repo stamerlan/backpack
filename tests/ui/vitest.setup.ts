@@ -1,4 +1,8 @@
 import "@testing-library/jest-dom/vitest";
+/* Same order as the entry point: ui-api seeds no-op bridges, and i18n then
+ * installs the real set_locale over its own.
+ */
+import "../../src/ui/ui-api";
 import "../../src/ui/i18n";
 
 /* No afterEach(cleanup) here on purpose. React Testing Library registers its

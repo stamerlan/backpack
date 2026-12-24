@@ -237,9 +237,8 @@ export function RouteProfile(props: {
   };
 
   /* The plugin runs long after this render, so keep it pointed at the
-   * callbacks and translator the card is handing over now.
+   * callbacks the card is handing over now.
    */
-  profile.t = t;
   profile.on_hover = props.on_hover;
   profile.on_leave = props.on_leave;
 
@@ -260,10 +259,15 @@ export function RouteProfile(props: {
     const el = host.current;
     if (el === null)
       return;
-    const stale =
-      profile.unit_system !== unit_system || profile.dark !== dark;
+    /* The plot fixes its axis labels and theme colors when built, so a new
+     * unit system, theme or language needs a new one. i18next hands out a new
+     * translator on every locale push and keeps it between them.
+     */
+    const stale = profile.unit_system !== unit_system ||
+      profile.dark !== dark || profile.t !== t;
     profile.unit_system = unit_system;
     profile.dark = dark;
+    profile.t = t;
     profile.track = props.track;
     profile.data = [
       props.track.map((p) => to_dist(p.dist_m)), /* x: km or mi   */
@@ -273,14 +277,11 @@ export function RouteProfile(props: {
     if (profile.plot && !stale) {
       profile.plot.setData(profile.data);
     } else {
-      /* The plot fixes its axis units and theme colors when built, so a
-       * new unit system or theme needs a new one.
-       */
       profile.plot?.destroy();
       profile.plot = null;
       requestAnimationFrame(() => sync(el, profile)); /* let layout settle */
     }
-  }, [props.track, unit_system, dark]);
+  }, [props.track, unit_system, dark, t]);
 
   return (
     <div ref={host} className="route-profile" style={{ height: PROFILE_H }} />
