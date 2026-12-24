@@ -12,6 +12,7 @@
  *   - filename: Base name of the open file, or null for a trip not saved to
  *     a file yet. The backend pushes it through the bridge.
  *   - dirty: Whether the document has unsaved changes, pushed by the backend.
+ *   - panel_open: Whether the side panel is shown beside the map.
  *   - assist_open: Whether the assistant panel is slid out.
  *   - theme_mode: The theme the user picked, which the backend sets through
  *     the bridge: system, light or dark.
@@ -53,6 +54,7 @@ export function App() {
   const [title, set_title] = useState("");
   const [filename, set_filename] = useState<string | null>(null);
   const [dirty, set_dirty] = useState(false);
+  const [panel_open, set_panel_open] = useState(true);
   const [assist_open, set_assist_open] = useState(false);
   const [theme_mode, set_theme_mode] = useState<ThemeMode>("system");
   const [sys_theme_dark, set_sys_theme_dark] = useState(
@@ -152,13 +154,15 @@ export function App() {
           title={title}
           filename={filename}
           dirty={dirty}
+          panel_open={panel_open}
           assist_open={assist_open}
           on_menu_click={() => set_menu_open(true)}
+          on_panel_toggle={() => set_panel_open((o) => !o)}
           on_assist_toggle={() => set_assist_open((o) => !o) }
         />
         <NotifyHost />
         <div className="app-body">
-          <Doc on_title_change={set_title} />
+          <Doc panel_open={panel_open} on_title_change={set_title} />
           <Assist open={assist_open} />
         </div>
         <Menu open={menu_open} show_menu={set_menu_open} />

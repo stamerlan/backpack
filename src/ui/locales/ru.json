@@ -86,6 +86,10 @@
   "doc": {
     "add_route": "Добавить маршрут"
   },
+  "side_panel": {
+    "label": "Поход",
+    "resize": "Изменить ширину боковой панели"
+  },
   "md": {
     "bold": "Полужирный",
     "italic": "Курсив",
@@ -115,6 +119,7 @@
     "slope": "Уклон"
   },
   "route_map": {
+    "fit": "Показать весь поход",
     "layer": {
       "opentopo": "OpenTopoMap",
       "osm": "OpenStreetMap",

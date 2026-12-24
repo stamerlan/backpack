@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import * as leaflet from "leaflet";
 import {
   RouteMap,
   type RouteTracks,
   type TrackPoint,
 } from "../../src/ui/route-map";
+import { t } from "./test-utils";
 
 /* Leaflet looks for this method, which jsdom lacks, when it is imported and
  * falls back to a canvas without it. The canvas leaves nothing to query.
@@ -102,5 +103,12 @@ describe("route map", () => {
     view.rerender(map_view({ tracks, selected: "route-2" }));
     view.rerender(map_view({ tracks: { "route-1": first! } }));
     expect(fit).toHaveBeenCalledTimes(2);
+  });
+
+  it("frames the whole trip again on request", () => {
+    mount_map({ tracks });
+    fit.mockClear();
+    fireEvent.click(screen.getByLabelText(t("route_map.fit")));
+    expect(fit).toHaveBeenCalledTimes(1);
   });
 });

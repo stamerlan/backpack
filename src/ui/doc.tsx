@@ -4,6 +4,7 @@
  * the methods below mirror the backend's UI class.
  *
  * Properties:
+ *   - panel_open: Whether the side panel is shown beside the map.
  *   - on_title_change: Reports the trip title so the app bar can show it.
  *
  * State:
@@ -63,6 +64,7 @@ import {
   type RouteTracks,
   type TrackPoint,
 } from "./route-map";
+import { SidePanel } from "./side-panel";
 import { TripCard } from "./trip-card";
 import "./doc.css";
 
@@ -203,6 +205,7 @@ function SortableRoute(props: {
 }
 
 export function Doc(props: {
+  panel_open: boolean;
   on_title_change: (title: string) => void;
 }) {
   const { t } = useTranslation();
@@ -313,9 +316,8 @@ export function Doc(props: {
     document.getElementById(id)?.scrollIntoView({ block: "nearest" });
   }, []);
 
-  const route_ids = cards
-    .filter((card) => card.kind === "route")
-    .map((card) => card.id);
+  const routes = cards.filter((card) => card.kind === "route");
+  const route_ids = routes.map((card) => card.id);
 
   /* Reorder on drop, then translate the sortable's new neighbour list back
    * into the backend's after_id contract: the id the card now trails, or
@@ -338,58 +340,49 @@ export function Doc(props: {
 
   return (
     <main className="doc-content">
-      <div className="doc-panel">
-        <DndContext
-          sensors={sensors}
-          collisionDetection={track_pointer}
-          onDragEnd={on_drag_end}
-        >
-          <div className="doc-stack">
+      <SidePanel open={props.panel_open}>
+        <div className="doc-stack">
+          {cards.map((card) => card.kind === "trip" && (
+            <TripCard
+              key={card.id}
+              id={card.id}
+              title={card.title}
+              notes={card.notes}
+              on_change={(title, notes) => doc.set_trip_card(title, notes)}
+            />
+          ))}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={track_pointer}
+            onDragEnd={on_drag_end}
+          >
             <SortableContext
               items={route_ids}
               strategy={verticalListSortingStrategy}
             >
-              {cards.map((card) => {
-                switch (card.kind) {
-                  case "trip":
-                    return (
-                      <TripCard
-                        key={card.id}
-                        id={card.id}
-                        title={card.title}
-                        notes={card.notes}
-                        on_change={(title, notes) =>
-                          doc.set_trip_card(title, notes)}
-                      />
-                    );
-                  case "route":
-                    return (
-                      <SortableRoute
-                        key={card.id}
-                        card={card}
-                        track={tracks[card.id]!}
-                        selected={card.id === selected}
-                        on_select={set_selected}
-                        on_hover={(point) => map.current?.set_hover(point)}
-                        on_change={(title, notes) =>
-                          doc.set_route_card(card.id, title, notes)}
-                        on_remove={(id) => doc.remove_card(id)}
-                      />
-                    );
-                  default:
-                    return null;
-                }
-              })}
+              {routes.map((card) => (
+                <SortableRoute
+                  key={card.id}
+                  card={card}
+                  track={tracks[card.id]!}
+                  selected={card.id === selected}
+                  on_select={set_selected}
+                  on_hover={(point) => map.current?.set_hover(point)}
+                  on_change={(title, notes) =>
+                    doc.set_route_card(card.id, title, notes)}
+                  on_remove={(id) => doc.remove_card(id)}
+                />
+              ))}
             </SortableContext>
-            <Button
-              className={styles.add_route}
-              onClick={() => { void api.add_route(); }}
-            >
-              + {t("doc.add_route")}
-            </Button>
-          </div>
-        </DndContext>
-      </div>
+          </DndContext>
+          <Button
+            className={styles.add_route}
+            onClick={() => { void api.add_route(); }}
+          >
+            + {t("doc.add_route")}
+          </Button>
+        </div>
+      </SidePanel>
       <RouteMap
         tracks={tracks}
         selected={selected}

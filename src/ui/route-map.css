@@ -1,6 +1,10 @@
 .route-map {
   flex: 1 1 auto;
   min-width: 0;
+  /* Contain Leaflet's internal z-index (panes and controls reach ~1000) in a
+   * private stacking context so the map cannot paint over sibling UI.
+   */
+  isolation: isolate;
 }
 .route-map.leaflet-container {
   background: var(--colorNeutralBackground3);
@@ -23,6 +27,11 @@
 .route-map .leaflet-bar a:hover {
   background: var(--colorNeutralBackground1Hover);
   color: var(--colorNeutralForeground1);
+}
+.route-map .route-map-fit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .route-map .leaflet-control-layers {
   background: var(--colorNeutralBackground1);

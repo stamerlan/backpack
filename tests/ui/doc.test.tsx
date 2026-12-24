@@ -11,7 +11,7 @@ import { act_bridge, t } from "./test-utils";
 function mount_host(on_title_change: (title: string) => void = () => {}) {
   return render(
     <FluentProvider theme={webLightTheme}>
-      <Doc on_title_change={on_title_change} />
+      <Doc panel_open on_title_change={on_title_change} />
       <DialogHost />
     </FluentProvider>,
   );

@@ -1,0 +1,22 @@
+/* The cap leaves a usable strip of map when the assistant takes most of the
+ * window.
+ */
+.side-panel {
+  flex: none;
+  box-sizing: border-box;
+  position: relative;
+  max-width: calc(100% - 240px);
+  border-right: 1px solid var(--colorNeutralStroke1);
+}
+
+.side-panel-content {
+  height: 100%;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* Just outside the panel, so it does not cover the scrollbar. */
+.side-panel-handle {
+  left: 100%;
+}

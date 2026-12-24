@@ -116,11 +116,18 @@ interface MapCtl {
   shown: Set<string>;             /* ids of the routes painted last */
   hover: leaflet.LayerGroup;      /* the dot echoing the profile cursor */
   layers: leaflet.Control.Layers; /* the base-map switcher */
+  fit: HTMLAnchorElement;         /* the button showing the whole trip */
   tiles: MapTile[];
 }
 
 function to_coords(point: Coord): leaflet.LatLngTuple {
   return [point.lat, point.long];
+}
+
+function fit_trip(map: leaflet.Map, routes: leaflet.FeatureGroup): void {
+  const bounds = routes.getBounds();
+  if (bounds.isValid())
+    map.fitBounds(bounds, { animate: false, padding: [40, 40] });
 }
 
 function create_map(host: HTMLDivElement): MapCtl {
@@ -143,7 +150,25 @@ function create_map(host: HTMLDivElement): MapCtl {
       layer.addTo(map);
     return { spec, layer, attribution: "" };
   });
+  const routes = leaflet.featureGroup().addTo(map);
   const layers = leaflet.control.layers().addTo(map);
+
+  const fit_bar = leaflet.DomUtil.create("div", "leaflet-bar");
+  const fit = leaflet.DomUtil.create("a", "route-map-fit", fit_bar);
+  fit.href = "#";
+  fit.setAttribute("role", "button");
+  fit.innerHTML =
+    '<svg width="18" height="18" aria-hidden="true">' +
+    '<use href="icons/fit.svg#icon" /></svg>';
+  leaflet.DomEvent.disableClickPropagation(fit_bar);
+  leaflet.DomEvent.on(fit, "click", (event) => {
+    leaflet.DomEvent.preventDefault(event);
+    fit_trip(map, routes);
+  });
+  const fit_control = new leaflet.Control({ position: "topright" });
+  fit_control.onAdd = () => fit_bar;
+  fit_control.addTo(map);
+
   leaflet.control.zoom({ position: "topright" }).addTo(map);
   map.attributionControl.setPrefix(false);
 
@@ -154,20 +179,23 @@ function create_map(host: HTMLDivElement): MapCtl {
 
   return {
     map,
-    routes: leaflet.featureGroup().addTo(map),
+    routes,
     shown: new Set(),
     hover: leaflet.layerGroup().addTo(map),
     layers,
+    fit,
     tiles,
   };
 }
 
-/* Names the switcher entries and their attributions from the catalog. The
+/* Names the fit button, the switcher entries and their attributions. The
  * switcher is rebuilt in order so a language switch keeps the layers stable,
  * and the visible layer's attribution is swapped in place; Leaflet handles
  * the rest as the user toggles layers, reading the updated layer options.
  */
 function apply_locale(ctl: MapCtl, t: TFunction): void {
+  ctl.fit.title = t("route_map.fit");
+  ctl.fit.setAttribute("aria-label", ctl.fit.title);
   for (const tile of ctl.tiles)
     ctl.layers.removeLayer(tile.layer);
   for (const tile of ctl.tiles) {
@@ -226,9 +254,8 @@ function paint(
 
   const added = ids.some((id) => !ctl.shown.has(id));
   ctl.shown = new Set(ids);
-  const bounds = ctl.routes.getBounds();
-  if (added && bounds.isValid())
-    ctl.map.fitBounds(bounds, { animate: false, padding: [40, 40] });
+  if (added)
+    fit_trip(ctl.map, ctl.routes);
 }
 
 function put_hover(ctl: MapCtl, point: Coord | null): void {

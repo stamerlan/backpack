@@ -277,7 +277,9 @@ export function Assist(props: {
       inert={!props.open ? true : undefined}
     >
       <div
-        className={mergeClasses("assist-handle", resizing && "active")}
+        className={mergeClasses(
+          "resize-handle", "assist-handle", resizing && "active",
+        )}
         title={t("assist.resize")}
         onPointerDown={(e) => {
           e.preventDefault();

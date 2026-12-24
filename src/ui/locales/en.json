@@ -86,6 +86,10 @@
   "doc": {
     "add_route": "Add route"
   },
+  "side_panel": {
+    "label": "Trip",
+    "resize": "Resize the side panel"
+  },
   "md": {
     "bold": "Bold",
     "italic": "Italic",
@@ -115,6 +119,7 @@
     "slope": "Slope"
   },
   "route_map": {
+    "fit": "Show the whole trip",
     "layer": {
       "opentopo": "OpenTopoMap",
       "osm": "OpenStreetMap",
