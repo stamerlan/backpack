@@ -15,7 +15,10 @@ SRCS := \
 	$(GMOCK)/src/gmock-all.cc \
 	$(GMOCK)/src/gmock_main.cc \
 	src/native/event_queue.cc \
-	tests/native/test_event_queue.cc
+	src/native/logger.cc \
+	src/native/script_queue.cc \
+	tests/native/test_event_queue.cc \
+	tests/native/test_script_queue.cc
 OBJS := $(SRCS:%=$(OBJDIR)/%.o)
 
 FLAGS := -O1 -g -fno-omit-frame-pointer -pthread -fsanitize=$(SANITIZE)

@@ -62,10 +62,20 @@
     <ClCompile Include="$(GoogleMockDir)src\gmock-all.cc" />
     <ClCompile Include="$(GoogleMockDir)src\gmock_main.cc" />
     <ClCompile Include="$(RepoDir)src\native\event_queue.cc" />
+    <ClCompile Include="$(RepoDir)src\native\logger.cc" />
+    <ClCompile Include="$(RepoDir)src\native\script_queue.cc" />
     <ClCompile Include="test_event_queue.cc" />
+    <ClCompile Include="test_script_queue.cc" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="$(RepoDir)src\native\event_queue.h" />
+    <ClInclude Include="$(RepoDir)src\native\log_sink.h" />
+    <ClInclude Include="$(RepoDir)src\native\logger.h" />
+    <ClInclude Include="$(RepoDir)src\native\op_error.h" />
+    <ClInclude Include="$(RepoDir)src\native\script_queue.h" />
+    <ClInclude Include="$(RepoDir)src\native\traced_error.h" />
+    <ClInclude Include="$(RepoDir)src\native\webview.h" />
+    <ClInclude Include="$(RepoDir)src\native\window.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
