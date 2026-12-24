@@ -15,6 +15,7 @@ import json
 import logging
 from collections.abc import Callable
 from concurrent.futures import Future
+from pathlib import Path
 from typing import Any, Protocol
 
 from backpack import app_host
@@ -69,10 +70,10 @@ class NativeAppHost:
 
     The native launcher injects one object per native class - the window, the
     webview, the inbound event queue and the outbound script queue - each
-    exposing its own methods. This host encodes outbound calls for the script
-    queue, drives the window and its dialogs, and settles every call as a
-    concurrent future Core bridges onto its loop. It keeps no event loop of its
-    own.
+    exposing its own methods - and the app's folders. This host encodes outbound
+    calls for the script queue, drives the window and its dialogs, and settles
+    every call as a concurrent future Core bridges onto its loop. It keeps no
+    event loop of its own.
     """
 
     def __init__(
@@ -81,11 +82,17 @@ class NativeAppHost:
         webview: WebView,
         event_q: EventQueue,
         script_q: ScriptQueue,
+        appdata: str,
+        appcache: str,
+        applogs: str,
     ) -> None:
         self._window = window
         self._webview = webview
         self._events = event_q
         self._scripts = script_q
+        self.appdata = Path(appdata)
+        self.appcache = Path(appcache)
+        self.applogs = Path(applogs)
 
     def quit(self) -> None:
         """Exit the application"""

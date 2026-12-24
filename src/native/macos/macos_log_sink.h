@@ -5,8 +5,8 @@
 
 #include "log_sink.h"
 
-/* Log to a new file in ~/Library/Logs/backpack and to stderr. An output that
- * can't be opened is skipped.
+/* Log to a new file in applogs() and to stderr. An output that can't be
+ * opened is skipped.
  */
 class macos_log_sink_t : public log_sink_t {
 public:

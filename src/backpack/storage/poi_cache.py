@@ -14,9 +14,9 @@ of what the neighboring tiles contain.
 Known caveat: a large area feature (e.g. a big lake) whose center is far from
 the route lands in a tile that may never be fetched, so it can be missed.
 
-The database lives at ``paths.appcache() / "poi.sqlite3"``. Schema version
-changes or database corruption cause the file to be deleted and recreated
-silently. The cache is disposable and must never break trip loading.
+Schema version changes or database corruption cause the database file to be
+deleted and recreated silently. The cache is disposable and must never break
+trip loading.
 """
 import hashlib
 import json
@@ -28,7 +28,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from backpack import paths
 from backpack.poi_tiles import PoiTile
 
 logger = logging.getLogger(__name__)
@@ -95,9 +94,7 @@ class PoiCache:
     Writes are tiny so a single lock is simpler than one connection per worker.
     """
 
-    def __init__(self, path: Path | None = None) -> None:
-        if path is None:
-            path = paths.appcache() / "poi.sqlite3"
+    def __init__(self, path: Path) -> None:
         self.path = path
         self._lock = threading.Lock()
         self._conn: sqlite3.Connection | None = None

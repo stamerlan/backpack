@@ -93,8 +93,9 @@ def install_app(lib: Path, project: Path, locales: Path, stamp: Path) -> None:
 def copy_resources(assets: Path, locales: Path, dest: Path) -> None:
     """Copy the frontend and the message catalogs next to lib/.
 
-    paths.py probes the backpack package parents and finds them there. Only the
-    compiled *.mo catalogs are used at runtime.
+    The native host serves the frontend from there, and the backpack package
+    probes its parents for the catalogs. Only the compiled *.mo catalogs are
+    used at runtime.
     """
     shutil.copytree(assets, dest / "assets", dirs_exist_ok=True)
     for mo in locales.rglob("*.mo"):

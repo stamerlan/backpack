@@ -1,7 +1,9 @@
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <utility>
 
@@ -13,8 +15,8 @@
 #include "defer_call.h"
 #include "error_dialog.h"
 #include "event_queue.h"
-#include "localappdata.h"
 #include "logger.h"
+#include "paths.h"
 #include "py/config.h"
 #include "py/core.h"
 #include "resource.h"
@@ -212,9 +214,11 @@ try {
 	/* By default WebView2 keeps its profile next to the exe, but the app
 	 * folder may be read-only and is replaced by each release
 	 */
-	std::wstring user_data_dir = localappdata() + L"\\webview2";
+	std::filesystem::path user_data_dir = appcache() / "webview2";
+	std::error_code ec;
+	std::filesystem::create_directories(user_data_dir, ec);
 
-	app_t app(hwnd, atom, url, user_data_dir, assets_dir);
+	app_t app(hwnd, atom, url, user_data_dir.wstring(), assets_dir);
 	app.window.set_theme("system");
 	app.window.show();
 
@@ -260,7 +264,7 @@ try {
 		}
 	}
 	core_thread.join();
-	logger::info("core exit");
+	logger::info("python exit");
 
 	/* Python core is finished. Close the webview just in cases python core
 	 * haven't done it yet. Abort queues to release resources held by

@@ -21,6 +21,7 @@ SRCS := \
 	macos/dialog.mm \
 	macos/error_dialog.mm \
 	macos/macos_log_sink.cc \
+	macos/macos_paths.cc \
 	macos/macos_webview.mm \
 	macos/macos_window.mm \
 	macos/main.mm \

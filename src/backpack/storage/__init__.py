@@ -1,11 +1,9 @@
 import asyncio
 import json
 import logging
-import os
 import threading
 from pathlib import Path
 
-from backpack import paths
 from backpack.app_info import APP_NAME
 from backpack.storage.poi_cache import PoiCache
 from backpack.storage.settings import Settings
@@ -17,10 +15,11 @@ lazy import keyring.errors
 logger = logging.getLogger(__name__)
 
 class Storage:
-    def __init__(self) -> None:
+    def __init__(self, appdata: Path, appcache: Path) -> None:
+        self.settings_path = appdata / "settings.json"
         self.settings = Settings()
         self.vault = Vault()
-        self.poi_cache = PoiCache()
+        self.poi_cache = PoiCache(appcache / "poi.sqlite3")
 
         def mod_import() -> None:
             import keyring.errors
@@ -30,18 +29,12 @@ class Storage:
             target=mod_import, name="storage.mod_import", daemon=True
         ).start()
 
-    async def load_settings(
-        self, filepath: str | os.PathLike[str] | None = None
-    ) -> Settings:
-        self.settings = await asyncio.to_thread(
-            self.read_settings_file, filepath
-        )
+    async def load_settings(self) -> Settings:
+        self.settings = await asyncio.to_thread(self.read_settings_file)
         return self.settings
 
-    async def save_settings(
-        self, filepath: str | os.PathLike[str] | None = None
-    ) -> None:
-        await asyncio.to_thread(self.write_settings_file, filepath)
+    async def save_settings(self) -> None:
+        await asyncio.to_thread(self.write_settings_file)
 
     async def load_key(self, key: str) -> str | None:
         value = await asyncio.to_thread(self.read_key_store, key)
@@ -52,30 +45,24 @@ class Storage:
         await asyncio.to_thread(self.write_key_store, key, value)
         self.vault = self.vault.set(key, value)
 
-    def read_settings_file(
-        self, filepath: str | os.PathLike[str] | None = None
-    ) -> Settings:
+    def read_settings_file(self) -> Settings:
         """Blocking: read settings from disk, defaults if absent.
 
         A missing file is a normal first run and yields defaults; any other
         error (unreadable, malformed JSON) is raised so the caller can handle
         it.
         """
-        path = paths.app_settings_path() if filepath is None else Path(filepath)
         try:
-            text = path.read_text(encoding="utf-8")
+            text = self.settings_path.read_text(encoding="utf-8")
         except FileNotFoundError:
             return Settings()
         return Settings.from_dict(json.loads(text))
 
-    def write_settings_file(
-            self, filepath: str | os.PathLike[str] | None = None
-    ) -> None:
+    def write_settings_file(self) -> None:
         """Blocking: write the current settings to disk."""
-        path = paths.app_settings_path() if filepath is None else Path(filepath)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(self.settings.to_dict(), indent=2)
-        path.write_text(text, encoding="utf-8")
+        self.settings_path.write_text(text, encoding="utf-8")
 
     def read_key_store(self, key: str) -> str | None:
         """Blocking: read one key from the OS credential store.

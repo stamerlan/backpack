@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cerrno>
-#include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <format>
@@ -14,25 +13,17 @@
 
 #include <fcntl.h>
 #include <pthread.h>
-#include <pwd.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
 #include <unistd.h>
 
+#include "paths.h"
+
 namespace fs = std::filesystem;
 
 /* Retention, counting the current run */
 static constexpr size_t logs_keep = 10;
-
-static fs::path home_dir(void)
-{
-	if (const char *home = getenv("HOME"); home && *home)
-		return home;
-	if (const passwd *pw = getpwuid(getuid()); pw && pw->pw_dir)
-		return pw->pw_dir;
-	return {};
-}
 
 static void write_all(int fd, std::string_view data) noexcept
 {
@@ -61,10 +52,7 @@ macos_log_sink_t::~macos_log_sink_t(void)
 
 void macos_log_sink_t::open_file(void)
 {
-	fs::path log_dir = home_dir();
-	if (log_dir.empty())
-		return;
-	log_dir /= "Library/Logs/backpack";
+	fs::path log_dir = applogs();
 	std::error_code ec;
 	fs::create_directories(log_dir, ec);
 

@@ -188,7 +188,7 @@ try {
 
 	[delegate runEventLoop];
 	core_thread.join();
-	logger::info("core exit");
+	logger::info("python exit");
 
 	/* Python core is finished. Close the webview just in case python core
 	 * hasn't done it yet. Abort queues to release resources held by

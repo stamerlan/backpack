@@ -3,11 +3,11 @@ import os
 import sys
 from collections.abc import Sequence
 from gettext import NullTranslations
+from pathlib import Path
 
 from babel.support import Translations
 
 from backpack.app_info import APP_NAME
-from backpack.paths import locales_dir
 
 lazy import ctypes
 lazy import subprocess
@@ -15,6 +15,15 @@ lazy from ctypes import wintypes
 
 
 SUPPORTED_LANG: tuple[str, ...] = ("en", "ru")
+
+def locales_dir() -> Path:
+    """Locate the bundled gettext catalogs, <tag>/LC_MESSAGES within."""
+    for d in Path(__file__).resolve().parents:
+        for sub in ("bin/locales", "locales"):
+            locales = d / sub
+            if locales.is_dir():
+                return locales
+    return Path(__file__).resolve().parents[0] / "locales"
 
 
 class I18n:

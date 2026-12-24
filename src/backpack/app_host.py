@@ -2,6 +2,7 @@
 
 from concurrent.futures import Future
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 
@@ -12,6 +13,12 @@ class Event:
 
 
 class AppHost(Protocol):
+    # The app's per-user folders. They may not exist yet: whoever writes there
+    # creates them.
+    appdata: Path   # settings and anything else worth keeping
+    appcache: Path  # data that may be deleted at any time
+    applogs: Path   # log files
+
     def quit(self) -> None:
         """Exit the application."""
         ...

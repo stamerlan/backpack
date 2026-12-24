@@ -17,7 +17,6 @@ from backpack import model
 from backpack.app_host import AppHost
 from backpack.app_info import APP_VERSION
 from backpack.i18n import i18n, system_locales
-from backpack.paths import applogs
 from backpack.storage import Storage
 from backpack.storage.settings import Settings
 from backpack.ui import UI, DialogAction, NotifyAction, RecentItem
@@ -507,7 +506,7 @@ class Backpack:
         as a notification rather than raised to the frontend.
         """
         def reveal() -> None:
-            path = applogs()
+            path = self.app.applogs
             path.mkdir(parents=True, exist_ok=True)
             if sys.platform == "win32":
                 os.startfile(path)

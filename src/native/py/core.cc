@@ -6,6 +6,7 @@
 #include <string>
 
 #include "logger.h"
+#include "paths.h"
 #include "py/interp_view.h"
 
 using py_ref = std::unique_ptr<PyObject, decltype(&Py_DecRef)>;
@@ -34,8 +35,8 @@ static std::string get_py_exception(void)
 }
 
 /* Build the app host that Core drives, injecting the Python objects over the
- * native window, webview and queues. Returns a new reference, or nullptr with a
- * Python error set.
+ * native window, webview and queues, and the app's folders. Returns a new
+ * reference, or nullptr with a Python error set.
  */
 static PyObject *build_host(window_t& window, webview_t& webview,
 	event_queue_t& event_q, script_queue_t& script_q)
@@ -61,8 +62,14 @@ static PyObject *build_host(window_t& window, webview_t& webview,
 	if (!cls)
 		return nullptr;
 
-	return PyObject_CallFunctionObjArgs(cls.get(), py_window.get(),
-		py_webview.get(), py_event_q.get(), py_script_q.get(), nullptr);
+	std::u8string data = appdata().u8string();
+	std::u8string cache = appcache().u8string();
+	std::u8string logs = applogs().u8string();
+	return PyObject_CallFunction(cls.get(), "OOOOsss", py_window.get(),
+		py_webview.get(), py_event_q.get(), py_script_q.get(),
+		reinterpret_cast<const char *>(data.c_str()),
+		reinterpret_cast<const char *>(cache.c_str()),
+		reinterpret_cast<const char *>(logs.c_str()));
 }
 
 /* Import native.logger and call setup() */

@@ -8,7 +8,6 @@ from dataclasses import replace
 from backpack.app_host import AppHost
 from backpack.app_info import APP_NAME, APP_VERSION
 from backpack.core import Backpack
-from backpack.paths import app_settings_path
 from backpack.storage import Storage
 
 lazy import certifi
@@ -39,11 +38,10 @@ def main(app: AppHost) -> None:
     except Exception:
         logger.exception("could not configure certifi CA bundle")
 
-    storage = Storage()
+    storage = Storage(app.appdata, app.appcache)
     try:
-        settings_path = app_settings_path()
-        logger.debug(f'Loading settings from "{settings_path}"')
-        storage.settings = storage.read_settings_file(settings_path)
+        logger.debug(f'Loading settings from "{storage.settings_path}"')
+        storage.settings = storage.read_settings_file()
     except (OSError, ValueError) as e:
         logger.warning(f"Could not read settings: {e}")
 
@@ -57,9 +55,8 @@ def main(app: AppHost) -> None:
                 storage.settings, last_filepath=backpack.filepath
             )
 
-            settings_path = app_settings_path()
-            logger.debug(f'Storing settings to "{settings_path}"')
-            storage.write_settings_file(settings_path)
+            logger.debug(f'Storing settings to "{storage.settings_path}"')
+            storage.write_settings_file()
         except OSError as e:
             logger.warning(f"Could not store settings: {e}")
         logger.info("Exit")

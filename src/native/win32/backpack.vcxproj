@@ -82,9 +82,9 @@
     <ClCompile Include="defer_call.cc" />
     <ClCompile Include="dialog.cc" />
     <ClCompile Include="error_dialog.cc" />
-    <ClCompile Include="localappdata.cc" />
     <ClCompile Include="main.cc" />
     <ClCompile Include="win32_log_sink.cc" />
+    <ClCompile Include="win32_paths.cc" />
     <ClCompile Include="win32_webview.cc" />
     <ClCompile Include="win32_window.cc" />
   </ItemGroup>
@@ -93,6 +93,7 @@
     <ClInclude Include="..\log_sink.h" />
     <ClInclude Include="..\logger.h" />
     <ClInclude Include="..\op_error.h" />
+    <ClInclude Include="..\paths.h" />
     <ClInclude Include="..\py\config.h" />
     <ClInclude Include="..\py\core.h" />
     <ClInclude Include="..\py\interp_view.h" />
@@ -105,7 +106,6 @@
     <ClInclude Include="defer_call.h" />
     <ClInclude Include="dialog.h" />
     <ClInclude Include="error_dialog.h" />
-    <ClInclude Include="localappdata.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="utf8.h" />
     <ClInclude Include="win32_log_sink.h" />

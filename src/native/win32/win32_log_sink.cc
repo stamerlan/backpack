@@ -1,13 +1,15 @@
 #include "win32_log_sink.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
-#include "localappdata.h"
+#include "paths.h"
 #include "utf8.h"
 
 /* Retention (D1), counting the current run */
@@ -69,8 +71,9 @@ void win32_log_sink_t::open_term(void) noexcept
 void win32_log_sink_t::open_file(void)
 {
 	/* This run's log file */
-	std::wstring log_dir = localappdata() + L"\\logs";
-	CreateDirectoryW(log_dir.c_str(), nullptr);
+	std::wstring log_dir = applogs().wstring();
+	std::error_code ec;
+	std::filesystem::create_directories(log_dir, ec);
 
 	SYSTEMTIME t;
 	GetLocalTime(&t);
