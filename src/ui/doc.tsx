@@ -8,6 +8,7 @@
  *   - layout: Where the panel is and where the selected route's details are.
  *   - panel_open: Whether the panel is shown.
  *   - on_title_change: Reports the trip title so the app bar can show it.
+ *   - on_show_panel: Asks for the panel, to show details that go in there.
  *
  * State:
  *   - cards: The trip card and the routes, in display order.
@@ -18,7 +19,7 @@
  *   - selected: Id of the route the user picked, in the list or on the map,
  *     or null. The list shows its details.
  *   - opened_poi: Key of the point of interest whose details are open, or
- *     null.
+ *     null. They are over the map, or in the sheet in the single layout.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *
  * Reordering runs through dnd-kit: a DndContext with pointer, touch and
@@ -82,7 +83,8 @@ import "./doc.css";
 
 /* side: the panel is beside the map, and the details open in the list.
  * columns: the panel is a sheet, with the details next to the list.
- * single: the panel is a sheet, with the details in place of the list.
+ * single: the panel is a sheet, with the details in place of the list, also
+ *   those of a point of interest.
  */
 export type Layout = "side" | "columns" | "single";
 
@@ -274,6 +276,7 @@ export function Doc(props: {
   layout: Layout;
   panel_open: boolean;
   on_title_change: (title: string) => void;
+  on_show_panel: () => void;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
@@ -414,6 +417,13 @@ export function Doc(props: {
       on_close={() => set_opened_poi(null)}
     />
   );
+  const poi_in_sheet = props.layout === "single" && poi !== undefined;
+  const { on_show_panel } = props;
+  useEffect(() => {
+    if (poi_in_sheet)
+      on_show_panel();
+  }, [poi_in_sheet, opened_poi, on_show_panel]);
+
   const total_m =
     shown.reduce((sum, card) => sum + (card.stats?.dist_m ?? 0), 0);
   const summary = routes.length === 0 ? "" : t("doc.summary", {
@@ -461,7 +471,9 @@ export function Doc(props: {
       <SidePanel open={props.panel_open} sheet={props.layout !== "side"}>
         <div
           className="doc-stack"
-          hidden={props.layout === "single" && opened !== undefined}
+          hidden={
+            poi_in_sheet || (props.layout === "single" && opened !== undefined)
+          }
         >
           {cards.map((card) => card.kind === "trip" && (
             <TripHeader
@@ -511,7 +523,8 @@ export function Doc(props: {
             </Button>
           )}
         </div>
-        {opened && (
+        {poi_in_sheet && <div className="doc-poi">{poi_card}</div>}
+        {opened && !poi_in_sheet && (
           <RoutePane
             key={opened.id}
             id={opened.id}
@@ -538,7 +551,7 @@ export function Doc(props: {
         on_select={set_selected}
         on_open={set_opened_poi}
       >
-        {poi_card}
+        {!poi_in_sheet && poi_card}
       </RouteMap>
     </GpxDrop>
   );

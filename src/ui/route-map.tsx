@@ -7,7 +7,7 @@
  *   - selected: Id of the route to draw thicker and on top, or null.
  *   - pois: The points of interest to draw.
  *   - opened: The point whose details are open, if any. Its marker is filled.
- *   - children: The details to show next to that marker.
+ *   - children: The details to show next to that marker, if they go there.
  *   - ref: Receives the handle that moves the hover dot.
  *   - on_select: Reports the route whose line was clicked.
  *   - on_open: Reports the key of the point whose marker was clicked, null to
@@ -296,12 +296,14 @@ export function RouteMap(props: {
   const { t, i18n } = useTranslation();
   const { tracks, selected, pois, opened, on_select, on_open } = props;
   const host = useRef<HTMLDivElement>(null);
+  const opened_at = useRef<Coord | undefined>(undefined);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
   const [card] = useState(() => document.createElement("div"));
 
   /* Leaflet cannot frame anything in a host without a size, so the map waits
    * for the first layout. After that it follows the host, which changes size
-   * with the window and the assistant panel.
+   * with the window and the assistant panel. A sheet that opens with the
+   * details of a point must not push its marker out of view.
    */
   useEffect(() => {
     const el = host.current;
@@ -315,7 +317,12 @@ export function RouteMap(props: {
         created = create_map(el);
         set_ctl(created);
       } else {
-        created.map.invalidateSize(false);
+        const { map } = created;
+        const at = opened_at.current && to_coords(opened_at.current);
+        const in_view = at !== undefined && map.getBounds().contains(at);
+        map.invalidateSize(false);
+        if (in_view)
+          map.panInside(at, { padding: [30, 30], animate: false });
       }
     });
     observer.observe(el);
@@ -345,6 +352,7 @@ export function RouteMap(props: {
   const has_card = Boolean(props.children);
   const lat = opened?.lat;
   const long = opened?.long;
+  useEffect(() => { opened_at.current = opened; }, [opened]);
 
   useEffect(() => {
     if (ctl === null || !has_card || lat === undefined || long === undefined)

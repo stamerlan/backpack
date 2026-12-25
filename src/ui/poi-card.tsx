@@ -1,5 +1,5 @@
 /* The details of a point of interest, as far as OpenStreetMap has them. It is
- * shown over the map next to the marker.
+ * shown over the map next to the marker, or in the sheet of a small window.
  *
  * Properties:
  *   - poi: The point to describe.

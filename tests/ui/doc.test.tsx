@@ -19,10 +19,16 @@ import { act_bridge, t } from "./test-utils";
 function mount_host(
   on_title_change: (title: string) => void = () => {},
   layout: Layout = "side",
+  on_show_panel: () => void = () => {},
 ) {
   return render(
     <FluentProvider theme={webLightTheme}>
-      <Doc layout={layout} panel_open on_title_change={on_title_change} />
+      <Doc
+        layout={layout}
+        panel_open
+        on_title_change={on_title_change}
+        on_show_panel={on_show_panel}
+      />
       <DialogHost />
     </FluentProvider>,
   );
@@ -539,8 +545,8 @@ describe("document view", () => {
       height.mockReset();
     });
 
-    function mount_trip() {
-      const view = mount_host();
+    function mount_trip(layout: Layout, on_show_panel?: () => void) {
+      const view = mount_host(undefined, layout, on_show_panel);
       act(() => lay_out());
       act_bridge(() => {
         window.doc!.add_route_card("route-1", "To the lake", "", [], null);
@@ -551,7 +557,7 @@ describe("document view", () => {
 
     it("opens the details over the map and closes them", async () => {
       const user = userEvent.setup();
-      const { container } = mount_trip();
+      const { container } = mount_trip("side");
       fireEvent.click(screen.getByLabelText("Heron Hut"));
       const card = screen.getByLabelText(t("poi.label"));
       expect(container.querySelector(".route-map")).toContainElement(card);
@@ -560,9 +566,23 @@ describe("document view", () => {
       expect(screen.queryByLabelText(t("poi.label"))).not.toBeInTheDocument();
     });
 
+    it("opens the details in the sheet of a small window", async () => {
+      const user = userEvent.setup();
+      const on_show_panel = vi.fn();
+      const { container } = mount_trip("single", on_show_panel);
+      expect(on_show_panel).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByLabelText("Heron Hut"));
+      const card = screen.getByLabelText(t("poi.label"));
+      expect(container.querySelector(".side-panel")).toContainElement(card);
+      expect(container.querySelector(".doc-stack")).not.toBeVisible();
+      expect(on_show_panel).toHaveBeenCalledTimes(1);
+      await user.click(within(card).getByLabelText(t("poi.close")));
+      expect(container.querySelector(".doc-stack")).toBeVisible();
+    });
+
     it("goes away with its route", async () => {
       const user = userEvent.setup();
-      mount_trip();
+      mount_trip("side");
       fireEvent.click(screen.getByLabelText("Heron Hut"));
       expect(screen.getByLabelText(t("poi.label"))).toBeInTheDocument();
       await user.click(screen.getByLabelText(t("route_row.hide")));
@@ -571,7 +591,7 @@ describe("document view", () => {
     });
 
     it("ignores points of a route that is gone", () => {
-      mount_trip();
+      mount_trip("side");
       act_bridge(() => {
         window.doc!.clear();
         window.doc!.set_route_poi("route-1", [hut]);

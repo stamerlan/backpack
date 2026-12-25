@@ -149,8 +149,15 @@ export function App() {
     !sheet ? "side" : wide_sheet ? "columns" : "single";
 
   /* The lowest sheet hardly shows what it was opened for. */
-  const raise_sheet = (): void =>
-    set_sheet_size((size) => size === "peek" ? "half" : size);
+  const raise_sheet = useCallback((): void =>
+    set_sheet_size((size) => size === "peek" ? "half" : size), []);
+
+  /* Called where the panel and the assistant share one place. */
+  const show_panel = useCallback((): void => {
+    set_panel_open(true);
+    set_assist_open(false);
+    raise_sheet();
+  }, [raise_sheet]);
 
   const is_dark_theme = (
     theme_mode === "dark" || (theme_mode === "system" && sys_theme_dark)
@@ -211,6 +218,7 @@ export function App() {
             layout={layout}
             panel_open={panel_shown}
             on_title_change={set_title}
+            on_show_panel={show_panel}
           />
           <Assist open={assist_open} sheet={sheet} />
         </SheetArea>

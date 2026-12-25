@@ -48,6 +48,13 @@
   border-left: none;
 }
 
+.doc-poi {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 16px 16px;
+  overflow-y: auto;
+}
+
 .doc-routes {
   margin: 0;
   padding: 0;
