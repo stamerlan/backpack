@@ -498,6 +498,25 @@ describe("document view", () => {
     })).not.toBeInTheDocument();
   });
 
+  it("tells how to add routes until there is one", async () => {
+    const user = userEvent.setup();
+    mount_host();
+    act_bridge(() => window.doc!.add_trip_card("trip-1", "Alps", ""));
+    expect(screen.getByText(t("empty_trip.text"))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {
+      name: `+ ${t("doc.add_route")}`,
+    }));
+    expect(dispatch).toHaveBeenLastCalledWith("add_route");
+
+    act_bridge(() =>
+      window.doc!.add_route_card("route-1", "Day 1", "", [], null),
+    );
+    expect(screen.queryByText(t("empty_trip.text"))).not.toBeInTheDocument();
+    expect(screen.getByRole("button", {
+      name: `+ ${t("doc.add_route")}`,
+    })).toBeInTheDocument();
+  });
+
   it("drops the global handle once the view unmounts", () => {
     const view = mount_host();
     expect(window.doc).not.toBeNull();

@@ -85,9 +85,18 @@
     "settings": "Settings..."
   },
   "doc": {
-    "add_route": "Add route",
+    "add_route": "Add GPX",
     "routes": "Routes",
     "summary": "{{shown}} of {{total}} routes shown, {{dist}}"
+  },
+  "empty_trip": {
+    "title": "Add your first routes",
+    "text": "Drop GPX files here or on the map. You can add several at once, one per day or any other way you split the trip."
+  },
+  "gpx_drop": {
+    "hint": "Drop GPX files to add routes",
+    "not_gpx": "Only GPX files can be added",
+    "read_failed": "Could not read the files"
   },
   "side_panel": {
     "label": "Trip",

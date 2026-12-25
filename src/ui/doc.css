@@ -3,6 +3,7 @@
   min-width: var(--doc-min);
   min-height: 0;
   display: flex;
+  position: relative;
 }
 
 .doc-stack {

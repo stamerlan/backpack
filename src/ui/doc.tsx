@@ -57,6 +57,8 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import api from "./api";
+import { EmptyTrip } from "./empty-trip";
+import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
 import {
   ROUTE_COLORS,
@@ -424,7 +426,7 @@ export function Doc(props: {
   }
 
   return (
-    <main className="doc-content">
+    <GpxDrop className="doc-content">
       <SidePanel open={props.panel_open} sheet={props.layout !== "side"}>
         <div
           className="doc-stack"
@@ -469,12 +471,14 @@ export function Doc(props: {
               </ul>
             </SortableContext>
           </DndContext>
-          <Button
-            className={styles.add_route}
-            onClick={() => { void api.add_route(); }}
-          >
-            + {t("doc.add_route")}
-          </Button>
+          {routes.length === 0 ? <EmptyTrip /> : (
+            <Button
+              className={styles.add_route}
+              onClick={() => { void api.add_route(); }}
+            >
+              + {t("doc.add_route")}
+            </Button>
+          )}
         </div>
         {opened && (
           <RoutePane
@@ -500,6 +504,6 @@ export function Doc(props: {
         ref={map}
         on_select={set_selected}
       />
-    </main>
+    </GpxDrop>
   );
 }

@@ -6,10 +6,10 @@ import pathlib
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Sequence
 from concurrent.futures import CancelledError, Future
 from dataclasses import replace
-from functools import cached_property
+from functools import cached_property, partial
 from typing import Any
 from uuid import uuid4
 
@@ -74,6 +74,7 @@ class Backpack:
             "set_locale": self.set_locale,
             "set_trip_info": self.set_trip_info,
             "add_route": self.add_route,
+            "import_routes": self.import_routes,
             "set_route_info": self.set_route_info,
             "remove_route": self.remove_route,
             "move_route": self.move_route,
@@ -630,20 +631,35 @@ class Backpack:
                 (i18n.gettext("All files"), "*.*"),
             )
         ))
-        if not files:
-            return
+        if files:
+            await self._load_routes([
+                (path.name, partial(path.read_text, encoding="utf-8"))
+                for path in map(pathlib.Path, files)
+            ])
 
+    async def import_routes(self, files: list[dict[str, str]]) -> None:
+        """Add the GPX files dropped on the window, given as name and text."""
+        await self._load_routes([
+            (file["name"], partial(str, file["text"])) for file in files
+        ])
+
+    async def _load_routes(
+        self, files: Sequence[tuple[str, Callable[[], str]]]
+    ) -> None:
+        """Add a route for each GPX file, reporting the ones that fail.
+
+        A file is its name and a function that returns its text, which runs on
+        a worker thread.
+        """
         self.ui.set_busy(True, i18n.gettext("Loading routes..."))
         added = 0
         try:
-            for filepath in files:
+            for name, read in files:
                 try:
-                    text = await asyncio.to_thread(
-                        pathlib.Path(filepath).read_text, encoding="utf-8"
-                    )
+                    text = await asyncio.to_thread(read)
                     gpx = await asyncio.to_thread(route.parse_gpx, text)
                     r = model.RouteData(
-                        title=gpx.name or pathlib.Path(filepath).stem,
+                        title=gpx.name or pathlib.PurePath(name).stem,
                         notes=gpx.description,
                         track=gpx.track,
                     )
@@ -652,8 +668,7 @@ class Backpack:
                     self.add_task(self.load_route_details(r.id, r.track))
                     added += 1
                 except Exception as e:
-                    logger.exception(f'Failed to load "{filepath}"')
-                    name = pathlib.Path(filepath).name
+                    logger.exception(f'Failed to load "{name}"')
                     self.ui.notify(
                         f"{name}: {e}",
                         intent="error",

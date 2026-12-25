@@ -45,6 +45,7 @@ interface Api {
   set_locale(locale: string, units: string): void;
   set_trip_info(card_id: string, title: string, notes: string): void;
   add_route(): void;
+  import_routes(files: { name: string; text: string }[]): void;
   set_route_info(card_id: string, title: string, notes: string): void;
   remove_route(card_id: string): void;
   move_route(card_id: string, after_id: string | null): void;
