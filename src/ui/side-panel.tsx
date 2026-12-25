@@ -4,7 +4,7 @@
  *
  * Properties:
  *   - open: Whether the panel is shown. Hidden, it keeps its content mounted,
- *     so folded cards and the width are the same when it comes back.
+ *     so the fold of the notes and the width are the same when it comes back.
  *   - sheet: Whether the panel is a sheet.
  *   - children: What the panel holds.
  *

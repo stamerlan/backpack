@@ -1,4 +1,4 @@
-/* The trip document: a panel with the trip card and the list of routes, and
+/* The trip document: a panel with the trip header and the list of routes, and
  * one map that shows them all. The panel is beside the map, or a sheet over its
  * lower part. While mounted the view publishes itself as window.doc, the
  * surface the backend pushes every change through, so the methods below mirror
@@ -70,7 +70,7 @@ import {
 import { RoutePane } from "./route-pane";
 import { RouteRow, type RouteStats } from "./route-row";
 import { SidePanel } from "./side-panel";
-import { TripCard } from "./trip-card";
+import { TripHeader } from "./trip-header";
 import "./doc.css";
 
 /* side: the panel is beside the map, and the details open in the list.
@@ -383,6 +383,11 @@ export function Doc(props: {
     : routes.find((card) => card.id === selected);
   const total_m =
     shown.reduce((sum, card) => sum + (card.stats?.dist_m ?? 0), 0);
+  const summary = routes.length === 0 ? "" : t("doc.summary", {
+    shown: shown.length,
+    total: routes.length,
+    dist: dist_str(total_m),
+  });
 
   /* Every keystroke goes to the backend, so it knows about unsaved changes even
    * if the window closes mid-edit.
@@ -426,23 +431,15 @@ export function Doc(props: {
           hidden={props.layout === "single" && opened !== undefined}
         >
           {cards.map((card) => card.kind === "trip" && (
-            <TripCard
+            <TripHeader
               key={card.id}
               id={card.id}
               title={card.title}
               notes={card.notes}
+              summary={summary}
               on_change={(title, notes) => doc.set_trip_card(title, notes)}
             />
           ))}
-          {routes.length > 0 && (
-            <div className="doc-summary">
-              {t("doc.summary", {
-                shown: shown.length,
-                total: routes.length,
-                dist: dist_str(total_m),
-              })}
-            </div>
-          )}
           <DndContext
             sensors={sensors}
             collisionDetection={find_target}

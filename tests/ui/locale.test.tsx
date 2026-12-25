@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
-import { TripCard } from "../../src/ui/trip-card";
+import { TripHeader } from "../../src/ui/trip-header";
 import {
   dist_str,
   elev_str,
@@ -25,7 +25,9 @@ afterEach(async () => {
 describe("set_locale language", () => {
   it("re-renders the tree in the chosen language", async () => {
     render_ui(
-      <TripCard id="trip-1" title="" notes="" on_change={() => {}} />,
+      <TripHeader
+        id="trip-1" title="" notes="" summary="" on_change={() => {}}
+      />,
     );
     expect(
       screen.getByPlaceholderText(t("common.untitled_trip")),

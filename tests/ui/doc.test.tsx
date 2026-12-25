@@ -37,17 +37,59 @@ function route_button(title: string): Promise<HTMLElement> {
   return screen.findByRole("button", { name: title });
 }
 
+function notes_button(): HTMLElement {
+  return screen.getByRole("button", { name: t("trip_header.notes") });
+}
+
 describe("document view", () => {
   const dispatch = vi.spyOn(window.pywebview!.api, "dispatch");
   beforeEach(() => { dispatch.mockClear(); });
 
-  it("adds a trip card with its title and notes", async () => {
+  it("folds the trip notes until they are asked for", async () => {
+    const user = userEvent.setup();
     mount_host();
     act_bridge(() =>
       window.doc!.add_trip_card("trip-1", "Alps hike", "Three days out"),
     );
     expect(await screen.findByDisplayValue("Alps hike")).toBeInTheDocument();
+    const button = notes_button();
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByDisplayValue("Three days out"))
+      .not.toBeInTheDocument();
+
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByDisplayValue("Three days out")).toBeInTheDocument();
+
+    await user.click(button);
+    expect(screen.queryByDisplayValue("Three days out"))
+      .not.toBeInTheDocument();
+  });
+
+  it("folds the notes again when another trip is opened", async () => {
+    const user = userEvent.setup();
+    mount_host();
+    act_bridge(() => window.doc!.add_trip_card("trip-1", "Alps", "Hut"));
+    await user.click(notes_button());
+    act_bridge(() => {
+      window.doc!.clear();
+      window.doc!.add_trip_card("trip-2", "Tatras", "Tent");
+    });
+    expect(notes_button()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByDisplayValue("Tent")).not.toBeInTheDocument();
+  });
+
+  it("keeps the trip title a single line of text", async () => {
+    const user = userEvent.setup();
+    mount_host();
+    act_bridge(() => window.doc!.add_trip_card("trip-1", "", ""));
+    const title = await screen.findByPlaceholderText(t("common.untitled_trip"));
+    await user.click(title);
+    await user.paste("Alps\nhike");
+    expect(title).toHaveValue("Alps hike");
+    await user.keyboard("{Enter}");
+    expect(title).toHaveValue("Alps hike");
+    expect(title).not.toHaveFocus();
   });
 
   it("appends cards in the order they arrive", async () => {
@@ -113,6 +155,7 @@ describe("document view", () => {
     expect(dispatch).toHaveBeenLastCalledWith(
       "set_trip_info", "trip-1", "Alps!", "Hut",
     );
+    await user.click(notes_button());
     await user.dblClick(container.querySelector(".md-preview")!);
     await user.keyboard("{End}s");
     expect(container.querySelector(".md-editor")).toHaveFocus();
@@ -200,6 +243,7 @@ describe("document view", () => {
       t("doc.summary", { shown, total: 2, dist: dist_str(dist_m) });
     const { dist_m } = sample_stats;
     act_bridge(() => {
+      window.doc!.add_trip_card("trip-1", "Alps hike", "");
       window.doc!.add_route_card("route-1", "Day 1", "", [], sample_stats);
       window.doc!.add_route_card("route-2", "Day 2", "", [], sample_stats);
     });
