@@ -737,6 +737,7 @@ class Backpack:
                     continue
                 return
             self.poi = {**self.poi, route_id: poi}
+            self.ui.set_route_poi(route_id, poi)
             self.ui.set_route_loading(route_id, False)
             logger.debug(f"route_id:{route_id} loaded {len(poi)} poi")
             return

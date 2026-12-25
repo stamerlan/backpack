@@ -153,6 +153,27 @@
       "satellite": "Tiles (C) Esri, Maxar, Earthstar Geographics"
     }
   },
+  "poi": {
+    "along": "{{dist}} into the route",
+    "kind": {
+      "hut": "Mountain hut",
+      "shelter": "Shelter",
+      "campsite": "Campsite",
+      "spring": "Spring",
+      "tap": "Tap",
+      "pass": "Mountain pass",
+      "peak": "Peak",
+      "viewpoint": "Viewpoint",
+      "historic": "Historic site",
+      "cave": "Cave",
+      "toilets": "Toilets",
+      "parking": "Parking lot",
+      "shower": "Shower",
+      "picnic": "Picnic site",
+      "attraction": "Attraction",
+      "other": "Point of interest"
+    }
+  },
   "assist": {
     "label": "AI assistant",
     "resize": "Drag to resize",

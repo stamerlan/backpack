@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal
 if TYPE_CHECKING:
     from concurrent.futures import Future
     from .ai import AiModel
-    from .model.data import ChatCard, TrackPoint
+    from .model.data import ChatCard, Poi, TrackPoint
     from .route import RouteStats
 
 logger = logging.getLogger(__name__)
@@ -189,6 +189,12 @@ class UI:
     def set_route_loading(self, route_id: str, loading: bool) -> "Future[Any]":
         """Show or hide the route header spinner while details load."""
         return self._exec_script("doc.set_route_loading", (route_id, loading))
+
+    def set_route_poi(
+        self, route_id: str, poi: "Iterable[Poi]"
+    ) -> "Future[Any]":
+        """Draw the points of interest found near a route on the map."""
+        return self._exec_script("doc.set_route_poi", (route_id, list(poi)))
 
     def add_route_card(
         self, card_id: str, title: str, notes: str,

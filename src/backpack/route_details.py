@@ -24,6 +24,7 @@ POI_FILTERS = (
     '[tourism~"viewpoint|alpine_hut|wilderness_hut'
     '|attraction|camp_site|picnic_site"]',
     '[amenity~"shelter|drinking_water|toilets|shower"]',
+    '[amenity=parking]',
     '[mountain_pass=yes]',
     '[historic]',
 )

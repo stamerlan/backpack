@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { Doc, type Layout } from "../../src/ui/doc";
+import type { Poi } from "../../src/ui/poi";
 import { DialogHost } from "../../src/ui/dialog-host";
 import type { RouteStats } from "../../src/ui/route-row";
 import { dist_str, elev_str } from "../../src/ui/i18n";
@@ -496,6 +497,66 @@ describe("document view", () => {
     expect(within(pane).queryByRole("button", {
       name: t("route_pane.back"),
     })).not.toBeInTheDocument();
+  });
+
+  describe("points of interest", () => {
+    const hut: Poi = {
+      osm_type: "n", osm_id: 7, lat: 53, long: 18,
+      osm_tags: { tourism: "alpine_hut", name: "Heron Hut" },
+      dist_m: 7000, off_m: 70,
+    };
+
+    /* What the browser calls once the map has been laid out. */
+    let lay_out: () => void = () => {};
+
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get");
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get");
+
+    beforeEach(() => {
+      width.mockReturnValue(800);
+      height.mockReturnValue(600);
+      vi.stubGlobal("ResizeObserver", class {
+        constructor(private readonly notify: () => void) {}
+        observe(el: Element) {
+          if (el.classList.contains("route-map"))
+            lay_out = this.notify;
+        }
+        unobserve() {}
+        disconnect() {}
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      width.mockReset();
+      height.mockReset();
+    });
+
+    function mount_trip() {
+      mount_host();
+      act(() => lay_out());
+      act_bridge(() => {
+        window.doc!.add_route_card("route-1", "To the lake", "", [], null);
+        window.doc!.set_route_poi("route-1", [hut]);
+      });
+    }
+
+    it("goes away with its route", async () => {
+      const user = userEvent.setup();
+      mount_trip();
+      expect(screen.getByLabelText("Heron Hut")).toBeInTheDocument();
+      await user.click(screen.getByLabelText(t("route_row.hide")));
+      expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
+    });
+
+    it("ignores points of a route that is gone", () => {
+      mount_trip();
+      act_bridge(() => {
+        window.doc!.clear();
+        window.doc!.set_route_poi("route-1", [hut]);
+      });
+      expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
+    });
   });
 
   it("tells how to add routes until there is one", async () => {

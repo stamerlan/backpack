@@ -1,0 +1,31 @@
+/* The base maps look the same in both themes, so the markers do too. */
+.leaflet-marker-icon.poi-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #303030;
+  border-radius: 50%;
+  background: #fff;
+  color: #303030;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.leaflet-tooltip.poi-label {
+  padding: 5px 9px;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground2);
+  box-shadow: var(--shadow4);
+  font-size: var(--fontSizeBase200);
+}
+
+.leaflet-tooltip.poi-label strong {
+  color: var(--colorNeutralForeground1);
+  font-size: 13px;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.leaflet-tooltip.poi-label::before {
+  border-top-color: var(--colorNeutralStroke1);
+}

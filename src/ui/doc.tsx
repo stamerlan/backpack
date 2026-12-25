@@ -11,9 +11,10 @@
  *
  * State:
  *   - cards: The trip card and the routes, in display order.
- *   - tracks: Color, sampled points and visibility per route id, held apart
- *     from the cards so typing in one does not repaint the map. Which routes
- *     are hidden is not saved, so a reopened trip shows them all.
+ *   - tracks: Color, sampled points, visibility and points of interest per
+ *     route id, held apart from the cards so typing in one does not repaint
+ *     the map. Which routes are hidden is not saved, so a reopened trip shows
+ *     them all.
  *   - selected: Id of the route the user picked, in the list or on the map,
  *     or null. The list shows its details.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
@@ -60,6 +61,7 @@ import api from "./api";
 import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
+import { list_pois, type Poi } from "./poi";
 import {
   ROUTE_COLORS,
   RouteMap,
@@ -117,6 +119,10 @@ export interface DocApi {
    * loading finishes.
    */
   set_route_loading(id: string, loading: boolean): void;
+  /* Set the points of interest near the route. They arrive some time after the
+   * route, which may be gone by then.
+   */
+  set_route_poi(id: string, pois: Poi[]): void;
   remove_card(id: string): void;
   /* Reorder a route card to sit just after after_id, or at the front of the
    * route list when after_id is null. The trip card always leads, so a front
@@ -315,7 +321,9 @@ export function Doc(props: {
       ]);
       set_tracks((all) => ({
         ...all,
-        [id]: { color: pick_color(all), points: track, hidden: false },
+        [id]: {
+          color: pick_color(all), points: track, hidden: false, pois: [],
+        },
       }));
     },
     set_route_loading(id, loading) {
@@ -324,6 +332,12 @@ export function Doc(props: {
           ? { ...card, route_loading: loading }
           : card
       ));
+    },
+    set_route_poi(id, pois) {
+      set_tracks((all) => {
+        const track = all[id];
+        return track === undefined ? all : { ...all, [id]: { ...track, pois } };
+      });
     },
     remove_card(id) {
       set_cards((all) => all.filter((card) => card.id !== id));
@@ -383,6 +397,7 @@ export function Doc(props: {
   const opened = props.layout === "side"
     ? undefined
     : routes.find((card) => card.id === selected);
+  const pois = useMemo(() => list_pois(tracks, selected), [tracks, selected]);
   const total_m =
     shown.reduce((sum, card) => sum + (card.stats?.dist_m ?? 0), 0);
   const summary = routes.length === 0 ? "" : t("doc.summary", {
@@ -501,6 +516,7 @@ export function Doc(props: {
       <RouteMap
         tracks={tracks}
         selected={selected}
+        pois={pois}
         ref={map}
         on_select={set_selected}
       />

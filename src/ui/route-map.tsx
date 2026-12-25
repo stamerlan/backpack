@@ -5,6 +5,7 @@
  * Properties:
  *   - tracks: The routes to draw, by route id.
  *   - selected: Id of the route to draw thicker and on top, or null.
+ *   - pois: The points of interest to draw.
  *   - ref: Receives the handle that moves the hover dot.
  *   - on_select: Reports the route whose line was clicked.
  *
@@ -22,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import * as leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { draw_pois, type MapPoi, type Poi } from "./poi";
 import "./route-map.css";
 
 /* Base maps for the layer switcher; the first entry is the default. Every
@@ -89,6 +91,7 @@ export interface RouteTrack {
   color: string;
   points: TrackPoint[];
   hidden: boolean;  /* left out of the map and of the trip total */
+  pois: Poi[];      /* points of interest near it, empty until loaded */
 }
 
 export type RouteTracks = Record<string, RouteTrack>;
@@ -115,6 +118,7 @@ interface MapCtl {
   map: leaflet.Map;
   routes: leaflet.FeatureGroup;   /* the trip's lines and end dots */
   known: Set<string>;             /* ids of the routes at last paint */
+  pois: leaflet.LayerGroup;       /* the points of interest */
   hover: leaflet.LayerGroup;      /* the dot echoing the profile cursor */
   layers: leaflet.Control.Layers; /* the base-map switcher */
   fit: HTMLAnchorElement;         /* the button showing the whole trip */
@@ -182,6 +186,7 @@ function create_map(host: HTMLDivElement): MapCtl {
     map,
     routes,
     known: new Set(),
+    pois: leaflet.layerGroup().addTo(map),
     hover: leaflet.layerGroup().addTo(map),
     layers,
     fit,
@@ -273,11 +278,12 @@ function put_hover(ctl: MapCtl, point: Coord | null): void {
 export function RouteMap(props: {
   tracks: RouteTracks;
   selected: string | null;
+  pois: MapPoi[];
   on_select: (id: string) => void;
   ref?: Ref<RouteMapApi>;
 }) {
   const { t, i18n } = useTranslation();
-  const { tracks, selected, on_select } = props;
+  const { tracks, selected, pois, on_select } = props;
   const host = useRef<HTMLDivElement>(null);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
 
@@ -317,6 +323,11 @@ export function RouteMap(props: {
     if (ctl !== null)
       paint(ctl, tracks, selected, on_select);
   }, [ctl, tracks, selected, on_select]);
+
+  useEffect(() => {
+    if (ctl !== null)
+      draw_pois(ctl.pois, pois, selected, t);
+  }, [ctl, pois, selected, t]);
 
   useImperativeHandle(props.ref, () => ({
     set_hover(point) {

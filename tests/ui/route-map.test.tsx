@@ -6,6 +6,7 @@ import {
   type RouteTracks,
   type TrackPoint,
 } from "../../src/ui/route-map";
+import { list_pois, type Poi } from "../../src/ui/poi";
 import { t } from "./test-utils";
 
 /* Leaflet looks for this method, which jsdom lacks, when it is imported and
@@ -24,11 +25,13 @@ const tracks: RouteTracks = {
     color: "#111111",
     points: [point(53, 18), point(53.1, 18.1)],
     hidden: false,
+    pois: [],
   },
   "route-2": {
     color: "#222222",
     points: [point(53.1, 18.1), point(53.2, 18)],
     hidden: false,
+    pois: [],
   },
 };
 
@@ -39,6 +42,7 @@ function map_view(
     <RouteMap
       tracks={props.tracks}
       selected={props.selected ?? null}
+      pois={list_pois(props.tracks, props.selected ?? null)}
       on_select={on_select}
     />
   );
@@ -132,5 +136,27 @@ describe("route map", () => {
     fit.mockClear();
     fireEvent.click(screen.getByLabelText(t("route_map.fit")));
     expect(fit).toHaveBeenCalledTimes(1);
+  });
+
+  describe("points of interest", () => {
+    function spring(osm_id: number, long: number, name: string): Poi {
+      return {
+        osm_type: "n", osm_id, lat: 53.05, long,
+        osm_tags: { natural: "spring", name, ele: "1643" },
+        dist_m: 7000, off_m: 70,
+      };
+    }
+
+    function with_pois(...pois: Poi[]): RouteTracks {
+      return { ...tracks, "route-1": { ...tracks["route-1"]!, pois } };
+    }
+
+    it("labels a marker on hover without reading names as HTML", () => {
+      mount_map({ tracks: with_pois(spring(1, 18, "<b>Cold</b>")) });
+      fireEvent.mouseOver(screen.getByLabelText("<b>Cold</b>"));
+      expect(document.querySelector(".poi-label")).toHaveTextContent(
+        "<b>Cold</b>1,643 m, 7.00 km into the route"
+      );
+    });
   });
 });
