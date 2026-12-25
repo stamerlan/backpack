@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import "./side-panel.css";
 
 const MIN_WIDTH = 320;
-const MAX_WIDTH = 560;
+const MAX_WIDTH = 800;
 const DEFAULT_WIDTH = 380;
 const KEY_STEP = 20;
 
@@ -27,6 +27,9 @@ export function SidePanel(props: { open: boolean; children: ReactNode }) {
   const [width, set_width] = useState(DEFAULT_WIDTH);
   const [grab, set_grab] = useState<{ x: number; width: number } | null>(null);
 
+  /* Callers start from offsetWidth and not from width, since a narrow window
+   * can show the panel narrower than that.
+   */
   const resize = (next: number): void =>
     set_width(Math.min(Math.max(next, MIN_WIDTH), MAX_WIDTH));
 
@@ -54,7 +57,6 @@ export function SidePanel(props: { open: boolean; children: ReactNode }) {
         onPointerDown={(event) => {
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
-          /* A narrow window can show the panel narrower than its width. */
           set_grab({ x: event.clientX, width: panel.current!.offsetWidth });
         }}
         onPointerMove={(event) => {
@@ -64,9 +66,9 @@ export function SidePanel(props: { open: boolean; children: ReactNode }) {
         onLostPointerCapture={() => set_grab(null)}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft")
-            resize(width - KEY_STEP);
+            resize(panel.current!.offsetWidth - KEY_STEP);
           else if (event.key === "ArrowRight")
-            resize(width + KEY_STEP);
+            resize(panel.current!.offsetWidth + KEY_STEP);
         }}
       />
     </aside>

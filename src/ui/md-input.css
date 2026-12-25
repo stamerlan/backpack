@@ -157,7 +157,10 @@
   margin: 1em 0;
 }
 
+/* As a block, a table too wide for the field scrolls on its own. */
 .md-preview table {
+  display: block;
+  overflow-x: auto;
   border-collapse: collapse;
   margin: 0.5em 0;
 }
