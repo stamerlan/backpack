@@ -1,0 +1,113 @@
+.route-row {
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}
+
+.route-row.selected {
+  border-color: var(--colorBrandStroke1);
+  box-shadow: 0 0 0 1px var(--colorBrandStroke1);
+}
+
+.route-row-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 4px 0;
+}
+
+/* Dimmer than a plain icon button until the pointer is on it, so it reads as a
+ * handle and not as an action. It turns off touch scrolling, so a finger on it
+ * starts a drag instead of a pan.
+ */
+.route-row-grip {
+  width: 24px;
+  height: 44px;
+  color: var(--colorNeutralForeground4);
+  cursor: grab;
+  touch-action: none;
+}
+
+.route-row-grip:active {
+  cursor: grabbing;
+}
+
+.route-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.route-row-main.hidden-route {
+  opacity: 0.65;
+}
+
+/* Lies under the whole row, so the focus ring goes around it and the title
+ * field of a selected route is not nested in a button.
+ */
+.route-row-select {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--borderRadiusSmall);
+  background: transparent;
+  cursor: pointer;
+}
+
+.route-row-main:hover .route-row-select {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.route-row-select:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+}
+
+/* The outline keeps the darkest route color visible in the dark theme. */
+.route-row-swatch {
+  flex: none;
+  position: relative;
+  width: 5px;
+  height: 32px;
+  margin-left: 4px;
+  border-radius: var(--borderRadiusSmall);
+  outline: 1px solid var(--colorNeutralStroke1);
+}
+
+.route-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+}
+
+/* As tall as the field that takes its place in a selected route. */
+.route-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fontSizeBase300);
+  line-height: 24px;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.route-row-stats {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+  color: var(--colorNeutralForeground2);
+  white-space: nowrap;
+}
+
+.route-row-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 12px 8px;
+}

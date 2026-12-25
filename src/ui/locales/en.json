@@ -3,7 +3,8 @@
     "m": "m",
     "km": "km",
     "ft": "ft",
-    "mi": "mi"
+    "mi": "mi",
+    "h": "h"
   },
   "common": {
     "untitled_trip": "Untitled trip"
@@ -84,7 +85,9 @@
     "settings": "Settings..."
   },
   "doc": {
-    "add_route": "Add route"
+    "add_route": "Add route",
+    "routes": "Routes",
+    "summary": "{{shown}} of {{total}} routes shown, {{dist}}"
   },
   "side_panel": {
     "label": "Trip",
@@ -99,10 +102,10 @@
   "trip_card": {
     "notes_placeholder": "Add trip notes..."
   },
-  "route_card": {
+  "route_row": {
     "reorder": "Drag to reorder",
-    "fold": "Fold route",
-    "unfold": "Unfold route",
+    "show": "Show on the map",
+    "hide": "Hide from the map",
     "untitled": "Untitled route",
     "distance_hint": "Route length, elevation included",
     "duration_hint": "Estimated walking time from Tobler's hiking function, with a 33% allowance for pack, rests and terrain",

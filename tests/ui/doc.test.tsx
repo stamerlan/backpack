@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { Doc } from "../../src/ui/doc";
 import { DialogHost } from "../../src/ui/dialog-host";
-import type { RouteStats } from "../../src/ui/route-card";
+import type { RouteStats } from "../../src/ui/route-row";
 import { dist_str, elev_str } from "../../src/ui/i18n";
 import { act_bridge, t } from "./test-utils";
 
@@ -28,6 +28,11 @@ const sample_stats: RouteStats = {
   elev_net_m: 24,
   elev_mean_m: 250,
 };
+
+/* The button that selects a route is named after it. */
+function route_button(title: string): Promise<HTMLElement> {
+  return screen.findByRole("button", { name: title });
+}
 
 describe("document view", () => {
   const dispatch = vi.spyOn(window.pywebview!.api, "dispatch");
@@ -119,7 +124,8 @@ describe("document view", () => {
     act_bridge(() =>
       window.doc!.add_route_card("route-1", "Day", "Hut", [], null),
     );
-    const title = await screen.findByDisplayValue("Day");
+    await user.click(await route_button("Day"));
+    const title = screen.getByDisplayValue("Day");
     await user.type(title, "!");
     expect(title).toHaveFocus();
     expect(dispatch).toHaveBeenLastCalledWith(
@@ -141,18 +147,82 @@ describe("document view", () => {
       window.doc!.add_route_card("route-1", "Day", "", [], null);
     });
     await user.click(await screen.findByDisplayValue("Alps"));
+    await user.click(await route_button("Day"));
     await user.click(screen.getByDisplayValue("Day"));
     await user.tab();
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("adds a route card with its title and notes", async () => {
+  it("shows the details of the selected route only", async () => {
+    const user = userEvent.setup();
+    mount_host();
+    act_bridge(() => {
+      window.doc!.add_route_card("route-1", "Day 1", "A to B", [], null);
+      window.doc!.add_route_card("route-2", "Day 2", "B to C", [], null);
+    });
+    const first = await route_button("Day 1");
+    const second = await route_button("Day 2");
+    expect(screen.queryByDisplayValue("A to B")).not.toBeInTheDocument();
+
+    await user.click(first);
+    expect(first).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByDisplayValue("A to B")).toBeInTheDocument();
+
+    await user.click(second);
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByDisplayValue("A to B")).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("B to C")).toBeInTheDocument();
+
+    await user.click(second);
+    expect(screen.queryByDisplayValue("B to C")).not.toBeInTheDocument();
+  });
+
+  it("keeps the route selected while its title is edited", async () => {
+    const user = userEvent.setup();
     mount_host();
     act_bridge(() =>
-      window.doc!.add_route_card("route-1", "Day 1", "A to B", [], null),
+      window.doc!.add_route_card("route-1", "Day", "Hut", [], null),
     );
-    expect(await screen.findByDisplayValue("Day 1")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("A to B")).toBeInTheDocument();
+    await user.click(await route_button("Day"));
+    await user.click(screen.getByDisplayValue("Day"));
+    await user.keyboard(" 1{Enter}");
+    expect(screen.getByDisplayValue("Day 1")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Hut")).toBeInTheDocument();
+  });
+
+  it("leaves hidden routes out of the trip total", async () => {
+    const user = userEvent.setup();
+    mount_host();
+    const summary = (shown: number, dist_m: number): string =>
+      t("doc.summary", { shown, total: 2, dist: dist_str(dist_m) });
+    const { dist_m } = sample_stats;
+    act_bridge(() => {
+      window.doc!.add_route_card("route-1", "Day 1", "", [], sample_stats);
+      window.doc!.add_route_card("route-2", "Day 2", "", [], sample_stats);
+    });
+    expect(await screen.findByText(summary(2, 2 * dist_m)))
+      .toBeInTheDocument();
+
+    await user.click(screen.getAllByLabelText(t("route_row.hide"))[0]!);
+    expect(screen.getByText(summary(1, dist_m))).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(t("route_row.show")));
+    expect(screen.getByText(summary(2, 2 * dist_m))).toBeInTheDocument();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("shows every route when the trip is opened again", async () => {
+    const user = userEvent.setup();
+    mount_host();
+    const add = (): void =>
+      window.doc!.add_route_card("route-1", "Day 1", "", [], null);
+    act_bridge(add);
+    await user.click(await screen.findByLabelText(t("route_row.hide")));
+    act_bridge(() => {
+      window.doc!.clear();
+      add();
+    });
+    expect(screen.getByLabelText(t("route_row.hide"))).toBeInTheDocument();
   });
 
   it("keeps the app bar title when a route card arrives", async () => {
@@ -161,7 +231,7 @@ describe("document view", () => {
     act_bridge(() =>
       window.doc!.add_route_card("route-1", "Day 1", "", [], null),
     );
-    await screen.findByDisplayValue("Day 1");
+    await route_button("Day 1");
     expect(on_title_change).toHaveBeenLastCalledWith("");
   });
 
@@ -171,7 +241,7 @@ describe("document view", () => {
       window.doc!.add_route_card("route-1", "Day 1", "", [], null);
       window.doc!.add_route_card("route-2", "Day 2", "", [], null);
     });
-    await screen.findByDisplayValue("Day 2");
+    await route_button("Day 2");
     expect(container.querySelectorAll(".route-map")).toHaveLength(1);
   });
 
@@ -187,7 +257,7 @@ describe("document view", () => {
       window.doc!.add_route_card("route-2", "R2", "", [], null);
       window.doc!.add_route_card("route-3", "R3", "", [], null);
     });
-    await screen.findByDisplayValue("R3");
+    await route_button("R3");
     const [first, second, third] =
       ["route-1", "route-2", "route-3"].map(route_color);
     expect(new Set([first, second, third]).size).toBe(3);
@@ -213,58 +283,43 @@ describe("document view", () => {
           dur_s: 600 },
       ], sample_stats),
     );
-    expect(await screen.findByDisplayValue("Day 1")).toBeInTheDocument();
+    expect(await route_button("Day 1")).toBeInTheDocument();
   });
 
-  it("shows route stats badges when stats are provided", async () => {
+  it("shows route stats when they are provided", async () => {
     mount_host();
     act_bridge(() =>
       window.doc!.add_route_card("route-1", "Day 1", "", [], sample_stats),
     );
     expect(await screen.findByText(dist_str(sample_stats.dist_m)))
       .toBeInTheDocument();
-    expect(screen.getByText("3:45")).toBeInTheDocument();
-    const ascent = elev_str(sample_stats.ascent_m, false);
-    const descent = elev_str(sample_stats.descent_m);
-    expect(screen.getByText(`\u2197${ascent} \u2198${descent}`))
+    expect(screen.getByText(`3:45 ${t("units.h")}`)).toBeInTheDocument();
+    expect(screen.getByText(`\u2197 ${elev_str(sample_stats.ascent_m)}`))
+      .toBeInTheDocument();
+    expect(screen.getByText(`\u2198 ${elev_str(sample_stats.descent_m)}`))
       .toBeInTheDocument();
   });
 
-  it("hides route stats badges when stats are null", async () => {
+  it("shows no route stats when they are null", async () => {
     mount_host();
     act_bridge(() =>
       window.doc!.add_route_card("route-1", "Day 1", "", [], null),
     );
-    await screen.findByDisplayValue("Day 1");
-    expect(screen.queryByText(/km$/)).not.toBeInTheDocument();
+    const row = (await route_button("Day 1")).closest("li")!;
+    expect(within(row).queryByText(/km$/)).not.toBeInTheDocument();
   });
 
-  it("folds a route card away", async () => {
-    const user = userEvent.setup();
-    mount_host();
-    act_bridge(() =>
-      window.doc!.add_route_card("route-1", "Day 1", "A to B", [], null),
-    );
-    await screen.findByDisplayValue("Day 1");
-    await user.click(screen.getByLabelText(t("route_card.fold")));
-    expect(
-      screen.queryByDisplayValue("A to B")
-    ).not.toBeInTheDocument();
-    await user.click(screen.getByLabelText(t("route_card.unfold")));
-    expect(
-      await screen.findByDisplayValue("A to B")
-    ).toBeInTheDocument();
-  });
-
-  it("drops the route card the user deletes", async () => {
+  it("drops the route the user deletes", async () => {
     const user = userEvent.setup();
     mount_host();
     act_bridge(() => {
       window.doc!.add_trip_card("trip-1", "Alps hike", "");
       window.doc!.add_route_card("route-1", "Day 1", "", [], null);
     });
-    await screen.findByDisplayValue("Day 1");
-    await user.click(screen.getByLabelText(t("route_card.delete")));
+    await user.click(await route_button("Day 1"));
+    await user.click(
+      screen.getByRole("button", { name: t("route_row.delete") })
+    );
     await user.click(
       await screen.findByRole("button", {
         name: t("dialog.delete"),
@@ -276,15 +331,17 @@ describe("document view", () => {
     expect(screen.getByDisplayValue("Alps hike")).toBeInTheDocument();
   });
 
-  it("keeps the route card when the delete is cancelled", async () => {
+  it("keeps the route when the delete is cancelled", async () => {
     const user = userEvent.setup();
     mount_host();
     act_bridge(() => {
       window.doc!.add_trip_card("trip-1", "Alps hike", "");
       window.doc!.add_route_card("route-1", "Day 1", "", [], null);
     });
-    await screen.findByDisplayValue("Day 1");
-    await user.click(screen.getByLabelText(t("route_card.delete")));
+    await user.click(await route_button("Day 1"));
+    await user.click(
+      screen.getByRole("button", { name: t("route_row.delete") })
+    );
     await user.click(
       await screen.findByRole("button", {
         name: t("dialog.cancel"),
@@ -301,9 +358,9 @@ describe("document view", () => {
   });
 
   function route_order(): string[] {
-    return screen
-      .getAllByPlaceholderText(t("route_card.untitled"))
-      .map((input) => (input as HTMLInputElement).value);
+    return within(screen.getByRole("list", { name: t("doc.routes") }))
+      .getAllByRole("listitem")
+      .map((row) => row.querySelector(".route-row-title")!.textContent);
   }
 
   it("moves a route to the front when after_id is null", async () => {
@@ -314,7 +371,7 @@ describe("document view", () => {
       window.doc!.add_route_card("route-2", "R2", "", [], null);
       window.doc!.add_route_card("route-3", "R3", "", [], null);
     });
-    await screen.findByDisplayValue("R3");
+    await route_button("R3");
     act_bridge(() => window.doc!.move_card("route-3", null));
     await waitFor(() => expect(route_order()).toEqual(["R3", "R1", "R2"]));
     expect(screen.getByDisplayValue("Alps hike")).toBeInTheDocument();
@@ -327,7 +384,7 @@ describe("document view", () => {
       window.doc!.add_route_card("route-2", "R2", "", [], null);
       window.doc!.add_route_card("route-3", "R3", "", [], null);
     });
-    await screen.findByDisplayValue("R3");
+    await route_button("R3");
     act_bridge(() => window.doc!.move_card("route-1", "route-2"));
     await waitFor(() => expect(route_order()).toEqual(["R2", "R1", "R3"]));
   });
@@ -339,7 +396,7 @@ describe("document view", () => {
       window.doc!.add_route_card("route-2", "R2", "", [], null);
       window.doc!.add_route_card("route-3", "R3", "", [], null);
     });
-    await screen.findByDisplayValue("R3");
+    await route_button("R3");
     act_bridge(() => window.doc!.move_card("route-1", "route-3"));
     await waitFor(() => expect(route_order()).toEqual(["R2", "R3", "R1"]));
   });
@@ -350,7 +407,7 @@ describe("document view", () => {
       window.doc!.add_route_card("route-1", "R1", "", [], null);
       window.doc!.add_route_card("route-2", "R2", "", [], null);
     });
-    await screen.findByDisplayValue("R2");
+    await route_button("R2");
     act_bridge(() => window.doc!.move_card("route-1", "route-nope"));
     await waitFor(() => expect(route_order()).toEqual(["R1", "R2"]));
   });

@@ -4,7 +4,13 @@
  * built with.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { webDarkTheme, webLightTheme } from "@fluentui/react-components";
 import type uPlot from "uplot";
 import { App } from "../../src/ui/app";
@@ -31,6 +37,10 @@ const track = [
   { lat: 47.01, long: 11, dist_m: 1000, dur_s: 900, elev_m: 950, slope: 5 },
 ];
 
+function select_route(): void {
+  fireEvent.click(screen.getByRole("button", { name: "Leg" }));
+}
+
 describe("route profile rebuild", () => {
   beforeEach(() => {
     built.length = 0;
@@ -52,6 +62,7 @@ describe("route profile rebuild", () => {
       window.set_theme_mode("light");
       window.doc!.add_route_card("route-1", "Leg", "", track, null);
     });
+    select_route();
     await waitFor(() => expect(built).toHaveLength(1));
     expect(built[0]!.axes![0]!.grid!.stroke)
       .toBe(webLightTheme.colorNeutralStroke2);
@@ -67,6 +78,7 @@ describe("route profile rebuild", () => {
     render(<App />);
     act_bridge(() =>
       window.doc!.add_route_card("route-1", "Leg", "", track, null));
+    select_route();
     await waitFor(() => expect(built).toHaveLength(1));
 
     await set_locale("ru", "metric");
@@ -82,6 +94,7 @@ describe("route profile rebuild", () => {
     render(<App />);
     act_bridge(() =>
       window.doc!.add_route_card("route-1", "Leg", "", track, null));
+    select_route();
     await waitFor(() => expect(built).toHaveLength(1));
     act_bridge(() => window.doc!.set_route_card("route-1", "Renamed", ""));
     expect(destroy).not.toHaveBeenCalled();

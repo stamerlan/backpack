@@ -11,11 +11,25 @@
   gap: 12px;
 }
 
+.doc-summary {
+  font-size: var(--fontSizeBase200);
+  color: var(--colorNeutralForeground2);
+}
+
+.doc-routes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .doc-route {
   position: relative;
 }
 
-/* The lifted card fades and rides above its siblings while dnd-kit slides
+/* The lifted route fades and rides above its siblings while dnd-kit slides
  * the rest apart to open the gap it would drop into.
  */
 .doc-route.dragging {

@@ -1,5 +1,5 @@
-/* The trip document: a side panel with the trip card and one card per route,
- * next to one map that shows every route. While mounted the view publishes
+/* The trip document: a side panel with the trip card and the list of routes,
+ * next to one map that shows them all. While mounted the view publishes
  * itself as window.doc, the surface the backend pushes every change through, so
  * the methods below mirror the backend's UI class.
  *
@@ -8,20 +8,20 @@
  *   - on_title_change: Reports the trip title so the app bar can show it.
  *
  * State:
- *   - cards: The trip card and the route cards, in display order.
- *   - tracks: Color and sampled points per route id, held apart from the
- *     cards so typing in a card does not repaint the map.
- *   - selected: Id of the route the user picked last, in a card or on the
- *     map, or null.
+ *   - cards: The trip card and the routes, in display order.
+ *   - tracks: Color, sampled points and visibility per route id, held apart
+ *     from the cards so typing in one does not repaint the map. Which routes
+ *     are hidden is not saved, so a reopened trip shows them all.
+ *   - selected: Id of the route the user picked, in the list or on the map,
+ *     or null. The list shows its details.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *
  * Reordering runs through dnd-kit: a DndContext with pointer, touch and
- * keyboard sensors wraps a vertical SortableContext of the route cards, so a
- * drag started from a card's grip works the same on a mouse or a finger and
+ * keyboard sensors wraps a vertical SortableContext of the routes, so a drag
+ * started from a route's grip works the same on a mouse or a finger and
  * auto-scrolls the panel when it reaches an edge.
  */
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -44,17 +44,18 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import {
   SortableContext,
   arrayMove,
-  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
+  type SortableData,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import api from "./api";
-import { RouteCard, type RouteStats } from "./route-card";
+import { dist_str } from "./i18n";
 import {
   ROUTE_COLORS,
   RouteMap,
@@ -64,6 +65,7 @@ import {
   type RouteTracks,
   type TrackPoint,
 } from "./route-map";
+import { RouteRow, type RouteStats } from "./route-row";
 import { SidePanel } from "./side-panel";
 import { TripCard } from "./trip-card";
 import "./doc.css";
@@ -99,7 +101,7 @@ export interface DocApi {
     track: TrackPoint[],
     stats: RouteStats | null,
   ): void;
-  /* Toggle the route header spinner. The backend turns it on while it loads
+  /* Toggle the route's spinner. The backend turns it on while it loads
    * route details in the background (points of interest) and off once
    * loading finishes.
    */
@@ -114,7 +116,7 @@ export interface DocApi {
 }
 
 const useStyles = makeStyles({
-  /* Centered under the cards rather than stretched across the column. */
+  /* Centered under the routes rather than stretched across the column. */
   add_route: {
     alignSelf: "center",
   },
@@ -132,30 +134,73 @@ function pick_color(tracks: RouteTracks): string {
   );
 }
 
-/* Reorder the moment the pointer moves into a neighbour card, instead of
- * waiting for the lifted card's centre to pass theirs, so a tall expanded
- * card no longer needs a long drag to trade places with a folded one.
- * closestCenter is the fallback for the gaps and the instants the pointer
- * sits over no card, so the drop target never goes blank mid-drag.
+/* An arrow key moves the lifted route by one place. dnd-kit's own getter goes
+ * by the distance between rows and skips or repeats places when the lifted
+ * route is much taller than the others.
  */
-const track_pointer: CollisionDetection = (args) => {
+const step_by_key: KeyboardCoordinateGetter = (event, { context }) => {
+  const { active, over, collisionRect, droppableRects } = context;
+  const step = { ArrowUp: -1, ArrowDown: 1 }[event.code];
+  if (step === undefined || active === null || collisionRect === null)
+    return undefined;
+  event.preventDefault();
+  const ids = (active.data.current as SortableData).sortable.items;
+  const from = ids.indexOf(active.id);
+  const to = ids.indexOf(over?.id ?? active.id) + step;
+  const rect = droppableRects.get(ids[to] ?? "");
+  if (rect === undefined)
+    return undefined;
+  return {
+    x: collisionRect.left,
+    y: to > from ? rect.bottom - collisionRect.height : rect.top,
+  };
+};
+
+/* The drop target of a keyboard drag: the place the lifted route was lined up
+ * with, by the bottom edge below its own place and by the top edge above it.
+ */
+const lined_up: CollisionDetection = (args) => {
+  const { active, collisionRect, droppableContainers, droppableRects } = args;
+  const own = droppableRects.get(active.id);
+  return droppableContainers.flatMap(({ id }) => {
+    const rect = droppableRects.get(id);
+    if (rect === undefined || own === undefined)
+      return [];
+    const value = Math.abs(rect.top > own.top
+      ? rect.bottom - collisionRect.bottom
+      : rect.top - collisionRect.top
+    );
+    return [{ id, data: { value } }];
+  }).sort((a, b) => a.data.value - b.data.value);
+};
+
+/* Reorder the moment the pointer moves into a neighbour, instead of waiting
+ * for the lifted route's centre to pass theirs, so the tall selected route
+ * does not need a long drag to trade places with the others. closestCenter
+ * is the fallback for the gaps and the instants the pointer sits over no
+ * route, so the drop target never goes blank mid-drag.
+ */
+const find_target: CollisionDetection = (args) => {
+  if (args.pointerCoordinates === null)
+    return lined_up(args);
   const hits = pointerWithin(args);
   return hits.length > 0 ? hits : closestCenter(args);
 };
 
-/* One route card as a sortable item. useSortable must run in a component of
+/* One route as a sortable list item. useSortable must run in a component of
  * its own since it is a hook, so this holds the drag wiring the document map
  * cannot: the grip becomes the drag activator, and the wrapper carries the
- * transform dnd-kit uses to slide siblings apart while a card is in flight.
+ * transform dnd-kit uses to slide siblings apart while a route is in flight.
  */
 function SortableRoute(props: {
   card: RouteCardView;
   track: RouteTrack;
   selected: boolean;
-  on_select: (id: string) => void;
+  on_select: () => void;
+  on_hide: () => void;
   on_hover: (point: Coord | null) => void;
   on_change: (title: string, notes: string) => void;
-  on_remove: (id: string) => void;
+  on_remove: () => void;
 }) {
   const {
     attributes,
@@ -167,8 +212,8 @@ function SortableRoute(props: {
     isDragging,
   } = useSortable({ id: props.card.id });
   /* Translate only, never the scaleX/scaleY dnd-kit also packs into the
-   * transform: with folded and expanded cards differing in height, scaling
-   * would squash the lifted card to the size of whichever card it hovers.
+   * transform: the selected route is taller than the others, so scaling
+   * would squash the lifted one to the size of whichever it hovers.
    * Vertical only, so a drag cannot scroll the panel sideways.
    */
   const style = {
@@ -176,23 +221,22 @@ function SortableRoute(props: {
     transition,
   };
   return (
-    <div
+    <li
       ref={setNodeRef}
       id={props.card.id}
       style={style}
       className={mergeClasses("doc-route", isDragging && "dragging")}
-      onClick={() => props.on_select(props.card.id)}
-      onFocus={() => props.on_select(props.card.id)}
     >
-      <RouteCard
+      <RouteRow
         id={props.card.id}
         title={props.card.title}
         notes={props.card.notes}
         stats={props.card.stats}
-        track={props.track.points}
-        color={props.track.color}
+        track={props.track}
         selected={props.selected}
         route_loading={props.card.route_loading}
+        on_select={props.on_select}
+        on_hide={props.on_hide}
         on_change={props.on_change}
         on_remove={props.on_remove}
         on_hover={props.on_hover}
@@ -200,7 +244,7 @@ function SortableRoute(props: {
         grip_props={{ ...attributes, ...listeners } as
           ButtonHTMLAttributes<HTMLButtonElement>}
       />
-    </div>
+    </li>
   );
 }
 
@@ -222,7 +266,7 @@ export function Doc(props: {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
+      coordinateGetter: step_by_key,
     }),
   );
 
@@ -234,7 +278,6 @@ export function Doc(props: {
       set_cards([]);
       set_tracks({});
       set_selected(null);
-      map.current?.set_hover(null);
     },
     add_trip_card(id, title, notes) {
       set_cards((all) => [...all, { id, kind: "trip", title, notes }]);
@@ -257,7 +300,8 @@ export function Doc(props: {
         { id, kind: "route", title, notes, stats, route_loading: false },
       ]);
       set_tracks((all) => ({
-        ...all, [id]: { color: pick_color(all), points: track },
+        ...all,
+        [id]: { color: pick_color(all), points: track, hidden: false },
       }));
     },
     set_route_loading(id, loading) {
@@ -273,8 +317,7 @@ export function Doc(props: {
         const { [id]: _removed, ...rest } = all;
         return rest;
       });
-      /* A chart removed under the cursor never reports it leaving. */
-      map.current?.set_hover(null);
+      set_selected((current) => current === id ? null : current);
     },
     move_card(id, after_id) {
       set_cards((all) => {
@@ -310,14 +353,28 @@ export function Doc(props: {
     on_title_change(trip_title);
   }, [on_title_change, trip_title]);
 
-  /* Kept stable, because the map repaints when it changes. */
-  const select_on_map = useCallback((id: string): void => {
-    set_selected(id);
-    document.getElementById(id)?.scrollIntoView({ block: "nearest" });
-  }, []);
+  /* The details open under the selected route and close under the one before,
+   * which can move the row out of view. The closed chart never reports the
+   * cursor leaving it, so its dot is taken off the map here.
+   */
+  useEffect(() => {
+    map.current?.set_hover(null);
+    if (selected !== null)
+      document.getElementById(selected)?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
 
   const routes = cards.filter((card) => card.kind === "route");
   const route_ids = routes.map((card) => card.id);
+  const shown = routes.filter((card) => !tracks[card.id]!.hidden);
+  const total_m =
+    shown.reduce((sum, card) => sum + (card.stats?.dist_m ?? 0), 0);
+
+  function toggle_hidden(id: string): void {
+    set_tracks((all) => {
+      const track = all[id]!;
+      return { ...all, [id]: { ...track, hidden: !track.hidden } };
+    });
+  }
 
   /* Reorder on drop, then translate the sortable's new neighbour list back
    * into the backend's after_id contract: the id the card now trails, or
@@ -351,28 +408,41 @@ export function Doc(props: {
               on_change={(title, notes) => doc.set_trip_card(title, notes)}
             />
           ))}
+          {routes.length > 0 && (
+            <div className="doc-summary">
+              {t("doc.summary", {
+                shown: shown.length,
+                total: routes.length,
+                dist: dist_str(total_m),
+              })}
+            </div>
+          )}
           <DndContext
             sensors={sensors}
-            collisionDetection={track_pointer}
+            collisionDetection={find_target}
             onDragEnd={on_drag_end}
           >
             <SortableContext
               items={route_ids}
               strategy={verticalListSortingStrategy}
             >
-              {routes.map((card) => (
-                <SortableRoute
-                  key={card.id}
-                  card={card}
-                  track={tracks[card.id]!}
-                  selected={card.id === selected}
-                  on_select={set_selected}
-                  on_hover={(point) => map.current?.set_hover(point)}
-                  on_change={(title, notes) =>
-                    doc.set_route_card(card.id, title, notes)}
-                  on_remove={(id) => doc.remove_card(id)}
-                />
-              ))}
+              <ul className="doc-routes" aria-label={t("doc.routes")}>
+                {routes.map((card) => (
+                  <SortableRoute
+                    key={card.id}
+                    card={card}
+                    track={tracks[card.id]!}
+                    selected={card.id === selected}
+                    on_select={() =>
+                      set_selected(card.id === selected ? null : card.id)}
+                    on_hide={() => toggle_hidden(card.id)}
+                    on_hover={(point) => map.current?.set_hover(point)}
+                    on_change={(title, notes) =>
+                      doc.set_route_card(card.id, title, notes)}
+                    on_remove={() => doc.remove_card(card.id)}
+                  />
+                ))}
+              </ul>
             </SortableContext>
           </DndContext>
           <Button
@@ -387,7 +457,7 @@ export function Doc(props: {
         tracks={tracks}
         selected={selected}
         ref={map}
-        on_select={select_on_map}
+        on_select={set_selected}
       />
     </main>
   );

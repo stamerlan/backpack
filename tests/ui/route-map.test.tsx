@@ -20,8 +20,16 @@ function point(lat: number, long: number): TrackPoint {
 }
 
 const tracks: RouteTracks = {
-  "route-1": { color: "#111111", points: [point(53, 18), point(53.1, 18.1)] },
-  "route-2": { color: "#222222", points: [point(53.1, 18.1), point(53.2, 18)] },
+  "route-1": {
+    color: "#111111",
+    points: [point(53, 18), point(53.1, 18.1)],
+    hidden: false,
+  },
+  "route-2": {
+    color: "#222222",
+    points: [point(53.1, 18.1), point(53.2, 18)],
+    hidden: false,
+  },
 };
 
 function map_view(
@@ -103,6 +111,20 @@ describe("route map", () => {
     view.rerender(map_view({ tracks, selected: "route-2" }));
     view.rerender(map_view({ tracks: { "route-1": first! } }));
     expect(fit).toHaveBeenCalledTimes(2);
+  });
+
+  it("hides a route and shows it again without moving the view", () => {
+    const view = mount_map({ tracks });
+    fit.mockClear();
+    view.rerender(map_view({
+      tracks: { ...tracks, "route-1": { ...tracks["route-1"]!, hidden: true } },
+      selected: "route-1",
+    }));
+    expect(line(view.container, "route-1")).not.toBeInTheDocument();
+    expect(line(view.container, "route-2")).toBeInTheDocument();
+    view.rerender(map_view({ tracks, selected: "route-1" }));
+    expect(line(view.container, "route-1")).toBeInTheDocument();
+    expect(fit).not.toHaveBeenCalled();
   });
 
   it("frames the whole trip again on request", () => {

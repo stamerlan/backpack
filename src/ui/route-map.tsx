@@ -1,4 +1,4 @@
-/* The trip map: a Leaflet map showing every route of the trip, each in its own
+/* The trip map: a Leaflet map showing the routes of the trip, each in its own
  * color. Leaflet owns everything inside the host element, so the map is built
  * once the host has been laid out and driven imperatively after that.
  *
@@ -88,6 +88,7 @@ export interface TrackPoint extends Coord {
 export interface RouteTrack {
   color: string;
   points: TrackPoint[];
+  hidden: boolean;  /* left out of the map and of the trip total */
 }
 
 export type RouteTracks = Record<string, RouteTrack>;
@@ -113,7 +114,7 @@ interface MapTile {
 interface MapCtl {
   map: leaflet.Map;
   routes: leaflet.FeatureGroup;   /* the trip's lines and end dots */
-  shown: Set<string>;             /* ids of the routes painted last */
+  known: Set<string>;             /* ids of the routes at last paint */
   hover: leaflet.LayerGroup;      /* the dot echoing the profile cursor */
   layers: leaflet.Control.Layers; /* the base-map switcher */
   fit: HTMLAnchorElement;         /* the button showing the whole trip */
@@ -180,7 +181,7 @@ function create_map(host: HTMLDivElement): MapCtl {
   return {
     map,
     routes,
-    shown: new Set(),
+    known: new Set(),
     hover: leaflet.layerGroup().addTo(map),
     layers,
     fit,
@@ -213,8 +214,8 @@ function apply_locale(ctl: MapCtl, t: TFunction): void {
 }
 
 /* Draws the routes, the selected one last so it lies on top. The view only
- * moves when a route is added: selecting or removing one must not throw away
- * the user's pan and zoom.
+ * moves when a route is added: selecting, hiding or removing one must not
+ * throw away the user's pan and zoom.
  */
 function paint(
   ctl: MapCtl,
@@ -222,9 +223,10 @@ function paint(
   selected: string | null,
   on_select: (id: string) => void,
 ): void {
-  const ids = Object.keys(tracks).filter((id) => id !== selected);
-  if (selected !== null && tracks[selected] !== undefined)
-    ids.push(selected);
+  const all = Object.keys(tracks);
+  const ids = all
+    .filter((id) => !tracks[id]!.hidden)
+    .sort((a, b) => Number(a === selected) - Number(b === selected));
 
   ctl.routes.clearLayers();
   for (const id of ids) {
@@ -252,8 +254,8 @@ function paint(
     }
   }
 
-  const added = ids.some((id) => !ctl.shown.has(id));
-  ctl.shown = new Set(ids);
+  const added = all.some((id) => !ctl.known.has(id));
+  ctl.known = new Set(all);
   if (added)
     fit_trip(ctl.map, ctl.routes);
 }

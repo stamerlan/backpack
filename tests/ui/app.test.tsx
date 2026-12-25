@@ -52,9 +52,9 @@ describe("side panel toggle", () => {
   it("hides the side panel and brings it back as it was", async () => {
     const user = userEvent.setup();
     const toggle = screen.getByRole("button", { name: t("side_panel.label") });
-    const title = screen.getByDisplayValue("Day 1");
     expect(toggle).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByLabelText(t("route_card.fold")));
+    await user.click(screen.getByRole("button", { name: "Day 1" }));
+    const title = screen.getByDisplayValue("Day 1");
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "false");
@@ -62,6 +62,6 @@ describe("side panel toggle", () => {
 
     await user.click(toggle);
     expect(title).toBeVisible();
-    expect(screen.queryByDisplayValue("A to B")).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("A to B")).toBeInTheDocument();
   });
 });

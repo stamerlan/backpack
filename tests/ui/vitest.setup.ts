@@ -14,7 +14,7 @@ import "../../src/ui/i18n";
  * register here, during setup, and bring the hazard back.
  */
 
-/* Fluent UI queries these APIs; jsdom does not implement them. */
+/* Fluent UI and the app use these APIs; jsdom does not implement them. */
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({
     matches: false,
@@ -35,6 +35,8 @@ class ResizeObserverMock {
   unobserve() {}
   disconnect() {}
 }
+
+Element.prototype.scrollIntoView ??= () => {};
 
 globalThis.ResizeObserver ??=
   ResizeObserverMock as unknown as typeof ResizeObserver;
