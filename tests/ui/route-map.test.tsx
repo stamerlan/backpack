@@ -36,19 +36,23 @@ const tracks: RouteTracks = {
 };
 
 function map_view(
-  props: { tracks: RouteTracks; selected?: string },
+  props: { tracks: RouteTracks; selected?: string; opened?: string },
 ) {
+  const pois = list_pois(props.tracks, props.selected ?? null);
   return (
     <RouteMap
       tracks={props.tracks}
       selected={props.selected ?? null}
-      pois={list_pois(props.tracks, props.selected ?? null)}
+      pois={pois}
+      opened={pois.find((poi) => poi.key === props.opened)}
       on_select={on_select}
+      on_open={on_open}
     />
   );
 }
 
 const on_select = vi.fn();
+const on_open = vi.fn();
 
 /* What the browser calls once the map has been laid out. */
 let lay_out: () => void = () => {};
@@ -65,6 +69,7 @@ describe("route map", () => {
   beforeEach(() => {
     fit.mockClear();
     on_select.mockClear();
+    on_open.mockClear();
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
     vi.stubGlobal("ResizeObserver", class {
@@ -150,6 +155,18 @@ describe("route map", () => {
     function with_pois(...pois: Poi[]): RouteTracks {
       return { ...tracks, "route-1": { ...tracks["route-1"]!, pois } };
     }
+
+    it("reports the clicked marker, and null for the opened one", () => {
+      const props = { tracks: with_pois(spring(1, 18, "Cold Spring")) };
+      const view = mount_map(props);
+      fireEvent.click(screen.getByLabelText("Cold Spring"));
+      expect(on_open).toHaveBeenLastCalledWith("n1");
+      view.rerender(map_view({ ...props, opened: "n1" }));
+      const marker = screen.getByLabelText("Cold Spring");
+      expect(marker).toHaveClass("opened");
+      fireEvent.click(marker);
+      expect(on_open).toHaveBeenLastCalledWith(null);
+    });
 
     it("labels a marker on hover without reading names as HTML", () => {
       mount_map({ tracks: with_pois(spring(1, 18, "<b>Cold</b>")) });

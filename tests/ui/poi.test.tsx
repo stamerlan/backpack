@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { screen } from "@testing-library/react";
 import { list_pois, type Poi } from "../../src/ui/poi";
+import { PoiCard } from "../../src/ui/poi-card";
 import type { RouteTracks } from "../../src/ui/route-map";
+import { render_ui, reset_locale, set_locale, t } from "./test-utils";
 
 function poi(osm_id: number, osm_tags: Poi["osm_tags"], dist_m = 7000): Poi {
   return {
@@ -55,5 +58,58 @@ describe("points of interest on the map", () => {
     shared["route-1"]!.hidden = true;
     expect(list_pois(shared, "route-1"))
       .toMatchObject([{ osm_id: 1, route_id: "route-2" }]);
+  });
+});
+
+describe("details of a point of interest", () => {
+  afterEach(reset_locale);
+
+  function show(osm_tags: Poi["osm_tags"]) {
+    const [item] = list_pois(tracks([poi(42, osm_tags)]), null);
+    return render_ui(
+      <PoiCard poi={item!} route_title="To the lake" on_close={() => {}} />
+    );
+  }
+
+  it("shows what OpenStreetMap has", () => {
+    show({
+      tourism: "alpine_hut", name: "Heron Hut", ele: "1643",
+      opening_hours: "Jun 15-Sep 20", capacity: "48",
+      "contact:phone": "+00 000", website: "heron.example/hut",
+    });
+    const card = screen.getByLabelText(t("poi.label"));
+    expect(card).toHaveTextContent("Heron HutMountain hut, 1,643 m");
+    expect(card).toHaveTextContent(
+      "7.00 km into To the lake70 m off the route"
+    );
+    expect(card).toHaveTextContent("Jun 15-Sep 20");
+    expect(card).toHaveTextContent("48");
+    expect(card).toHaveTextContent("+00 000");
+    expect(screen.getByRole("link", { name: t("poi.website") }))
+      .toHaveAttribute("href", "https://heron.example/hut");
+    expect(screen.getByRole("link", { name: "OpenStreetMap" }))
+      .toHaveAttribute("href", "https://www.openstreetmap.org/node/42");
+  });
+
+  it("leaves out what is not known", () => {
+    show({ natural: "spring" });
+    const card = screen.getByLabelText(t("poi.label"));
+    expect(card).toHaveTextContent(
+      `${t("poi.kind.spring")}${t("poi.unnamed")}7.00 km`
+    );
+    expect(card.querySelector("dl")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("does not link to anything but web pages", () => {
+    show({ natural: "spring", website: "javascript:alert(1)" });
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("follows the language and the units", async () => {
+    show({ natural: "peak", ele: "1000" });
+    await set_locale("ru", "imperial");
+    expect(screen.getByLabelText(t("poi.label")))
+      .toHaveTextContent("Вершина");
   });
 });

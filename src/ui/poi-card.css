@@ -1,0 +1,88 @@
+.poi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.poi-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.poi-card-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #0f6cbd;
+  color: #fff;
+}
+
+.poi-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--colorNeutralForeground2);
+}
+
+.poi-card h2 {
+  margin: 0;
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase400);
+  line-height: 20px;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.poi-card-off,
+.poi-card dt {
+  color: var(--colorNeutralForeground2);
+}
+
+.poi-card dl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.poi-card dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.poi-card dt {
+  flex: none;
+}
+
+.poi-card dd {
+  margin: 0;
+  text-align: right;
+}
+
+.poi-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
+.poi-card .poi-card-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--colorBrandForegroundLink);
+}
+
+@media (pointer: coarse) {
+  .poi-card-links a {
+    min-height: 44px;
+  }
+}

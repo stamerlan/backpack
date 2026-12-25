@@ -68,6 +68,19 @@
   color: var(--colorBrandForeground1);
 }
 
+.route-map-card .leaflet-popup-content-wrapper,
+.route-map-card .leaflet-popup-tip {
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  box-shadow: var(--shadow16);
+}
+.route-map-card .leaflet-popup-content-wrapper {
+  border-radius: var(--borderRadiusLarge);
+}
+.route-map-card .leaflet-popup-content {
+  margin: 12px 14px;
+}
+
 @media (pointer: coarse) {
   .route-map .leaflet-bar a {
     width: 44px;

@@ -10,6 +10,28 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
+.leaflet-marker-icon.poi-marker.opened {
+  border-color: #fff;
+  background: #0f6cbd;
+  color: #fff;
+}
+
+/* A finger needs a larger target, but larger markers would overlap, so only
+ * the area around them grows.
+ */
+@media (pointer: coarse) {
+  .leaflet-marker-icon.poi-marker {
+    min-width: 0;
+    min-height: 0;
+  }
+  .poi-marker::before {
+    content: "";
+    position: absolute;
+    inset: -11px;
+    border-radius: 50%;
+  }
+}
+
 .leaflet-tooltip.poi-label {
   padding: 5px 9px;
   border: 1px solid var(--colorNeutralStroke1);

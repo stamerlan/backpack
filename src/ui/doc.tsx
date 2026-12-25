@@ -17,6 +17,8 @@
  *     them all.
  *   - selected: Id of the route the user picked, in the list or on the map,
  *     or null. The list shows its details.
+ *   - opened_poi: Key of the point of interest whose details are open, or
+ *     null.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *
  * Reordering runs through dnd-kit: a DndContext with pointer, touch and
@@ -62,6 +64,7 @@ import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
 import { list_pois, type Poi } from "./poi";
+import { PoiCard } from "./poi-card";
 import {
   ROUTE_COLORS,
   RouteMap,
@@ -277,6 +280,7 @@ export function Doc(props: {
   const [cards, set_cards] = useState<CardView[]>([]);
   const [tracks, set_tracks] = useState<RouteTracks>({});
   const [selected, set_selected] = useState<string | null>(null);
+  const [opened_poi, set_opened_poi] = useState<string | null>(null);
   const map = useRef<RouteMapApi>(null);
 
   /* A small distance gate lets a plain tap on the grip fall through as a
@@ -298,6 +302,7 @@ export function Doc(props: {
       set_cards([]);
       set_tracks({});
       set_selected(null);
+      set_opened_poi(null);
     },
     add_trip_card(id, title, notes) {
       set_cards((all) => [...all, { id, kind: "trip", title, notes }]);
@@ -398,6 +403,17 @@ export function Doc(props: {
     ? undefined
     : routes.find((card) => card.id === selected);
   const pois = useMemo(() => list_pois(tracks, selected), [tracks, selected]);
+  const poi = pois.find(({ key }) => key === opened_poi);
+  const poi_card = poi && (
+    <PoiCard
+      poi={poi}
+      route_title={
+        routes.find((card) => card.id === poi.route_id)!.title.trim()
+          || t("route_row.untitled")
+      }
+      on_close={() => set_opened_poi(null)}
+    />
+  );
   const total_m =
     shown.reduce((sum, card) => sum + (card.stats?.dist_m ?? 0), 0);
   const summary = routes.length === 0 ? "" : t("doc.summary", {
@@ -517,9 +533,13 @@ export function Doc(props: {
         tracks={tracks}
         selected={selected}
         pois={pois}
+        opened={poi}
         ref={map}
         on_select={set_selected}
-      />
+        on_open={set_opened_poi}
+      >
+        {poi_card}
+      </RouteMap>
     </GpxDrop>
   );
 }

@@ -6,19 +6,27 @@
  *   - tracks: The routes to draw, by route id.
  *   - selected: Id of the route to draw thicker and on top, or null.
  *   - pois: The points of interest to draw.
+ *   - opened: The point whose details are open, if any. Its marker is filled.
+ *   - children: The details to show next to that marker.
  *   - ref: Receives the handle that moves the hover dot.
  *   - on_select: Reports the route whose line was clicked.
+ *   - on_open: Reports the key of the point whose marker was clicked, null to
+ *     close the details.
  *
  * State:
  *   - ctl: The Leaflet handles, null until the host has a size.
+ *   - card: The element Leaflet places on the map, which the details are
+ *     rendered into.
  */
 import {
   useEffect,
   useImperativeHandle,
   useRef,
   useState,
+  type ReactNode,
   type Ref,
 } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import * as leaflet from "leaflet";
@@ -279,13 +287,17 @@ export function RouteMap(props: {
   tracks: RouteTracks;
   selected: string | null;
   pois: MapPoi[];
+  opened: MapPoi | undefined;
   on_select: (id: string) => void;
+  on_open: (key: string | null) => void;
+  children?: ReactNode;
   ref?: Ref<RouteMapApi>;
 }) {
   const { t, i18n } = useTranslation();
-  const { tracks, selected, pois, on_select } = props;
+  const { tracks, selected, pois, opened, on_select, on_open } = props;
   const host = useRef<HTMLDivElement>(null);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
+  const [card] = useState(() => document.createElement("div"));
 
   /* Leaflet cannot frame anything in a host without a size, so the map waits
    * for the first layout. After that it follows the host, which changes size
@@ -324,10 +336,36 @@ export function RouteMap(props: {
       paint(ctl, tracks, selected, on_select);
   }, [ctl, tracks, selected, on_select]);
 
+  const opened_key = opened?.key ?? null;
   useEffect(() => {
     if (ctl !== null)
-      draw_pois(ctl.pois, pois, selected, t);
-  }, [ctl, pois, selected, t]);
+      draw_pois(ctl.pois, pois, selected, opened_key, on_open, t);
+  }, [ctl, pois, selected, opened_key, on_open, t]);
+
+  const has_card = Boolean(props.children);
+  const lat = opened?.lat;
+  const long = opened?.long;
+
+  useEffect(() => {
+    if (ctl === null || !has_card || lat === undefined || long === undefined)
+      return;
+    /* Clear of the marker, and of the buttons on the right when it pans. */
+    const popup = leaflet.popup({
+      className: "route-map-card",
+      closeButton: false,
+      minWidth: 264,
+      maxWidth: 264,
+      offset: [0, -14],
+      autoPanPaddingTopLeft: [12, 12],
+      autoPanPaddingBottomRight: [56, 24],
+    }).setLatLng([lat, long]).setContent(card).openOn(ctl.map);
+    const close = (): void => on_open(null);
+    popup.on("remove", close);
+    return () => {
+      popup.off("remove", close);
+      popup.remove();
+    };
+  }, [ctl, card, has_card, opened_key, lat, long, on_open]);
 
   useImperativeHandle(props.ref, () => ({
     set_hover(point) {
@@ -336,5 +374,10 @@ export function RouteMap(props: {
     },
   }), [ctl]);
 
-  return <div ref={host} className="route-map" />;
+  return (
+    <>
+      <div ref={host} className="route-map" />
+      {createPortal(props.children, card)}
+    </>
+  );
 }

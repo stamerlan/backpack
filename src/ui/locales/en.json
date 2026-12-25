@@ -154,7 +154,17 @@
     }
   },
   "poi": {
+    "label": "Point of interest",
+    "close": "Close details",
+    "unnamed": "Unnamed",
     "along": "{{dist}} into the route",
+    "along_route": "{{dist}} into {{route}}",
+    "on_route": "On the route",
+    "off_route": "{{dist}} off the route",
+    "open": "Open",
+    "capacity": "Capacity",
+    "phone": "Phone",
+    "website": "Website",
     "kind": {
       "hut": "Mountain hut",
       "shelter": "Shelter",

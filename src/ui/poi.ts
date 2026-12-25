@@ -108,26 +108,31 @@ export function draw_pois(
   layer: leaflet.LayerGroup,
   pois: MapPoi[],
   selected: string | null,
+  opened: string | null,
+  on_open: (key: string | null) => void,
   t: TFunction,
 ): void {
   layer.clearLayers();
   for (const poi of pois) {
+    const is_opened = poi.key === opened;
     const on_route = poi.route_id === selected;
-    const size = on_route ? 30 : 26;
+    const size = is_opened ? 36 : on_route ? 30 : 26;
     const marker = leaflet.marker([poi.lat, poi.long], {
       icon: leaflet.divIcon({
-        className: "poi-marker",
+        className: `poi-marker ${is_opened ? "opened" : ""}`,
         html:
           '<svg width="16" height="16" aria-hidden="true">' +
           `<use href="icons/${poi.kind.icon}.svg#icon" /></svg>`,
         iconSize: [size, size],
       }),
       keyboard: false,    /* the whole map is out of the Tab order */
-      zIndexOffset: on_route ? 1000 : 0,
-    }).addTo(layer);
+      zIndexOffset: is_opened ? 2000 : on_route ? 1000 : 0,
+    }).on("click", () => on_open(is_opened ? null : poi.key)).addTo(layer);
     const el = marker.getElement()!;
-    el.setAttribute("role", "img");
+    el.setAttribute("role", "button");
     el.setAttribute("aria-label", poi_name(poi, t));
+    if (is_opened)
+      continue;
     marker.bindTooltip(() => {
       const label = document.createElement("div");
       const name = document.createElement("strong");

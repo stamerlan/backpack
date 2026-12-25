@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { Doc, type Layout } from "../../src/ui/doc";
@@ -533,20 +540,34 @@ describe("document view", () => {
     });
 
     function mount_trip() {
-      mount_host();
+      const view = mount_host();
       act(() => lay_out());
       act_bridge(() => {
         window.doc!.add_route_card("route-1", "To the lake", "", [], null);
         window.doc!.set_route_poi("route-1", [hut]);
       });
+      return view;
     }
+
+    it("opens the details over the map and closes them", async () => {
+      const user = userEvent.setup();
+      const { container } = mount_trip();
+      fireEvent.click(screen.getByLabelText("Heron Hut"));
+      const card = screen.getByLabelText(t("poi.label"));
+      expect(container.querySelector(".route-map")).toContainElement(card);
+      expect(card).toHaveTextContent("To the lake");
+      await user.click(within(card).getByLabelText(t("poi.close")));
+      expect(screen.queryByLabelText(t("poi.label"))).not.toBeInTheDocument();
+    });
 
     it("goes away with its route", async () => {
       const user = userEvent.setup();
       mount_trip();
-      expect(screen.getByLabelText("Heron Hut")).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText("Heron Hut"));
+      expect(screen.getByLabelText(t("poi.label"))).toBeInTheDocument();
       await user.click(screen.getByLabelText(t("route_row.hide")));
       expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(t("poi.label"))).not.toBeInTheDocument();
     });
 
     it("ignores points of a route that is gone", () => {
