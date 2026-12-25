@@ -3,6 +3,7 @@
  * canvas; a stub stands in for uPlot and records the options each chart was
  * built with.
  */
+import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -14,11 +15,17 @@ import {
 import { webDarkTheme, webLightTheme } from "@fluentui/react-components";
 import type uPlot from "uplot";
 import { App } from "../../src/ui/app";
+import {
+  RouteProfile,
+  type RouteProfileApi,
+} from "../../src/ui/route-profile";
 import { act_bridge, reset_locale, set_locale, t } from "./test-utils";
 
-const { built, destroy } = vi.hoisted(() => ({
+const { built, destroy, scale, set_cursor } = vi.hoisted(() => ({
   built: [] as uPlot.Options[],
   destroy: vi.fn(),
+  scale: { min: 0, max: 1 },
+  set_cursor: vi.fn(),
 }));
 
 vi.mock("uplot", () => ({
@@ -26,7 +33,10 @@ vi.mock("uplot", () => ({
     destroy = destroy;
     setData() {}
     setSize() {}
-    constructor(options: uPlot.Options) {
+    setCursor = set_cursor;
+    scales = { x: scale };
+    valToPos = (value: number) => value * 500;
+    constructor(options: uPlot.Options, readonly data: uPlot.AlignedData) {
       built.push(options);
     }
   },
@@ -41,14 +51,46 @@ function select_route(): void {
   fireEvent.click(screen.getByRole("button", { name: "Leg" }));
 }
 
-describe("route profile rebuild", () => {
-  beforeEach(() => {
-    built.length = 0;
-    destroy.mockClear();
-    /* jsdom lays nothing out, and the chart waits for a real size. */
-    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(600);
-    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(160);
+beforeEach(() => {
+  built.length = 0;
+  destroy.mockClear();
+  set_cursor.mockClear();
+  /* jsdom lays nothing out, and the chart waits for a real size. */
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(600);
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(160);
+});
+
+describe("route profile cursor", () => {
+  afterEach(() => { Object.assign(scale, { min: 0, max: 1 }); });
+
+  async function mount_profile(): Promise<RouteProfileApi> {
+    const ref = createRef<RouteProfileApi>();
+    render(
+      <RouteProfile
+        track={track} on_hover={() => {}} on_leave={() => {}} ref={ref}
+      />,
+    );
+    await waitFor(() => expect(built).toHaveLength(1));
+    return ref.current!;
+  }
+
+  it("goes to the sample it is given and away again", async () => {
+    const profile = await mount_profile();
+    profile.set_cursor(1);
+    expect(set_cursor).toHaveBeenLastCalledWith({ left: 500, top: 0 });
+    profile.set_cursor(null);
+    expect(set_cursor).toHaveBeenLastCalledWith({ left: -10, top: 0 });
   });
+
+  it("hides for a sample outside the zoomed range", async () => {
+    const profile = await mount_profile();
+    scale.max = 0.5;
+    profile.set_cursor(1);
+    expect(set_cursor).toHaveBeenLastCalledWith({ left: -10, top: 0 });
+  });
+});
+
+describe("route profile rebuild", () => {
   afterEach(async () => {
     /* Unmount first, or the reset would rebuild this test's chart. */
     cleanup();

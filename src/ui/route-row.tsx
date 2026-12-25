@@ -20,11 +20,12 @@
  *   - on_remove: Drops the route once the backend has been told.
  *   - on_hover: Reports the point under the profile cursor, null once the
  *     cursor has left.
+ *   - profile_ref: Receives the handle of the elevation profile.
  *   - grip_ref: Registers the grip as the drag activator for the sortable.
  *   - grip_props: dnd-kit attributes and listeners spread onto the grip so
  *     pointer, touch and keyboard all start a drag from the handle.
  */
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 import {
   Button,
   Input,
@@ -41,7 +42,7 @@ import { confirm_delete } from "./dialog-host";
 import { icon } from "./icon";
 import { MdInput } from "./md-input";
 import type { Coord, RouteTrack } from "./route-map";
-import { RouteProfile } from "./route-profile";
+import { RouteProfile, type RouteProfileApi } from "./route-profile";
 import "./route-row.css";
 
 /* Styling Fluent components through makeStyles keeps the overrides in Griffel's
@@ -180,6 +181,7 @@ export function RouteDetails(props: {
   on_change: (notes: string) => void;
   on_remove: () => void;
   on_hover: (point: Coord | null) => void;
+  profile_ref: Ref<RouteProfileApi>;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
@@ -204,6 +206,7 @@ export function RouteDetails(props: {
           track={props.track.points}
           on_hover={props.on_hover}
           on_leave={() => props.on_hover(null)}
+          ref={props.profile_ref}
         />
       )}
       <MdInput
@@ -239,6 +242,7 @@ export function RouteRow(props: {
   on_change: (title: string, notes: string) => void;
   on_remove: () => void;
   on_hover: (point: Coord | null) => void;
+  profile_ref: Ref<RouteProfileApi>;
   grip_ref: (node: HTMLButtonElement | null) => void;
   grip_props: ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
@@ -307,6 +311,7 @@ export function RouteRow(props: {
           on_change={(notes) => props.on_change(props.title, notes)}
           on_remove={props.on_remove}
           on_hover={props.on_hover}
+          profile_ref={props.profile_ref}
         />
       )}
     </div>

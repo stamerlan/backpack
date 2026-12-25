@@ -7,13 +7,20 @@
  *   - track: The route's sampled points, from the start of the route.
  *   - on_hover: Reports the sample under the cursor.
  *   - on_leave: Reports that the cursor has left the chart.
+ *   - ref: Receives the handle that moves the cursor.
  *
  * State:
  *   - profile: The chart, the data behind it and the callbacks its uPlot
  *     plugin reaches for. A ref, because React renders none of it and must
  *     not re-render when it changes.
  */
-import { useContext, useEffect, useRef } from "react";
+import {
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  type Ref,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import uPlot from "uplot";
@@ -26,6 +33,11 @@ import type { UnitSystem } from "./i18n";
 
 /* Fixed chart height, in px. */
 const PROFILE_H = 160;
+
+/* Puts the cursor on the sample with this index, null to hide it. */
+export interface RouteProfileApi {
+  set_cursor(index: number | null): void;
+}
 
 interface Profile {
   plot: uPlot | null;
@@ -218,6 +230,7 @@ export function RouteProfile(props: {
   track: TrackPoint[];
   on_hover: (point: TrackPoint) => void;
   on_leave: () => void;
+  ref?: Ref<RouteProfileApi>;
 }) {
   const { t } = useTranslation();
   const dark = useContext(DarkTheme);
@@ -282,6 +295,19 @@ export function RouteProfile(props: {
       requestAnimationFrame(() => sync(el, profile)); /* let layout settle */
     }
   }, [props.track, unit_system, dark, t]);
+
+  useImperativeHandle(props.ref, () => ({
+    set_cursor(index) {
+      const { plot } = profile;
+      if (plot === null)
+        return;
+      const { min, max } = plot.scales.x!;
+      const x = index === null ? undefined : plot.data[0][index];
+      /* Zoomed in, the chart would snap to the nearest sample it shows. */
+      const shown = x !== undefined && x >= min! && x <= max!;
+      plot.setCursor({ left: shown ? plot.valToPos(x, "x") : -10, top: 0 });
+    },
+  }), [profile]);
 
   return (
     <div ref={host} className="route-profile" style={{ height: PROFILE_H }} />

@@ -10,6 +10,8 @@
  *   - children: The details to show next to that marker, if they go there.
  *   - ref: Receives the handle that moves the hover dot.
  *   - on_select: Reports the route whose line was clicked.
+ *   - on_hover: Reports the index of the selected route's point nearest to the
+ *     mouse while it is on that route's line, null once it has left.
  *   - on_open: Reports the key of the point whose marker was clicked, null to
  *     close the details.
  *
@@ -78,6 +80,7 @@ export const ROUTE_COLORS = [
 const LINE_WEIGHT = 4;
 const SELECTED_WEIGHT = 7;
 const CASING_WEIGHT = 4;    /* added to the weight of the line it outlines */
+const HOVER_WEIGHT = 28;    /* how wide the selected line is to the mouse */
 const END_RADIUS = 4;
 const HOVER_RADIUS = 6;
 const MARKER_WEIGHT = 2;
@@ -104,9 +107,9 @@ export interface RouteTrack {
 
 export type RouteTracks = Record<string, RouteTrack>;
 
-/* Moves the dot that follows a profile chart's cursor, null to hide it. It is
- * a call rather than a property because the cursor moves many times a second,
- * and a render of the document each time makes the dot lag behind.
+/* Moves the dot that marks a spot on the selected route, null to hide it. It
+ * is a call rather than a property because the cursor moves many times a
+ * second, and a render of the document each time makes the dot lag behind.
  */
 export interface RouteMapApi {
   set_hover(point: Coord | null): void;
@@ -127,7 +130,7 @@ interface MapCtl {
   routes: leaflet.FeatureGroup;   /* the trip's lines and end dots */
   known: Set<string>;             /* ids of the routes at last paint */
   pois: leaflet.LayerGroup;       /* the points of interest */
-  hover: leaflet.LayerGroup;      /* the dot echoing the profile cursor */
+  hover: leaflet.LayerGroup;      /* the dot at the hovered spot */
   layers: leaflet.Control.Layers; /* the base-map switcher */
   fit: HTMLAnchorElement;         /* the button showing the whole trip */
   tiles: MapTile[];
@@ -226,6 +229,26 @@ function apply_locale(ctl: MapCtl, t: TFunction): void {
   }
 }
 
+/* The index of the track point nearest to a place on the line. It is an end of
+ * the nearest segment, since around a long segment the nearest of all points
+ * can belong to another part of the route.
+ */
+function nearest_point(line: leaflet.Point[], at: leaflet.Point): number {
+  let end = 1;
+  let min = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const dist =
+      leaflet.LineUtil.pointToSegmentDistance(at, line[i - 1]!, line[i]!);
+    if (dist < min) {
+      min = dist;
+      end = i;
+    }
+  }
+  return at.distanceTo(line[end - 1]!) < at.distanceTo(line[end]!)
+    ? end - 1
+    : end;
+}
+
 /* Draws the routes, the selected one last so it lies on top. The view only
  * moves when a route is added: selecting, hiding or removing one must not
  * throw away the user's pan and zoom.
@@ -235,6 +258,7 @@ function paint(
   tracks: RouteTracks,
   selected: string | null,
   on_select: (id: string) => void,
+  on_hover: (index: number | null) => void,
 ): void {
   const all = Object.keys(tracks);
   const ids = all
@@ -246,12 +270,36 @@ function paint(
     const { color, points } = tracks[id]!;
     const weight = id === selected ? SELECTED_WEIGHT : LINE_WEIGHT;
     const line = points.map(to_coords);
-    leaflet.polyline(line, {
-      weight: weight + CASING_WEIGHT, color: "#fff", opacity: 1,
-    }).on("click", () => on_select(id)).addTo(ctl.routes);
-    leaflet.polyline(line, {
-      weight, color, opacity: 1,
-    }).on("click", () => on_select(id)).addTo(ctl.routes);
+    const drawn = leaflet.featureGroup([
+      leaflet.polyline(line, {
+        weight: weight + CASING_WEIGHT, color: "#fff", opacity: 1,
+      }),
+      leaflet.polyline(line, { weight, color, opacity: 1 }),
+    ]).on("click", () => on_select(id)).addTo(ctl.routes);
+    if (id !== selected)
+      continue;
+
+    /* An invisible wide line makes the route easy to hit. It lies under all
+     * the others, so they can still be clicked where they come close.
+     */
+    leaflet.polyline(line, { weight: HOVER_WEIGHT, opacity: 0 })
+      .addTo(drawn)
+      .bringToBack();
+    /* Projected once, at a fixed zoom, to keep up with the mouse. */
+    const projected = line.map((coords) => ctl.map.project(coords, 0));
+    /* The profile reports its own cursor back, or none if it is zoomed in
+     * elsewhere, so the dot is placed after it.
+     */
+    drawn.on("mousemove", (event) => {
+      const index = nearest_point(
+        projected, ctl.map.project(event.latlng, 0),
+      );
+      on_hover(index);
+      put_hover(ctl, points[index]!);
+    }).on("mouseout", () => {
+      on_hover(null);
+      put_hover(ctl, null);
+    });
   }
 
   /* The end dots go over every line, since routes tend to meet there. */
@@ -289,12 +337,14 @@ export function RouteMap(props: {
   pois: MapPoi[];
   opened: MapPoi | undefined;
   on_select: (id: string) => void;
+  on_hover: (index: number | null) => void;
   on_open: (key: string | null) => void;
   children?: ReactNode;
   ref?: Ref<RouteMapApi>;
 }) {
   const { t, i18n } = useTranslation();
-  const { tracks, selected, pois, opened, on_select, on_open } = props;
+  const { tracks, selected, pois, opened } = props;
+  const { on_select, on_hover, on_open } = props;
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
@@ -340,8 +390,8 @@ export function RouteMap(props: {
 
   useEffect(() => {
     if (ctl !== null)
-      paint(ctl, tracks, selected, on_select);
-  }, [ctl, tracks, selected, on_select]);
+      paint(ctl, tracks, selected, on_select, on_hover);
+  }, [ctl, tracks, selected, on_select, on_hover]);
 
   /* Which markers merge depends on the zoom. */
   const opened_key = opened?.key ?? null;

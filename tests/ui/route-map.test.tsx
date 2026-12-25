@@ -46,12 +46,14 @@ function map_view(
       pois={pois}
       opened={pois.find((poi) => poi.key === props.opened)}
       on_select={on_select}
+      on_hover={on_hover}
       on_open={on_open}
     />
   );
 }
 
 const on_select = vi.fn();
+const on_hover = vi.fn();
 const on_open = vi.fn();
 
 /* What the browser calls once the map has been laid out. */
@@ -69,6 +71,7 @@ describe("route map", () => {
   beforeEach(() => {
     fit.mockClear();
     on_select.mockClear();
+    on_hover.mockClear();
     on_open.mockClear();
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
@@ -109,6 +112,75 @@ describe("route map", () => {
     const { container } = mount_map({ tracks });
     fireEvent.click(line(container, "route-2"));
     expect(on_select).toHaveBeenCalledWith("route-2");
+  });
+
+  describe("hovering a line", () => {
+    /* One long segment, then two short ones. */
+    const bent: RouteTracks = {
+      ...tracks,
+      "route-1": {
+        ...tracks["route-1"]!,
+        points: [
+          point(53, 18), point(53, 18.2), point(53.02, 18.2),
+          point(53.02, 18.1),
+        ],
+      },
+    };
+
+    /* Where the points of a line are on the screen. */
+    function corners(path: SVGPathElement): { x: number; y: number }[] {
+      return [...path.getAttribute("d")!.matchAll(/(-?\d+) (-?\d+)/g)]
+        .map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
+    }
+
+    function dot(container: HTMLElement): Element | null {
+      return container.querySelector('path[fill="#ff8c00"]');
+    }
+
+    it("marks the nearest point of the selected route", () => {
+      const { container } = mount_map({ tracks: bent, selected: "route-1" });
+      const path = line(container, "route-1");
+      const [, corner] = corners(path);
+      fireEvent.mouseMove(path, {
+        clientX: corner!.x - 5, clientY: corner!.y + 3,
+      });
+      expect(on_hover).toHaveBeenLastCalledWith(1);
+      expect(dot(container)).toBeInTheDocument();
+
+      fireEvent.mouseOut(path);
+      expect(on_hover).toHaveBeenLastCalledWith(null);
+      expect(dot(container)).not.toBeInTheDocument();
+    });
+
+    it("keeps to the part of the route under the mouse", () => {
+      const { container } = mount_map({ tracks: bent, selected: "route-1" });
+      const path = line(container, "route-1");
+      const [start, , , end] = corners(path);
+      /* On the first segment, right below the last point of the route. */
+      fireEvent.mouseMove(path, { clientX: end!.x + 5, clientY: start!.y });
+      expect(on_hover).toHaveBeenLastCalledWith(1);
+    });
+
+    it("reacts next to the line, under the lines of other routes", () => {
+      const { container } = mount_map({ tracks, selected: "route-1" });
+      const wide = container.querySelector('path[stroke-opacity="0"]')!;
+      expect(Number(wide.getAttribute("stroke-width"))).toBeGreaterThan(
+        Number(line(container, "route-1").getAttribute("stroke-width")),
+      );
+      expect(
+        wide.compareDocumentPosition(line(container, "route-2"))
+          & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      fireEvent.mouseMove(wide);
+      expect(on_hover).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores the routes that are not selected", () => {
+      const { container } = mount_map({ tracks, selected: "route-1" });
+      fireEvent.mouseMove(line(container, "route-2"));
+      expect(on_hover).not.toHaveBeenCalled();
+      expect(dot(container)).not.toBeInTheDocument();
+    });
   });
 
   it("moves the view only when a route is added", () => {

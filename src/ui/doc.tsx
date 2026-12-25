@@ -21,6 +21,8 @@
  *   - opened_poi: Key of the point of interest whose details are open, or
  *     null. They are over the map, or in the sheet in the single layout.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
+ *   - profile: Handle of the selected route's elevation profile, for echoing
+ *     the point under the mouse on the map. Null while the profile is closed.
  *
  * Reordering runs through dnd-kit: a DndContext with pointer, touch and
  * keyboard sensors wraps a vertical SortableContext of the routes, so a drag
@@ -28,11 +30,13 @@
  * auto-scrolls the panel when it reaches an edge.
  */
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type Ref,
 } from "react";
 import {
   Button,
@@ -76,6 +80,7 @@ import {
   type TrackPoint,
 } from "./route-map";
 import { RoutePane } from "./route-pane";
+import type { RouteProfileApi } from "./route-profile";
 import { RouteRow, type RouteStats } from "./route-row";
 import { SidePanel } from "./side-panel";
 import { TripHeader } from "./trip-header";
@@ -222,6 +227,7 @@ function SortableRoute(props: {
   on_select: () => void;
   on_hide: () => void;
   on_hover: (point: Coord | null) => void;
+  profile_ref: Ref<RouteProfileApi>;
   on_change: (title: string, notes: string) => void;
   on_remove: () => void;
 }) {
@@ -264,6 +270,7 @@ function SortableRoute(props: {
         on_change={props.on_change}
         on_remove={props.on_remove}
         on_hover={props.on_hover}
+        profile_ref={props.profile_ref}
         grip_ref={setActivatorNodeRef}
         grip_props={{ ...attributes, ...listeners } as
           ButtonHTMLAttributes<HTMLButtonElement>}
@@ -285,6 +292,7 @@ export function Doc(props: {
   const [selected, set_selected] = useState<string | null>(null);
   const [opened_poi, set_opened_poi] = useState<string | null>(null);
   const map = useRef<RouteMapApi>(null);
+  const profile = useRef<RouteProfileApi>(null);
 
   /* A small distance gate lets a plain tap on the grip fall through as a
    * click, so a drag only starts once the pointer or finger actually moves.
@@ -399,6 +407,11 @@ export function Doc(props: {
       document.getElementById(selected)?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
+  /* Kept between renders, since the map redraws the routes for a new one. */
+  const hover_profile = useCallback(
+    (index: number | null) => profile.current?.set_cursor(index), [],
+  );
+
   const routes = cards.filter((card) => card.kind === "route");
   const route_ids = routes.map((card) => card.id);
   const shown = routes.filter((card) => !tracks[card.id]!.hidden);
@@ -506,6 +519,7 @@ export function Doc(props: {
                       set_selected(card.id === selected ? null : card.id)}
                     on_hide={() => toggle_hidden(card.id)}
                     on_hover={(point) => map.current?.set_hover(point)}
+                    profile_ref={profile}
                     on_change={(title, notes) =>
                       change_route(card.id, title, notes)}
                     on_remove={() => doc.remove_card(card.id)}
@@ -539,6 +553,7 @@ export function Doc(props: {
               change_route(opened.id, title, notes)}
             on_remove={() => doc.remove_card(opened.id)}
             on_hover={(point) => map.current?.set_hover(point)}
+            profile_ref={profile}
           />
         )}
       </SidePanel>
@@ -549,6 +564,7 @@ export function Doc(props: {
         opened={poi}
         ref={map}
         on_select={set_selected}
+        on_hover={hover_profile}
         on_open={set_opened_poi}
       >
         {!poi_in_sheet && poi_card}
