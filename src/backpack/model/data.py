@@ -41,6 +41,8 @@ class Poi:
     lat: float
     long: float
     osm_tags: dict[str, str]    # raw OSM tags; treat as read-only
+    dist_m: float   # distance from route start to the nearest track point
+    off_m: float    # straight distance from that track point, meters
 
 
 @dataclass(frozen=True, slots=True)

@@ -136,6 +136,14 @@ def test_fetch_poi_returns_pois_sorted_from_the_start() -> None:
     ]
 
 
+def test_fetch_poi_measures_the_place_along_and_off_the_track() -> None:
+    rd, _ = make_rd(result_from(node(1, 48.0005, 24.01, natural="peak")))
+    poi, = rd._fetch_poi(TRACK)
+
+    assert poi.dist_m == 743.0
+    assert poi.off_m == pytest.approx(55.6, abs=0.1)
+
+
 def test_fetch_poi_skips_untagged_and_centerless_elements() -> None:
     rd, _ = make_rd(result_from(
         node(1, 48.0005, 24.00),

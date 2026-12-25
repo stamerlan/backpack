@@ -19,6 +19,8 @@ def get_poi(
         osm_id: numeric OSM id of the element.
         lat, long: coordinates of the point of interest.
         osm_tags: dict of raw OSM tags with the details.
+        dist_m: distance from the route start, in metres.
+        off_m: how far the point is from the route, in metres.
 
     Args:
         route_id: Id of the route, from get_trip_info.

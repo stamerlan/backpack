@@ -333,8 +333,8 @@ class RouteDetails:
         all_pois.update(cached_pois)
         all_pois.update(fetched)
 
-        # Corridor filter + offset computation
-        found: list[tuple[float, model.Poi]] = []
+        # Corridor filter
+        found: list[model.Poi] = []
         for tile_pois in all_pois.values():
             for cp in tile_pois:
                 nearest_pt = route.nearest(cp.lat, cp.long, track)
@@ -343,17 +343,15 @@ class RouteDetails:
                 )
                 if dist_from_track > POI_SAMPLE_M:
                     continue
-                ofs_m = nearest_pt.dist_m
-                found.append((
-                    ofs_m,
-                    model.Poi(
-                        osm_type=cp.osm_type,
-                        osm_id=cp.osm_id,
-                        lat=cp.lat,
-                        long=cp.long,
-                        osm_tags=cp.tags,
-                    )
+                found.append(model.Poi(
+                    osm_type=cp.osm_type,
+                    osm_id=cp.osm_id,
+                    lat=cp.lat,
+                    long=cp.long,
+                    osm_tags=cp.tags,
+                    dist_m=nearest_pt.dist_m,
+                    off_m=dist_from_track,
                 ))
 
-        found.sort(key=lambda p: p[0])
-        return tuple(p[1] for p in found)
+        found.sort(key=lambda p: p.dist_m)
+        return tuple(found)
