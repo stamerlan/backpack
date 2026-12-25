@@ -103,8 +103,60 @@ export function poi_elev(poi: MapPoi): string | null {
   return match === null ? null : elev_str(Number(match[1]));
 }
 
-/* Draws the markers in place of those in the layer. */
+/* Markers closer than this merge into one, so that they never overlap. */
+const MERGE_PX = 36;
+
+/* Groups the points whose markers would overlap at the current zoom. The first
+ * point of a group is where its marker goes. The opened one stays on its own,
+ * and at the closest zoom all do, since there is no way to zoom in on them.
+ */
+function group_pois(
+  map: leaflet.Map, pois: MapPoi[], opened: string | null,
+): MapPoi[][] {
+  if (map.getZoom() >= map.getMaxZoom())
+    return pois.map((poi) => [poi]);
+  const groups: { at: leaflet.Point; pois: MapPoi[] }[] = [];
+  const alone: MapPoi[][] = [];
+  for (const poi of pois) {
+    if (poi.key === opened) {
+      alone.push([poi]);
+      continue;
+    }
+    const at = map.project([poi.lat, poi.long]);
+    const near = groups.find((g) => g.at.distanceTo(at) < MERGE_PX);
+    if (near === undefined)
+      groups.push({ at, pois: [poi] });
+    else
+      near.pois.push(poi);
+  }
+  return [...groups.map((group) => group.pois), ...alone];
+}
+
+function put_marker(
+  layer: leaflet.LayerGroup,
+  poi: MapPoi,
+  look: { size: number; className: string; html: string; z: number },
+  label: string,
+  on_click: () => void,
+): leaflet.Marker {
+  const marker = leaflet.marker([poi.lat, poi.long], {
+    icon: leaflet.divIcon({
+      className: `poi-marker ${look.className}`,
+      html: look.html,
+      iconSize: [look.size, look.size],
+    }),
+    keyboard: false,    /* the whole map is out of the Tab order */
+    zIndexOffset: look.z,
+  }).on("click", on_click).addTo(layer);
+  const el = marker.getElement()!;
+  el.setAttribute("role", "button");
+  el.setAttribute("aria-label", label);
+  return marker;
+}
+
+/* Draws the markers for the current zoom in place of those in the layer. */
 export function draw_pois(
+  map: leaflet.Map,
   layer: leaflet.LayerGroup,
   pois: MapPoi[],
   selected: string | null,
@@ -113,24 +165,35 @@ export function draw_pois(
   t: TFunction,
 ): void {
   layer.clearLayers();
-  for (const poi of pois) {
+  for (const group of group_pois(map, pois, opened)) {
+    const poi = group[0]!;
+    if (group.length > 1) {
+      const look = {
+        size: 34, className: "poi-group", html: String(group.length), z: 0,
+      };
+      put_marker(layer, poi, look, t("poi.group", { n: group.length }), () => {
+        const bounds = leaflet.latLngBounds(
+          group.map(({ lat, long }) => [lat, long]),
+        );
+        const zoom = Math.max(
+          map.getBoundsZoom(bounds, false, leaflet.point(80, 80)),
+          map.getZoom() + 1,
+        );
+        map.setView(bounds.getCenter(), Math.min(zoom, map.getMaxZoom()));
+      });
+      continue;
+    }
+
     const is_opened = poi.key === opened;
     const on_route = poi.route_id === selected;
-    const size = is_opened ? 36 : on_route ? 30 : 26;
-    const marker = leaflet.marker([poi.lat, poi.long], {
-      icon: leaflet.divIcon({
-        className: `poi-marker ${is_opened ? "opened" : ""}`,
-        html:
-          '<svg width="16" height="16" aria-hidden="true">' +
-          `<use href="icons/${poi.kind.icon}.svg#icon" /></svg>`,
-        iconSize: [size, size],
-      }),
-      keyboard: false,    /* the whole map is out of the Tab order */
-      zIndexOffset: is_opened ? 2000 : on_route ? 1000 : 0,
-    }).on("click", () => on_open(is_opened ? null : poi.key)).addTo(layer);
-    const el = marker.getElement()!;
-    el.setAttribute("role", "button");
-    el.setAttribute("aria-label", poi_name(poi, t));
+    const marker = put_marker(layer, poi, {
+      size: is_opened ? 36 : on_route ? 30 : 26,
+      className: is_opened ? "opened" : "",
+      html:
+        '<svg width="16" height="16" aria-hidden="true">' +
+        `<use href="icons/${poi.kind.icon}.svg#icon" /></svg>`,
+      z: is_opened ? 2000 : on_route ? 1000 : 0,
+    }, poi_name(poi, t), () => on_open(is_opened ? null : poi.key));
     if (is_opened)
       continue;
     marker.bindTooltip(() => {

@@ -175,5 +175,27 @@ describe("route map", () => {
         "<b>Cold</b>1,643 m, 7.00 km into the route"
       );
     });
+
+    it("merges close markers and takes them apart when clicked", () => {
+      mount_map({ tracks: with_pois(
+        spring(1, 18, "One"), spring(2, 18.0001, "Two"), spring(3, 18.1, "Far"),
+      ) });
+      expect(screen.queryByLabelText("One")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Far")).toBeInTheDocument();
+      const group = screen.getByLabelText(t("poi.group", { n: 2 }));
+      expect(group).toHaveTextContent("2");
+      fireEvent.click(group);
+      expect(screen.getByLabelText("One")).toBeInTheDocument();
+      expect(screen.getByLabelText("Two")).toBeInTheDocument();
+    });
+
+    it("draws two points at one spot apart at the closest zoom", () => {
+      mount_map({ tracks: with_pois(
+        spring(1, 18, "One"), spring(2, 18, "Two"),
+      ) });
+      fireEvent.click(screen.getByLabelText(t("poi.group", { n: 2 })));
+      expect(screen.getByLabelText("One")).toBeInTheDocument();
+      expect(screen.getByLabelText("Two")).toBeInTheDocument();
+    });
   });
 });

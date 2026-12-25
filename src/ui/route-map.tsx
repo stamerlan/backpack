@@ -343,10 +343,17 @@ export function RouteMap(props: {
       paint(ctl, tracks, selected, on_select);
   }, [ctl, tracks, selected, on_select]);
 
+  /* Which markers merge depends on the zoom. */
   const opened_key = opened?.key ?? null;
   useEffect(() => {
-    if (ctl !== null)
-      draw_pois(ctl.pois, pois, selected, opened_key, on_open, t);
+    if (ctl === null)
+      return;
+    const draw = (): void => draw_pois(
+      ctl.map, ctl.pois, pois, selected, opened_key, on_open, t,
+    );
+    draw();
+    ctl.map.on("zoomend", draw);
+    return () => { ctl.map.off("zoomend", draw); };
   }, [ctl, pois, selected, opened_key, on_open, t]);
 
   const has_card = Boolean(props.children);

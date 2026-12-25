@@ -157,6 +157,7 @@
     "label": "Point of interest",
     "close": "Close details",
     "unnamed": "Unnamed",
+    "group": "Points of interest: {{n}}",
     "along": "{{dist}} into the route",
     "along_route": "{{dist}} into {{route}}",
     "on_route": "On the route",

@@ -16,6 +16,14 @@
   color: #fff;
 }
 
+.leaflet-marker-icon.poi-marker.poi-group {
+  border-color: #fff;
+  background: #424242;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* A finger needs a larger target, but larger markers would overlap, so only
  * the area around them grows.
  */
