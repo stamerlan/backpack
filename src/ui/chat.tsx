@@ -230,6 +230,7 @@ export function Chat(props: {
 
   /* Auto-follow: while the log is pinned to the bottom, keep it there as
    * new content streams in, and stop only once the user scrolls up.
+   * An empty chat starts from its greeting instead.
    */
   const was_at_bottom = useRef(true);
   const last_top = useRef(0);
@@ -237,7 +238,7 @@ export function Chat(props: {
     const el = log_ref.current;
     if (!el)
       return;
-    if (was_at_bottom.current) {
+    if (was_at_bottom.current && turns.length > 0) {
       el.scrollTop = el.scrollHeight;
       last_top.current = el.scrollTop;
     }

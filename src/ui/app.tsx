@@ -15,12 +15,17 @@
  *   - panel_open: Whether the user wants the side panel shown. In a narrow
  *     window the open assistant takes its place until it is closed.
  *   - assist_open: Whether the assistant panel is slid out.
+ *   - sheet_size: Height of the sheet that holds the open panel in a narrow or
+ *     tall window.
  *   - theme_mode: The theme the user picked, which the backend sets through
  *     the bridge: system, light or dark.
  *   - sys_theme_dark: Whether the OS asks for a dark theme, tracked so
  *     "system" follows it without a restart.
  *   - narrow: Whether the window is too narrow for the side panel and the
  *     assistant at once.
+ *   - sheet: Whether the window is too narrow or too tall for a panel beside
+ *     the map, so that the open one is a sheet over its lower part.
+ *   - wide_sheet: Whether the window fits two columns in the sheet.
  *   - locale: The last set_locale push (tag and resolved units). Holding it
  *     forces a tree re-render after i18n swaps elev_str and dist_str, so every
  *     number is redrawn in the new system.
@@ -36,11 +41,12 @@ import api from "./api";
 import { AppBar } from "./app-bar";
 import { Assist } from "./assist";
 import { Busy } from "./busy";
-import { Doc } from "./doc";
+import { Doc, type Layout } from "./doc";
 import { DialogHost } from "./dialog-host";
 import { Menu } from "./menu";
 import { NotifyHost } from "./notify";
 import { SettingsDialog } from "./settings";
+import { SheetArea, type SheetSize } from "./sheet";
 import { Splash } from "./splash";
 import { DarkTheme } from "./theme";
 import type { LocaleDetail } from "./i18n";
@@ -72,9 +78,15 @@ export function App() {
   const [dirty, set_dirty] = useState(false);
   const [panel_open, set_panel_open] = useState(true);
   const [assist_open, set_assist_open] = useState(false);
+  const [sheet_size, set_sheet_size] = useState<SheetSize>("half");
   const [theme_mode, set_theme_mode] = useState<ThemeMode>("system");
   const sys_theme_dark = useMediaQuery("(prefers-color-scheme: dark)");
   const narrow = useMediaQuery("(max-width: 1399.98px)");
+  const sheet = useMediaQuery(
+    "(max-width: 839.98px), " +
+    "(orientation: portrait) and (max-width: 1099.98px)",
+  );
+  const wide_sheet = useMediaQuery("(min-width: 720px)");
   const [locale, set_locale] = useState<Locale>({
     tag: "en",
     units: "metric",
@@ -133,6 +145,12 @@ export function App() {
   }, []);
 
   const panel_shown = panel_open && !(narrow && assist_open);
+  const layout: Layout =
+    !sheet ? "side" : wide_sheet ? "columns" : "single";
+
+  /* The lowest sheet hardly shows what it was opened for. */
+  const raise_sheet = (): void =>
+    set_sheet_size((size) => size === "peek" ? "half" : size);
 
   const is_dark_theme = (
     theme_mode === "dark" || (theme_mode === "system" && sys_theme_dark)
@@ -170,14 +188,32 @@ export function App() {
             set_panel_open(!panel_shown);
             if (narrow)
               set_assist_open(false);
+            raise_sheet();
           }}
-          on_assist_toggle={() => set_assist_open((o) => !o) }
+          on_assist_toggle={() => {
+            set_assist_open((o) => !o);
+            raise_sheet();
+          }}
         />
         <NotifyHost />
-        <div className={mergeClasses("app-body", narrow && "narrow")}>
-          <Doc panel_open={panel_shown} on_title_change={set_title} />
-          <Assist open={assist_open} />
-        </div>
+        <SheetArea
+          className={mergeClasses(
+            "app-body",
+            narrow && "narrow",
+            sheet && "sheet",
+            layout === "single" && "single",
+          )}
+          open={sheet && (panel_shown || assist_open)}
+          size={sheet_size}
+          on_resize={set_sheet_size}
+        >
+          <Doc
+            layout={layout}
+            panel_open={panel_shown}
+            on_title_change={set_title}
+          />
+          <Assist open={assist_open} sheet={sheet} />
+        </SheetArea>
         <Menu open={menu_open} show_menu={set_menu_open} />
         <DialogHost />
         <SettingsDialog />

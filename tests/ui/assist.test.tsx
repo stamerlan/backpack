@@ -13,7 +13,7 @@ vi.mock("../../src/ui/api", () => ({
 function mount_host() {
   return render_ui(
     <>
-      <Assist open />
+      <Assist open sheet={false} />
       <DialogHost />
     </>,
   );

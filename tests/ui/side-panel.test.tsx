@@ -9,8 +9,7 @@ describe("side panel", () => {
   let room: number;
 
   beforeEach(() => {
-    /* jsdom has neither pointer capture nor layout. */
-    HTMLElement.prototype.setPointerCapture = () => {};
+    /* jsdom has no layout. */
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get")
       .mockImplementation(function (this: HTMLElement) {
         return Math.min(parseInt(this.style.width), room);
@@ -19,7 +18,7 @@ describe("side panel", () => {
   });
 
   function mount_panel(): { panel: HTMLElement; handle: HTMLElement } {
-    render(<SidePanel open>content</SidePanel>);
+    render(<SidePanel open sheet={false}>content</SidePanel>);
     return {
       panel: screen.getByLabelText(t("side_panel.label")),
       handle: screen.getByRole("separator"),

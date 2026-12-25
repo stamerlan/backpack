@@ -63,6 +63,20 @@
   opacity: 0.45;
 }
 
+/* A finger needs a target of at least 44px. The :root is there for the
+ * specificity Fluent's own sizes carry, and it covers dialogs and menus too,
+ * which are mounted outside the app.
+ */
+@media (pointer: coarse) {
+  :root button,
+  :root [role="button"],
+  :root [role="menuitem"] {
+    min-width: 44px;
+    max-width: none;
+    min-height: 44px;
+  }
+}
+
 /* A 6px edge is too thin to grab with a finger, and touch has no hover to
  * reveal it, so widen the target and show a faint grip that darkens while
  * the drag runs. Pointer devices keep the slim edge above.

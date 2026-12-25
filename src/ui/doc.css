@@ -11,6 +11,42 @@
   gap: 12px;
 }
 
+.doc-stack[hidden] {
+  display: none;
+}
+
+/* In the sheet the list and the details next to it scroll on their own. The
+ * list takes the width the details leave.
+ */
+.sheet .side-panel-content {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+
+.sheet .doc-stack {
+  flex: 0 1 100%;
+  min-width: 0;
+  padding: 0 12px 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.sheet .doc-stack > * {
+  flex: none;
+}
+
+.sheet .route-pane {
+  flex: none;
+  width: calc(100% - 372px);
+  border-left: 1px solid var(--colorNeutralStroke2);
+}
+
+.sheet.single .route-pane {
+  width: 100%;
+  border-left: none;
+}
+
 .doc-summary {
   font-size: var(--fontSizeBase200);
   color: var(--colorNeutralForeground2);

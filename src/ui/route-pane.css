@@ -1,0 +1,15 @@
+.route-pane {
+  overflow-y: auto;
+}
+
+.route-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 4px 8px;
+}
+
+/* The chevron points down by itself. */
+.route-pane-back svg {
+  transform: rotate(90deg);
+}

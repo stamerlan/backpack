@@ -8,7 +8,7 @@ describe("side panel and assistant in a narrow window", () => {
   beforeEach(() => {
     const match_media = window.matchMedia;
     vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
-      ...match_media(query), matches: query.includes("max-width"),
+      ...match_media(query), matches: query === "(max-width: 1399.98px)",
     }));
     render(<App />);
     act_bridge(() => window.set_ready());
@@ -37,6 +37,39 @@ describe("side panel and assistant in a narrow window", () => {
     await user.click(screen.getByLabelText(t("app_bar.show_assistant")));
     await user.click(screen.getByLabelText(t("app_bar.hide_assistant")));
     expect(document.querySelector(".side-panel")).toBeVisible();
+  });
+});
+
+describe("sheet in a small window", () => {
+  beforeEach(() => {
+    const match_media = window.matchMedia;
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      ...match_media(query), matches: query.includes("max-width"),
+    }));
+    render(<App />);
+    act_bridge(() => window.set_ready());
+  });
+
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("goes away with the panel it holds", async () => {
+    const user = userEvent.setup();
+    const toggle = screen.getByRole("button", { name: t("side_panel.label") });
+    expect(screen.getByLabelText(t("sheet.resize"))).toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.queryByLabelText(t("sheet.resize"))).not.toBeInTheDocument();
+  });
+
+  it("rises from its lowest height to show the assistant", async () => {
+    const user = userEvent.setup();
+    const area = document.querySelector<HTMLElement>(".app-body")!;
+    const handle = screen.getByLabelText(t("sheet.resize"));
+    await user.click(handle);
+    await user.click(handle);
+    expect(area.style.getPropertyValue("--sheet-height")).toBe("132px");
+    await user.click(screen.getByLabelText(t("app_bar.show_assistant")));
+    expect(area.style.getPropertyValue("--sheet-height")).toBe("50%");
+    expect(document.querySelector(".side-panel")).not.toBeVisible();
   });
 });
 

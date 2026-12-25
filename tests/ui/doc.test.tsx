@@ -2,16 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
-import { Doc } from "../../src/ui/doc";
+import { Doc, type Layout } from "../../src/ui/doc";
 import { DialogHost } from "../../src/ui/dialog-host";
 import type { RouteStats } from "../../src/ui/route-row";
 import { dist_str, elev_str } from "../../src/ui/i18n";
 import { act_bridge, t } from "./test-utils";
 
-function mount_host(on_title_change: (title: string) => void = () => {}) {
+function mount_host(
+  on_title_change: (title: string) => void = () => {},
+  layout: Layout = "side",
+) {
   return render(
     <FluentProvider theme={webLightTheme}>
-      <Doc panel_open on_title_change={on_title_change} />
+      <Doc layout={layout} panel_open on_title_change={on_title_change} />
       <DialogHost />
     </FluentProvider>,
   );
@@ -410,6 +413,45 @@ describe("document view", () => {
     await route_button("R2");
     act_bridge(() => window.doc!.move_card("route-1", "route-nope"));
     await waitFor(() => expect(route_order()).toEqual(["R1", "R2"]));
+  });
+
+  it("shows the selected route in place of the list", async () => {
+    const user = userEvent.setup();
+    mount_host(undefined, "single");
+    act_bridge(() => {
+      window.doc!.add_route_card("route-1", "Day 1", "A to B", [], null);
+      window.doc!.add_route_card("route-2", "Day 2", "B to C", [], null);
+    });
+    const list = screen.getByRole("list", { name: t("doc.routes") });
+    await user.click(await route_button("Day 2"));
+    expect(list).not.toBeVisible();
+    expect(screen.getByDisplayValue("Day 2")).toBeVisible();
+    expect(screen.getByDisplayValue("B to C")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", {
+      name: t("route_pane.back"),
+    }));
+    expect(list).toBeVisible();
+    expect(screen.queryByDisplayValue("Day 2")).not.toBeInTheDocument();
+  });
+
+  it("shows the selected route next to the list", async () => {
+    const user = userEvent.setup();
+    mount_host(undefined, "columns");
+    act_bridge(() => {
+      window.doc!.add_route_card("route-1", "Day 1", "", [], null);
+      window.doc!.add_route_card("route-2", "Day 2", "", [], null);
+    });
+    await user.click(await route_button("Day 1"));
+    const pane = screen.getByRole("region", { name: t("route_pane.label") });
+    await user.type(within(pane).getByDisplayValue("Day 1"), "!");
+    expect(await route_button("Day 1!")).toBeVisible();
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "set_route_info", "route-1", "Day 1!", "",
+    );
+    expect(within(pane).queryByRole("button", {
+      name: t("route_pane.back"),
+    })).not.toBeInTheDocument();
   });
 
   it("drops the global handle once the view unmounts", () => {

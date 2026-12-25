@@ -67,3 +67,16 @@
   word-break: break-all;
   user-select: text;
 }
+
+/* No room for the control beside its label, so it goes on a line of its own. */
+@media (max-width: 599.98px) {
+  .settings-row {
+    flex-wrap: wrap;
+  }
+  .settings-text {
+    flex-basis: 0;
+  }
+  .settings-control-group {
+    flex: 1 1 100%;
+  }
+}

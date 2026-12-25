@@ -67,3 +67,14 @@
 .route-map .leaflet-control-attribution a {
   color: var(--colorBrandForeground1);
 }
+
+@media (pointer: coarse) {
+  .route-map .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+  .route-map .leaflet-control-layers-list label {
+    min-height: 44px;
+  }
+}

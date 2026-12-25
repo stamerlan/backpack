@@ -61,7 +61,7 @@ macos_window_t::macos_window_t(void)
 			| NSWindowStyleMaskResizable
 		backing:NSBackingStoreBuffered defer:NO];
 	window.releasedWhenClosed = NO;
-	window.contentMinSize = NSMakeSize(800, 600);
+	window.contentMinSize = NSMakeSize(360, 480);
 	window.tabbingMode = NSWindowTabbingModeDisallowed;
 	window.backgroundColor = background_color();
 	window.title = @"Backpack";

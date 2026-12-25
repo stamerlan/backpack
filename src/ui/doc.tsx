@@ -1,10 +1,12 @@
-/* The trip document: a side panel with the trip card and the list of routes,
- * next to one map that shows them all. While mounted the view publishes
- * itself as window.doc, the surface the backend pushes every change through, so
- * the methods below mirror the backend's UI class.
+/* The trip document: a panel with the trip card and the list of routes, and
+ * one map that shows them all. The panel is beside the map, or a sheet over its
+ * lower part. While mounted the view publishes itself as window.doc, the
+ * surface the backend pushes every change through, so the methods below mirror
+ * the backend's UI class.
  *
  * Properties:
- *   - panel_open: Whether the side panel is shown beside the map.
+ *   - layout: Where the panel is and where the selected route's details are.
+ *   - panel_open: Whether the panel is shown.
  *   - on_title_change: Reports the trip title so the app bar can show it.
  *
  * State:
@@ -65,10 +67,17 @@ import {
   type RouteTracks,
   type TrackPoint,
 } from "./route-map";
+import { RoutePane } from "./route-pane";
 import { RouteRow, type RouteStats } from "./route-row";
 import { SidePanel } from "./side-panel";
 import { TripCard } from "./trip-card";
 import "./doc.css";
+
+/* side: the panel is beside the map, and the details open in the list.
+ * columns: the panel is a sheet, with the details next to the list.
+ * single: the panel is a sheet, with the details in place of the list.
+ */
+export type Layout = "side" | "columns" | "single";
 
 interface TripCardView {
   id: string;
@@ -196,6 +205,7 @@ function SortableRoute(props: {
   card: RouteCardView;
   track: RouteTrack;
   selected: boolean;
+  inline_details: boolean;
   on_select: () => void;
   on_hide: () => void;
   on_hover: (point: Coord | null) => void;
@@ -234,6 +244,7 @@ function SortableRoute(props: {
         stats={props.card.stats}
         track={props.track}
         selected={props.selected}
+        inline_details={props.inline_details}
         route_loading={props.card.route_loading}
         on_select={props.on_select}
         on_hide={props.on_hide}
@@ -249,6 +260,7 @@ function SortableRoute(props: {
 }
 
 export function Doc(props: {
+  layout: Layout;
   panel_open: boolean;
   on_title_change: (title: string) => void;
 }) {
@@ -366,8 +378,19 @@ export function Doc(props: {
   const routes = cards.filter((card) => card.kind === "route");
   const route_ids = routes.map((card) => card.id);
   const shown = routes.filter((card) => !tracks[card.id]!.hidden);
+  const opened = props.layout === "side"
+    ? undefined
+    : routes.find((card) => card.id === selected);
   const total_m =
     shown.reduce((sum, card) => sum + (card.stats?.dist_m ?? 0), 0);
+
+  /* Every keystroke goes to the backend, so it knows about unsaved changes even
+   * if the window closes mid-edit.
+   */
+  function change_route(id: string, title: string, notes: string): void {
+    doc.set_route_card(id, title, notes);
+    api.set_route_info(id, title, notes);
+  }
 
   function toggle_hidden(id: string): void {
     set_tracks((all) => {
@@ -397,8 +420,11 @@ export function Doc(props: {
 
   return (
     <main className="doc-content">
-      <SidePanel open={props.panel_open}>
-        <div className="doc-stack">
+      <SidePanel open={props.panel_open} sheet={props.layout !== "side"}>
+        <div
+          className="doc-stack"
+          hidden={props.layout === "single" && opened !== undefined}
+        >
           {cards.map((card) => card.kind === "trip" && (
             <TripCard
               key={card.id}
@@ -433,12 +459,13 @@ export function Doc(props: {
                     card={card}
                     track={tracks[card.id]!}
                     selected={card.id === selected}
+                    inline_details={props.layout === "side"}
                     on_select={() =>
                       set_selected(card.id === selected ? null : card.id)}
                     on_hide={() => toggle_hidden(card.id)}
                     on_hover={(point) => map.current?.set_hover(point)}
                     on_change={(title, notes) =>
-                      doc.set_route_card(card.id, title, notes)}
+                      change_route(card.id, title, notes)}
                     on_remove={() => doc.remove_card(card.id)}
                   />
                 ))}
@@ -452,6 +479,23 @@ export function Doc(props: {
             + {t("doc.add_route")}
           </Button>
         </div>
+        {opened && (
+          <RoutePane
+            key={opened.id}
+            id={opened.id}
+            title={opened.title}
+            notes={opened.notes}
+            stats={opened.stats}
+            track={tracks[opened.id]!}
+            on_back={props.layout === "single"
+              ? () => set_selected(null)
+              : null}
+            on_change={(title, notes) =>
+              change_route(opened.id, title, notes)}
+            on_remove={() => doc.remove_card(opened.id)}
+            on_hover={(point) => map.current?.set_hover(point)}
+          />
+        )}
       </SidePanel>
       <RouteMap
         tracks={tracks}

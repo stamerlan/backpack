@@ -83,3 +83,10 @@
   font-size: var(--fontSizeBase200);
   color: var(--colorNeutralForeground3);
 }
+
+/* Room for buttons a finger can hit. */
+@media (pointer: coarse) {
+  .app-bar {
+    height: 48px;
+  }
+}

@@ -1,10 +1,12 @@
-/* The assistant panel: a resizable strip along the right edge holding a chat
- * picker dropdown with the active chat's conversation below it. While mounted
- * it publishes window.assist, the surface the backend streams turns through,
- * so the methods of AssistApi mirror Assist in src/backpack/ui.py.
+/* The assistant panel: a chat picker dropdown with the active chat's
+ * conversation below it, in a resizable strip along the right edge or in a
+ * sheet. While mounted it publishes window.assist, the surface the backend
+ * streams turns through, so the methods of AssistApi mirror Assist in
+ * src/backpack/ui.py.
  *
  * Properties:
  *   - open: Whether the panel is slid out.
+ *   - sheet: Whether the panel is a sheet, which is not resized from here.
  *
  * State:
  *   - chats: One entry per chat, in tab order.
@@ -85,6 +87,7 @@ function drop_key<V>(rec: Record<string, V>, key: string): Record<string, V> {
 
 export function Assist(props: {
   open: boolean;
+  sheet: boolean;
 }) {
   const { t } = useTranslation();
   const [chats, set_chats] = useState<ChatMeta[]>([]);
@@ -262,6 +265,8 @@ export function Assist(props: {
     set_unread((all) => drop_key(all, active_id));
   }, [active_id]);
 
+  const strip_width = props.sheet ? undefined : { width: `${width}px` };
+
   return (
     <aside
       ref={panel_ref}
@@ -270,22 +275,24 @@ export function Assist(props: {
         props.open && "open",
         resizing && "resizing",
       )}
-      style={props.open ? { width: `${width}px` } : undefined}
+      style={props.open ? strip_width : undefined}
       aria-label={t("assist.label")}
       inert={!props.open ? true : undefined}
     >
-      <div
-        className={mergeClasses(
-          "resize-handle", "assist-handle", resizing && "active",
-        )}
-        title={t("assist.resize")}
-        onPointerDown={(e) => {
-          e.preventDefault();
-          set_resizing(true);
-        }}
-      />
+      {!props.sheet && (
+        <div
+          className={mergeClasses(
+            "resize-handle", "assist-handle", resizing && "active",
+          )}
+          title={t("assist.resize")}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            set_resizing(true);
+          }}
+        />
+      )}
 
-      <div className="assist-inner" style={{ width: `${width}px` }}>
+      <div className="assist-inner" style={strip_width}>
         <div className="assist-header">
           <div className="assist-tabs-row">
             <Menu positioning={

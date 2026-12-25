@@ -1,17 +1,17 @@
-/* One route in the side panel's list: its color, title and stats, with the
- * elevation profile, the notes and the delete action under them while the
- * route is selected. Edits are reported upwards and sent to the backend on
- * every keystroke, so the backend knows about unsaved changes even if the
- * window closes mid-edit.
+/* One route in the list: its color, title and stats. In the side panel the
+ * elevation profile, the notes and the delete action open under them while the
+ * route is selected.
  *
  * Properties:
- *   - id: Model id of the route, quoted back on every edit.
+ *   - id: Model id of the route.
  *   - title: Route title, owned by the document view.
  *   - notes: Route notes as markdown, owned by the document view.
  *   - stats: Distance, duration and elevation totals, null while unknown.
  *   - track: The route as the map draws it: its color, sampled points and
  *     whether it is hidden.
- *   - selected: Shows the details and makes the title editable.
+ *   - selected: Marks the row as the selected one.
+ *   - inline_details: Whether a selected row shows the details and makes the
+ *     title editable. In a sheet they are shown apart from the list.
  *   - route_loading: Shows a spinner while details load.
  *   - on_select: Selects the route, or closes it when it is selected already.
  *   - on_hide: Hides the route from the map and the trip total, or shows it
@@ -118,32 +118,71 @@ function elev_title(t: TFunction, stats: RouteStats): string {
   });
 }
 
-export function RouteRow(props: {
-  id: string;
+/* The title over the stats, with the title as a field while it is editable. */
+export function RouteText(props: {
   title: string;
-  notes: string;
   stats: RouteStats | null;
-  track: RouteTrack;
-  selected: boolean;
-  route_loading: boolean;
-  on_select: () => void;
-  on_hide: () => void;
-  on_change: (title: string, notes: string) => void;
-  on_remove: () => void;
-  on_hover: (point: Coord | null) => void;
-  grip_ref: (node: HTMLButtonElement | null) => void;
-  grip_props: ButtonHTMLAttributes<HTMLButtonElement>;
+  editable: boolean;
+  on_change: (title: string) => void;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
-  const { stats, track, selected } = props;
+  const { stats } = props;
   const label = props.title.trim() || t("route_row.untitled");
-  const hide_label = t(track.hidden ? "route_row.show" : "route_row.hide");
 
-  const change = (title: string, notes: string): void => {
-    props.on_change(title, notes);
-    api.set_route_info(props.id, title, notes);
-  };
+  return (
+    <div className="route-row-text">
+      {props.editable ? (
+        <Input
+          className={mergeClasses("route-title-field", styles.title)}
+          input={{ className: styles.titleInput }}
+          appearance="underline"
+          placeholder={t("route_row.untitled")}
+          value={props.title}
+          onChange={(_event, data) => props.on_change(data.value)}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            /* Enter finishes the edit by leaving the field. */
+            if (event.key === "Enter")
+              event.currentTarget.blur();
+          }}
+        />
+      ) : (
+        <div className="route-row-title" title={label}>{label}</div>
+      )}
+      {stats && (
+        <div className="route-row-stats">
+          <span title={t("route_row.distance_hint")}>
+            {dist_str(stats.dist_m)}
+          </span>
+          <span title={t("route_row.duration_hint")}>
+            {`${fmt_hm(stats.dur_s)} ${t("units.h")}`}
+          </span>
+          <span title={elev_title(t, stats)}>
+            {`\u2197 ${elev_str(stats.ascent_m)}`}
+          </span>
+          <span title={elev_title(t, stats)}>
+            {`\u2198 ${elev_str(stats.descent_m)}`}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* What there is to a route besides the text above: the elevation profile, the
+ * notes and the delete action.
+ */
+export function RouteDetails(props: {
+  id: string;
+  notes: string;
+  track: RouteTrack;
+  on_change: (notes: string) => void;
+  on_remove: () => void;
+  on_hover: (point: Coord | null) => void;
+}) {
+  const { t } = useTranslation();
+  const styles = useStyles();
 
   /* Deleting a route is destructive, so ask before telling the backend. */
   const remove = async (): Promise<void> => {
@@ -157,6 +196,57 @@ export function RouteRow(props: {
     void api.remove_route(props.id);
     props.on_remove();
   };
+
+  return (
+    <div className="route-row-details">
+      {props.track.points.length > 0 && (
+        <RouteProfile
+          track={props.track.points}
+          on_hover={props.on_hover}
+          on_leave={() => props.on_hover(null)}
+        />
+      )}
+      <MdInput
+        placeholder={t("route_row.notes_placeholder")}
+        value={props.notes}
+        min_height={60}
+        on_change={props.on_change}
+      />
+      <Button
+        className={styles.remove}
+        appearance="subtle"
+        size="small"
+        icon={icon("trash", 16)}
+        onClick={() => void remove()}
+      >
+        {t("route_row.delete")}
+      </Button>
+    </div>
+  );
+}
+
+export function RouteRow(props: {
+  id: string;
+  title: string;
+  notes: string;
+  stats: RouteStats | null;
+  track: RouteTrack;
+  selected: boolean;
+  inline_details: boolean;
+  route_loading: boolean;
+  on_select: () => void;
+  on_hide: () => void;
+  on_change: (title: string, notes: string) => void;
+  on_remove: () => void;
+  on_hover: (point: Coord | null) => void;
+  grip_ref: (node: HTMLButtonElement | null) => void;
+  grip_props: ButtonHTMLAttributes<HTMLButtonElement>;
+}) {
+  const { t } = useTranslation();
+  const { track, selected } = props;
+  const expanded = selected && props.inline_details;
+  const label = props.title.trim() || t("route_row.untitled");
+  const hide_label = t(track.hidden ? "route_row.show" : "route_row.hide");
 
   return (
     <div className={mergeClasses("route-row", selected && "selected")}>
@@ -188,42 +278,12 @@ export function RouteRow(props: {
             className="route-row-swatch"
             style={{ backgroundColor: track.color }}
           />
-          <div className="route-row-text">
-            {selected ? (
-              <Input
-                className={styles.title}
-                input={{ className: styles.titleInput }}
-                appearance="underline"
-                placeholder={t("route_row.untitled")}
-                value={props.title}
-                onChange={(_event, data) => change(data.value, props.notes)}
-                onClick={(event) => event.stopPropagation()}
-                onKeyDown={(event) => {
-                  /* Enter finishes the edit by leaving the field. */
-                  if (event.key === "Enter")
-                    event.currentTarget.blur();
-                }}
-              />
-            ) : (
-              <div className="route-row-title" title={label}>{label}</div>
-            )}
-            {stats && (
-              <div className="route-row-stats">
-                <span title={t("route_row.distance_hint")}>
-                  {dist_str(stats.dist_m)}
-                </span>
-                <span title={t("route_row.duration_hint")}>
-                  {`${fmt_hm(stats.dur_s)} ${t("units.h")}`}
-                </span>
-                <span title={elev_title(t, stats)}>
-                  {`\u2197 ${elev_str(stats.ascent_m)}`}
-                </span>
-                <span title={elev_title(t, stats)}>
-                  {`\u2198 ${elev_str(stats.descent_m)}`}
-                </span>
-              </div>
-            )}
-          </div>
+          <RouteText
+            title={props.title}
+            stats={props.stats}
+            editable={expanded}
+            on_change={(title) => props.on_change(title, props.notes)}
+          />
         </div>
         {props.route_loading && (
           <Spinner size="tiny"
@@ -239,31 +299,15 @@ export function RouteRow(props: {
           onClick={props.on_hide}
         />
       </div>
-      {selected && (
-        <div className="route-row-details">
-          {track.points.length > 0 && (
-            <RouteProfile
-              track={track.points}
-              on_hover={props.on_hover}
-              on_leave={() => props.on_hover(null)}
-            />
-          )}
-          <MdInput
-            placeholder={t("route_row.notes_placeholder")}
-            value={props.notes}
-            min_height={60}
-            on_change={(value) => change(props.title, value)}
-          />
-          <Button
-            className={styles.remove}
-            appearance="subtle"
-            size="small"
-            icon={icon("trash", 16)}
-            onClick={() => void remove()}
-          >
-            {t("route_row.delete")}
-          </Button>
-        </div>
+      {expanded && (
+        <RouteDetails
+          id={props.id}
+          notes={props.notes}
+          track={track}
+          on_change={(notes) => props.on_change(props.title, notes)}
+          on_remove={props.on_remove}
+          on_hover={props.on_hover}
+        />
       )}
     </div>
   );

@@ -173,3 +173,10 @@
 .assist-chat-spinner {
   flex: 0 0 auto;
 }
+
+/* Touch has no hover to reveal the delete button. */
+@media (pointer: coarse) {
+  .assist-chat-item-close {
+    opacity: 1;
+  }
+}

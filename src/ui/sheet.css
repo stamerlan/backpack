@@ -1,0 +1,104 @@
+/* The sheet is whichever of the side panel and the assistant is open. Both
+ * cover the lower part of the work area, under one handle that lies on their
+ * top edge. --sheet-height is set while a sheet is open.
+ */
+.app-body.sheet {
+  --sheet-handle: 28px;
+  isolation: isolate;
+}
+
+.app-body.sheet .side-panel,
+.app-body.sheet .assist-panel {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  max-width: none;
+  height: var(--sheet-height);
+  padding-top: var(--sheet-handle);
+  overflow: hidden;
+  border: none;
+  border-radius: 12px 12px 0 0;
+  background-color: var(--colorNeutralBackground1);
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.22);
+  transform: none;
+  transition: height 0.2s ease;
+}
+
+.sheet .assist-inner {
+  max-width: none;
+}
+
+/* Hidden rather than taken out, so the chat keeps its scroll position. */
+.sheet .assist-panel:not(.open) {
+  visibility: hidden;
+}
+
+/* The map ends a little under the sheet's round corners, so what it frames is
+ * not covered. It stays half as high as the window under a taller sheet, since
+ * a mere strip of map has no room to frame anything.
+ */
+.sheet-open .route-map {
+  height: calc(100% - min(var(--sheet-height), 50%) + 12px);
+  transition: height 0.2s ease;
+}
+
+.sheet-open .leaflet-bottom {
+  bottom: 12px;
+}
+
+.sheet-handle {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--sheet-height) - var(--sheet-handle));
+  height: var(--sheet-handle);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: ns-resize;
+  touch-action: none;
+  transition: bottom 0.2s ease;
+}
+
+.sheet-handle::after {
+  content: "";
+  position: absolute;
+  bottom: 11px;
+  left: 50%;
+  width: 44px;
+  height: 5px;
+  margin-left: -22px;
+  border-radius: 3px;
+  background-color: var(--colorNeutralStrokeAccessible);
+}
+
+.sheet-handle:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -4px;
+}
+
+/* Following the pointer must be immediate, not eased. */
+.app-body.sheet-dragging .side-panel,
+.app-body.sheet-dragging .assist-panel,
+.sheet-dragging .route-map,
+.sheet-dragging .sheet-handle {
+  transition: none;
+}
+
+/* A map this small is zoomed with two fingers or the wheel. */
+.sheet.single .leaflet-control-zoom {
+  display: none;
+}
+
+/* A finger needs more to hold than the handle's height, so the target reaches
+ * up over the map.
+ */
+@media (pointer: coarse) {
+  .sheet-handle {
+    height: 44px;
+  }
+}

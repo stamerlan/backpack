@@ -64,15 +64,15 @@ static std::wstring get_module_path(void)
 
 static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT m, WPARAM wp, LPARAM lp)
 {
-	/* Minimum client size of 800x600 logical pixels. Handled before
+	/* Minimum client size of 360x480 logical pixels. Handled before
 	 * GWLP_USERDATA is set.
 	 */
 	if (m == WM_GETMINMAXINFO) {
 		UINT dpi = GetDpiForWindow(hwnd);
 		RECT r = {
 			0, 0,
-			MulDiv(800, dpi, USER_DEFAULT_SCREEN_DPI),
-			MulDiv(600, dpi, USER_DEFAULT_SCREEN_DPI)
+			MulDiv(360, dpi, USER_DEFAULT_SCREEN_DPI),
+			MulDiv(480, dpi, USER_DEFAULT_SCREEN_DPI)
 		};
 		AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
 		auto *mmi = reinterpret_cast<MINMAXINFO *>(lp);

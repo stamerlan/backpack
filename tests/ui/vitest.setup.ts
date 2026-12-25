@@ -37,6 +37,7 @@ class ResizeObserverMock {
 }
 
 Element.prototype.scrollIntoView ??= () => {};
+Element.prototype.setPointerCapture ??= () => {};
 
 globalThis.ResizeObserver ??=
   ResizeObserverMock as unknown as typeof ResizeObserver;

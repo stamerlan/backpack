@@ -45,3 +45,9 @@
 .menu-recent-card:focus-within .menu-recent-remove {
   opacity: 1;
 }
+
+@media (pointer: coarse) {
+  .menu-recent-card .menu-recent-remove {
+    opacity: 1;
+  }
+}

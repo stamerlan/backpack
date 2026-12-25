@@ -93,6 +93,9 @@
     "label": "Trip",
     "resize": "Resize the side panel"
   },
+  "sheet": {
+    "resize": "Resize the panel"
+  },
   "md": {
     "bold": "Bold",
     "italic": "Italic",
@@ -115,6 +118,10 @@
     "delete_confirm_title": "Delete route?",
     "delete_confirm_text": "This removes the route and its notes from the trip.",
     "notes_placeholder": "Notes for this route..."
+  },
+  "route_pane": {
+    "label": "Selected route",
+    "back": "Back to all routes"
   },
   "route_profile": {
     "eta": "ETA {{time}}",

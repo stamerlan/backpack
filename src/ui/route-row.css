@@ -111,3 +111,9 @@
   gap: 8px;
   padding: 4px 12px 8px;
 }
+
+@media (pointer: coarse) {
+  .route-row-text .route-title-field {
+    height: 44px;
+  }
+}
