@@ -1,6 +1,8 @@
 #include "win32_webview.h"
 #include <memory>
+#include <string_view>
 #include <utility>
+#include <shellapi.h>
 #include <wrl.h>
 #include "defer_call.h"
 #include "logger.h"
@@ -18,6 +20,28 @@ static constexpr wchar_t api[] =
 	L"    var args = Array.prototype.slice.call(arguments, 1);\n"
 	L"    window.chrome.webview.postMessage({ name: name, args: args });\n"
 	L"};\n";
+
+/* Links go to the browser, the webview only shows the app */
+static void open_external(HWND hwnd, const wchar_t *url)
+{
+	/* the webview has already put the scheme in lower case */
+	std::wstring_view s = url;
+	if (s.starts_with(L"http:") || s.starts_with(L"https:")
+		|| s.starts_with(L"mailto:"))
+		ShellExecuteW(hwnd, L"open", url, nullptr, nullptr,
+			SW_SHOWNORMAL);
+	else
+		logger::warning("link ignored: {}", wstr_to_utf8(s));
+}
+
+/* The scheme, host and port of url, or all of it if it has no host */
+static std::wstring_view origin_of(std::wstring_view url)
+{
+	size_t host = url.find(L"://");
+	if (host == url.npos)
+		return url;
+	return url.substr(0, url.find_first_of(L"/?#", host + 3));
+}
 
 void win32_webview_t::create(HWND parent_hwnd, const std::wstring& user_data,
 	const std::wstring& assets)
@@ -246,6 +270,59 @@ HRESULT win32_webview_t::on_ctrl_created(HRESULT hr, ICoreWebView2Controller *c)
 					args2->get_ExitCode(&exit_code);
 				}
 				on_process_failed(kind, reason, exit_code);
+				return S_OK;
+			}
+		).Get(),
+		&token
+	);
+
+	core->add_NavigationStarting(
+		Microsoft::WRL::Callback<
+			ICoreWebView2NavigationStartingEventHandler
+		>(
+			[this](
+				ICoreWebView2 *sender,
+				ICoreWebView2NavigationStartingEventArgs *args
+			) -> HRESULT {
+				BOOL by_user = FALSE;
+				if (!args || FAILED(args->get_IsUserInitiated(&by_user))
+					|| !by_user)
+					return S_OK;
+				LPWSTR raw = nullptr;
+				args->get_Uri(&raw);
+				co_str url(raw, CoTaskMemFree);
+				raw = nullptr;
+				sender->get_Source(&raw);
+				co_str own(raw, CoTaskMemFree);
+				/* loading the app itself counts as user initiated */
+				if (!url || !own || !*own
+					|| wcscmp(own.get(), L"about:blank") == 0
+					|| origin_of(url.get()) == origin_of(own.get()))
+					return S_OK;
+				args->put_Cancel(TRUE);
+				open_external(hwnd, url.get());
+				return S_OK;
+			}
+		).Get(),
+		&token
+	);
+
+	core->add_NewWindowRequested(
+		Microsoft::WRL::Callback<
+			ICoreWebView2NewWindowRequestedEventHandler
+		>(
+			[this](
+				ICoreWebView2 *,
+				ICoreWebView2NewWindowRequestedEventArgs *args
+			) -> HRESULT {
+				if (!args)
+					return S_OK;
+				args->put_Handled(TRUE);
+				LPWSTR raw = nullptr;
+				args->get_Uri(&raw);
+				co_str url(raw, CoTaskMemFree);
+				if (url)
+					open_external(hwnd, url.get());
 				return S_OK;
 			}
 		).Get(),
