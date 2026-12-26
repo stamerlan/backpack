@@ -19,7 +19,7 @@ from typing import Iterable
 TILE_ZOOM = 13
 _N = 1 << TILE_ZOOM
 
-_M_PER_DEG_LAT = 111_320.0
+M_PER_DEG_LAT = 111_320.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,9 +77,9 @@ def tiles_for_track(
     tiles = set[PoiTile]()
     for lat, lon in track:
         tiles.add(tile_of(lat, lon))
-        dlat = radius_m / _M_PER_DEG_LAT
+        dlat = radius_m / M_PER_DEG_LAT
         dlon = radius_m / (
-            _M_PER_DEG_LAT * math.cos(math.radians(lat))
+            M_PER_DEG_LAT * math.cos(math.radians(lat))
         )
         tiles.add(tile_of(lat + dlat, lon))
         tiles.add(tile_of(lat - dlat, lon))

@@ -3,8 +3,9 @@ import random
 from typing import Iterable
 
 import pytest
+from geopy.distance import geodesic
 
-from backpack import route
+from backpack import model, route
 
 
 def parse(profile: Iterable[tuple[float, float]]) -> route.GpxRoute:
@@ -56,3 +57,44 @@ def test_repeated_points_add_no_distance_or_time() -> None:
 
     assert [(p.slope, p.dist_m, p.dur_s) for p in track] == [(0, 0, 0)] * 3
     assert [p.elev_m for p in track] == [100, 103, 101]
+
+
+@pytest.mark.parametrize("lat, long", [
+    (0.0, 12.0), (-41.9, 12.5), (70.0, 179.99), (70.0, -179.99),
+])
+def test_track_grid_finds_the_nearest_point_in_reach(
+    lat: float, long: float
+) -> None:
+    rng = random.Random(1)
+
+    def scatter(n: int) -> list[tuple[float, float]]:
+        """Places up to about 2 km away, on both sides of the antimeridian."""
+        return [(
+            lat + rng.uniform(-0.02, 0.02),
+            (long + rng.uniform(-0.05, 0.05) + 180) % 360 - 180,
+        ) for _ in range(n)]
+
+    track = [
+        model.TrackPoint(a, b, elev_m=0, slope=0, dist_m=i, dur_s=0)
+        for i, (a, b) in enumerate(scatter(40))
+    ]
+    grid = route.TrackGrid(track, 350)
+    in_reach = 0
+    for place in scatter(300):
+        dist_m = min(geodesic(place, (p.lat, p.long)).meters for p in track)
+        found = grid.nearest(*place)
+        if dist_m > 354:
+            assert found is None
+        elif dist_m < 346:
+            assert found is not None
+            point, off_m = found
+            assert off_m == pytest.approx(dist_m, rel=0.01)
+            assert geodesic(place, (point.lat, point.long)).meters == (
+                pytest.approx(dist_m, rel=0.01)
+            )
+            in_reach += 1
+    assert 30 < in_reach < 270
+
+
+def test_track_grid_of_an_empty_track_finds_nothing() -> None:
+    assert route.TrackGrid([], 350).nearest(41.9, 12.5) is None

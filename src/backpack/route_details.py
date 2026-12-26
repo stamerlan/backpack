@@ -335,23 +335,22 @@ class RouteDetails:
         all_pois.update(fetched)
 
         # Corridor filter
+        grid = route.TrackGrid(track, POI_SAMPLE_M)
         found: list[model.Poi] = []
         for tile_pois in all_pois.values():
             for cp in tile_pois:
-                nearest_pt = route.nearest(cp.lat, cp.long, track)
-                dist_from_track = route.distance_m(
-                    (cp.lat, cp.long), nearest_pt
-                )
-                if dist_from_track > POI_SAMPLE_M:
+                nearest = grid.nearest(cp.lat, cp.long)
+                if nearest is None:
                     continue
+                point, off_m = nearest
                 found.append(model.Poi(
                     osm_type=cp.osm_type,
                     osm_id=cp.osm_id,
                     lat=cp.lat,
                     long=cp.long,
                     osm_tags=cp.tags,
-                    dist_m=nearest_pt.dist_m,
-                    off_m=dist_from_track,
+                    dist_m=point.dist_m,
+                    off_m=off_m,
                 ))
 
         found.sort(key=lambda p: p.dist_m)

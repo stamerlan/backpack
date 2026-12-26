@@ -4,10 +4,10 @@ from dataclasses import dataclass
 from typing import Iterable
 
 import gpxpy
-import gpxpy.geo
 from geopy.distance import geodesic
 
 from backpack import model
+from backpack.poi_tiles import M_PER_DEG_LAT
 
 
 # Shortest stretch to measure a slope over. Recorded elevation jitters by a
@@ -95,7 +95,9 @@ def parse_gpx(text: str) -> GpxRoute:
     elev_m = [p.elevation or 0.0 for p in gpx_points]
     run_m = [0.0]   # horizontal distance from the start
     for a, b in zip(gpx_points, gpx_points[1:]):
-        run_m.append(run_m[-1] + distance_m(a, b))
+        run_m.append(run_m[-1] + geodesic(
+            (a.latitude, a.longitude), (b.latitude, b.longitude)
+        ).meters)
 
     track = list[model.TrackPoint]()
     total_dist_m, total_dur_s = 0.0, 0.0
@@ -153,39 +155,60 @@ def sample(
     return tuple(points)
 
 
-def nearest(
-    lat: float, lon: float, track: Iterable[model.TrackPoint]
-) -> model.TrackPoint:
-    """Return a track point nearest to lat/lon.
+class TrackGrid:
+    """Finds the track point nearest to a place, no farther than radius_m.
 
-    Ranks points by a flat-earth distance (much faster than geodesic distance).
-    The longitude difference is wrapped into -180..180, so tracks crossing the
-    antimeridian rank correctly.
+    The points are kept in a grid of cells at least radius_m wide, so only the
+    cell of the place and the eight around it have to be searched. Distances
+    are flat-earth, which is much faster than geodesic and less than 1% off.
     """
-    k = math.cos(math.radians(lat))
-    return min(
-        track,
-        key=lambda p: (((p.long - lon + 180) % 360 - 180) * k) ** 2
-        + (p.lat - lat) ** 2
-    )
 
+    def __init__(
+        self, track: Iterable[model.TrackPoint], radius_m: float
+    ) -> None:
+        track = tuple(track)
+        self._radius_m = radius_m
+        self._cell_lat = radius_m / M_PER_DEG_LAT
+        # Degrees of longitude are shortest farthest from the equator, so that
+        # is where a column needs the most of them. The columns divide the full
+        # circle evenly, so the search can cross the antimeridian.
+        max_lat = max((abs(p.lat) for p in track), default=0.0)
+        k = math.cos(math.radians(max_lat + self._cell_lat))
+        self._cols = max(1, int(360 * k / self._cell_lat))
 
-def distance_m(
-    a: tuple[float, float] | model.TrackPoint | gpxpy.geo.Location,
-    b: tuple[float, float] | model.TrackPoint | gpxpy.geo.Location,
-) -> float:
-    """Calculate distance between two points"""
-    if isinstance(a, model.TrackPoint):
-        a = (a.lat, a.long)
-    elif isinstance(a, gpxpy.geo.Location):
-        a = (a.latitude, a.longitude)
+        self._cells: dict[tuple[int, int], list[model.TrackPoint]] = {}
+        for p in track:
+            self._cells.setdefault(self._cell(p.lat, p.long), []).append(p)
 
-    if isinstance(b, model.TrackPoint):
-        b = (b.lat, b.long)
-    elif isinstance(b, gpxpy.geo.Location):
-        b = (b.latitude, b.longitude)
+    def nearest(
+        self, lat: float, long: float
+    ) -> tuple[model.TrackPoint, float] | None:
+        """Return the nearest point and the distance to it in meters.
 
-    return float(geodesic(a, b).meters)
+        None if the whole track is farther than the radius.
+        """
+        row, col = self._cell(lat, long)
+        k = math.cos(math.radians(lat))
+        nearest, min_sq = None, math.inf    # in degrees of latitude, squared
+        for y in (row - 1, row, row + 1):
+            for x in (col - 1, col, col + 1):
+                for p in self._cells.get((y, x % self._cols), ()):
+                    dx = ((p.long - long + 180) % 360 - 180) * k
+                    dy = p.lat - lat
+                    sq = dx * dx + dy * dy
+                    if sq < min_sq:
+                        nearest, min_sq = p, sq
+
+        dist_m = math.sqrt(min_sq) * M_PER_DEG_LAT
+        if nearest is None or dist_m > self._radius_m:
+            return None
+        return nearest, dist_m
+
+    def _cell(self, lat: float, long: float) -> tuple[int, int]:
+        return (
+            math.floor(lat / self._cell_lat),
+            math.floor((long + 180) / 360 * self._cols) % self._cols,
+        )
 
 
 def hike_time(d_m: float, dh_m: float, slowdown_factor: float = 1.33) -> float:
