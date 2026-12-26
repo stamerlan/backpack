@@ -244,6 +244,90 @@ describe("route map", () => {
     });
   });
 
+  describe("missing tiles", () => {
+    function tiles(container: HTMLElement): HTMLImageElement[] {
+      return [...container.querySelectorAll<HTMLImageElement>(
+        "img.leaflet-tile"
+      )];
+    }
+
+    function message(): HTMLElement | null {
+      return screen.queryByText(t("route_map.tiles_failed"));
+    }
+
+    /* Counts the requests for a tile from now on. */
+    function watch_src(tile: HTMLImageElement) {
+      return vi.spyOn(tile, "src", "set");
+    }
+
+    it("shows one message and keeps the routes usable", () => {
+      const { container } = mount_map({ tracks });
+      expect(message()).not.toBeInTheDocument();
+      tiles(container).forEach((tile) => fireEvent.error(tile));
+      /* getBy fails on more than one. */
+      screen.getByText(t("route_map.tiles_failed"));
+      fireEvent.click(line(container, "route-2"));
+      expect(on_select).toHaveBeenCalledWith("route-2");
+    });
+
+    it("ignores a single missing tile", () => {
+      const { container } = mount_map({ tracks });
+      const [first, ...rest] = tiles(container);
+      fireEvent.error(first!);
+      rest.forEach((tile) => fireEvent.load(tile));
+      expect(message()).not.toBeInTheDocument();
+    });
+
+    it("loads only the missing tiles again on request", () => {
+      const { container } = mount_map({ tracks });
+      const [loaded, ...missing] = tiles(container);
+      fireEvent.load(loaded!);
+      missing.forEach((tile) => fireEvent.error(tile));
+      const kept = watch_src(loaded!);
+      const requests = missing.map(watch_src);
+      const retry = { name: t("route_map.retry") };
+      fireEvent.click(screen.getByRole("button", retry));
+      expect(message()).not.toBeInTheDocument();
+      expect(kept).not.toHaveBeenCalled();
+      requests.forEach((set) => expect(set).toHaveBeenCalledTimes(1));
+
+      missing.forEach((tile) => fireEvent.error(tile));
+      expect(message()).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", retry));
+      missing.forEach((tile) => fireEvent.load(tile));
+      expect(message()).not.toBeInTheDocument();
+    });
+
+    it("fills the gaps and goes away once new tiles load", () => {
+      const { container } = mount_map({ tracks });
+      const resize = lay_out;   /* the message bar observes its size too */
+      const missing = tiles(container);
+      missing.forEach((tile) => fireEvent.error(tile));
+      const requests = missing.map(watch_src);
+
+      /* A larger map needs more tiles and keeps the ones it has. */
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get")
+        .mockReturnValue(1600);
+      act(() => resize());
+      const added = tiles(container).filter((tile) => !missing.includes(tile));
+      expect(added).not.toHaveLength(0);
+      added.forEach((tile) => fireEvent.load(tile));
+      requests.forEach((set) => expect(set).toHaveBeenCalledTimes(1));
+      missing.forEach((tile) => fireEvent.load(tile));
+      expect(message()).not.toBeInTheDocument();
+    });
+
+    it("goes away with the base map that failed", () => {
+      const { container } = mount_map({ tracks });
+      tiles(container).forEach((tile) => fireEvent.error(tile));
+      expect(message()).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText(t("route_map.layer.osm")));
+      expect(message()).not.toBeInTheDocument();
+      tiles(container).forEach((tile) => fireEvent.load(tile));
+      expect(message()).not.toBeInTheDocument();
+    });
+  });
+
   describe("points of interest", () => {
     function spring(osm_id: number, long: number, name: string): Poi {
       return {

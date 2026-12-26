@@ -68,11 +68,25 @@
   color: var(--colorBrandForeground1);
 }
 
-/* On a small map the open layer list pushes the buttons down to the scale bar.
- * They must stay usable, so they go over it.
+/* On a small map the open layer list pushes the buttons down to the scale bar
+ * and reaches over the message. They must stay usable, so they go over both.
  */
 .route-map .leaflet-top {
   z-index: 1001;
+}
+/* Next to the buttons, over the routes and the details of a point. */
+.route-map .route-map-message {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  left: 12px;
+  right: 72px;
+  width: fit-content;
+  max-width: calc(100% - 84px);
+  margin: 0 auto;
+  border-radius: var(--borderRadiusMedium);
+  box-shadow: var(--shadow8);
+  cursor: auto;
 }
 /* The box keeps the bar readable over any base map. */
 .route-map .route-map-scale {

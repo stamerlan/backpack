@@ -140,6 +140,8 @@
   },
   "route_map": {
     "fit": "Show the whole trip",
+    "tiles_failed": "Could not load the map. Check your internet connection or try another base map.",
+    "retry": "Retry",
     "layer": {
       "opentopo": "OpenTopoMap",
       "osm": "OpenStreetMap",

@@ -19,6 +19,7 @@
  *   - ctl: The Leaflet handles, null until the host has a size.
  *   - card: The element Leaflet places on the map, which the details are
  *     rendered into.
+ *   - tiles_failed: Whether the message about missing tiles is shown.
  */
 import {
   useEffect,
@@ -29,6 +30,12 @@ import {
   type Ref,
 } from "react";
 import { createPortal } from "react-dom";
+import {
+  Button,
+  MessageBar,
+  MessageBarActions,
+  MessageBarBody,
+} from "@fluentui/react-components";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import * as leaflet from "leaflet";
@@ -117,13 +124,15 @@ export interface RouteMapApi {
   set_hover(point: Coord | null): void;
 }
 
-/* One base map: its spec, the Leaflet layer and the attribution currently
- * registered on the map, kept so a language switch can swap it out.
+/* One base map: its spec, the Leaflet layer, the attribution currently
+ * registered on the map, kept so a language switch can swap it out, and the
+ * call that requests its missing tiles again.
  */
 interface MapTile {
   spec: (typeof MAP_LAYERS)[number];
   layer: leaflet.TileLayer;
   attribution: string;
+  load_missing: () => void;
 }
 
 /* The live map, built together on mount and torn down together. */
@@ -136,6 +145,7 @@ interface MapCtl {
   layers: leaflet.Control.Layers; /* the base-map switcher */
   fit: HTMLAnchorElement;         /* the button showing the whole trip */
   scale: HTMLElement;             /* the scale bar, labeled with its length */
+  message: HTMLElement;           /* the box for a message over the map */
   tiles: MapTile[];
 }
 
@@ -149,7 +159,64 @@ function fit_trip(map: leaflet.Map, routes: leaflet.FeatureGroup): void {
     map.fitBounds(bounds, { animate: false, padding: [40, 40] });
 }
 
-function create_map(host: HTMLDivElement): MapCtl {
+/* Reports whether tiles of a base map are missing. One missing tile does not
+ * count, since servers have gaps. Returns the call that requests the missing
+ * tiles again, which Leaflet never does while they stay in view.
+ */
+function watch_tiles(
+  layer: leaflet.TileLayer, on_failed: (failed: boolean) => void,
+): () => void {
+  const pending = new Set<HTMLImageElement>();
+  const missing = new Set<HTMLImageElement>();
+  let any_error = false;    /* since the last time nothing was pending */
+
+  function load_missing(): void {
+    const tiles = [...missing];
+    missing.clear();
+    for (const tile of tiles) {
+      pending.add(tile);
+      tile.src = tile.src;  /* makes the browser request it again */
+    }
+  }
+
+  /* Failures show at once, but only a finished load takes the message down. */
+  function update(): void {
+    if (missing.size > 1)
+      on_failed(true);
+    else if (pending.size === 0)
+      on_failed(false);
+    if (pending.size === 0)
+      any_error = false;
+  }
+
+  function forget({ tile }: leaflet.TileEvent): void {
+    pending.delete(tile);
+    missing.delete(tile);
+    update();
+  }
+
+  layer.on("tileloadstart", ({ tile }) => { pending.add(tile); });
+  layer.on("tileerror", ({ tile }) => {
+    pending.delete(tile);
+    missing.add(tile);
+    any_error = true;
+    update();
+  });
+  layer.on("tileload", ({ tile }) => {
+    pending.delete(tile);
+    /* The server works again, so fill the gaps from when it did not. */
+    if (pending.size === 0 && !any_error)
+      load_missing();
+    update();
+  });
+  layer.on("tileunload", forget);
+  layer.on("tileabort", forget);
+  return load_missing;
+}
+
+function create_map(
+  host: HTMLDivElement, on_tiles_failed: (failed: boolean) => void,
+): MapCtl {
   const map = leaflet.map(host, {
     zoomControl: false,
     doubleClickZoom: false,
@@ -165,9 +232,10 @@ function create_map(host: HTMLDivElement): MapCtl {
       maxZoom: MAX_ZOOM,
       maxNativeZoom: spec.native_zoom,
     });
+    const load_missing = watch_tiles(layer, on_tiles_failed);
     if (index === 0)
       layer.addTo(map);
-    return { spec, layer, attribution: "" };
+    return { spec, layer, attribution: "", load_missing };
   });
   const routes = leaflet.featureGroup().addTo(map);
   const layers = leaflet.control.layers().addTo(map);
@@ -198,6 +266,9 @@ function create_map(host: HTMLDivElement): MapCtl {
   scale_control.onAdd = () => scale_box;
   scale_control.addTo(map);
 
+  const message = leaflet.DomUtil.create("div", "route-map-message", host);
+  leaflet.DomEvent.disableClickPropagation(message);
+
   /* Keep the map and its controls out of the Tab order. */
   map.getContainer()
     .querySelectorAll("a, input")
@@ -212,6 +283,7 @@ function create_map(host: HTMLDivElement): MapCtl {
     layers,
     fit,
     scale,
+    message,
     tiles,
   };
 }
@@ -373,6 +445,7 @@ export function RouteMap(props: {
   const opened_at = useRef<Coord | undefined>(undefined);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
   const [card] = useState(() => document.createElement("div"));
+  const [tiles_failed, set_tiles_failed] = useState(false);
 
   /* Leaflet cannot frame anything in a host without a size, so the map waits
    * for the first layout. After that it follows the host, which changes size
@@ -388,7 +461,7 @@ export function RouteMap(props: {
       if (el.clientWidth === 0 || el.clientHeight === 0)
         return;
       if (created === null) {
-        created = create_map(el);
+        created = create_map(el, set_tiles_failed);
         set_ctl(created);
       } else {
         const { map } = created;
@@ -473,9 +546,24 @@ export function RouteMap(props: {
     },
   }), [ctl]);
 
+  function retry_tiles(): void {
+    set_tiles_failed(false);
+    for (const tile of ctl!.tiles)
+      tile.load_missing();
+  }
+
   return (
     <>
       <div ref={host} className="route-map" />
+      {ctl !== null && tiles_failed && createPortal(
+        <MessageBar intent="warning">
+          <MessageBarBody>{t("route_map.tiles_failed")}</MessageBarBody>
+          <MessageBarActions>
+            <Button onClick={retry_tiles}>{t("route_map.retry")}</Button>
+          </MessageBarActions>
+        </MessageBar>,
+        ctl.message,
+      )}
       {createPortal(props.children, card)}
     </>
   );
