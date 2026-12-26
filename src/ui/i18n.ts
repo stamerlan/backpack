@@ -4,8 +4,8 @@
  * set_locale is the single entry the backend pushes the active locale through,
  * mirroring set_theme_mode. It switches the catalog, then re-broadcasts the
  * push as a "set_locale" window event. This module listens for that event to
- * swap elev_str / dist_str; App listens too so the tree re-renders with the
- * new formatters. Units arrive already resolved ("metric" or "imperial").
+ * swap the formatters; App listens too so the tree re-renders with the new
+ * ones. Units arrive already resolved ("metric" or "imperial").
  */
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
@@ -86,10 +86,35 @@ function make_dist(
   };
 }
 
+/* What a map scale shows for the distance its longest bar stands for: a round
+ * distance that is not longer, and the part of the bar it takes.
+ */
+function make_scale(
+  system: UnitSystem, tag: string,
+): (max_m: number) => { label: string; part: number } {
+  const imperial = system === "imperial";
+  const format = new Intl.NumberFormat(tag);
+  return (max_m) => {
+    const far = dist_value(max_m, imperial);
+    const max = far >= 1 ? far : elev_value(max_m, imperial);
+    const unit = far >= 1
+      ? (imperial ? "units.mi" : "units.km")
+      : (imperial ? "units.ft" : "units.m");
+    const power = 10 ** Math.floor(Math.log10(max));
+    const value = power * ([5, 3, 2].find((n) => n * power <= max) ?? 1);
+    return {
+      label: `${format.format(value)} ${i18n.t(unit)}`,
+      part: value / max,
+    };
+  };
+}
+
 /* Elevation in meters as a localized number in m or ft. */
 export let elev_str = make_elev("metric", "en");
 /* Distance in meters as a localized number in km or mi. */
 export let dist_str = make_dist("metric", "en");
+/* A map scale in m and km or in ft and mi. */
+export let scale_of = make_scale("metric", "en");
 
 /* The active system, so charts can convert their own numeric scales. */
 export let unit_system: UnitSystem = "metric";
@@ -109,6 +134,7 @@ window.addEventListener("set_locale", (event) => {
   unit_system = units === "imperial" ? "imperial" : "metric";
   elev_str = make_elev(unit_system, tag);
   dist_str = make_dist(unit_system, tag);
+  scale_of = make_scale(unit_system, tag);
 });
 
 window.set_locale = (tag, units) => {

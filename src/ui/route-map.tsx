@@ -33,6 +33,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import * as leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { scale_of } from "./i18n";
 import { draw_pois, type MapPoi, type Poi } from "./poi";
 import "./route-map.css";
 
@@ -84,6 +85,7 @@ const HOVER_WEIGHT = 28;    /* how wide the selected line is to the mouse */
 const END_RADIUS = 4;
 const HOVER_RADIUS = 6;
 const MARKER_WEIGHT = 2;
+const SCALE_WIDTH = 120;    /* the longest the scale bar gets */
 
 export interface Coord {
   lat: number;
@@ -133,6 +135,7 @@ interface MapCtl {
   hover: leaflet.LayerGroup;      /* the dot at the hovered spot */
   layers: leaflet.Control.Layers; /* the base-map switcher */
   fit: HTMLAnchorElement;         /* the button showing the whole trip */
+  scale: HTMLElement;             /* the scale bar, labeled with its length */
   tiles: MapTile[];
 }
 
@@ -188,6 +191,13 @@ function create_map(host: HTMLDivElement): MapCtl {
   leaflet.control.zoom({ position: "topright" }).addTo(map);
   map.attributionControl.setPrefix(false);
 
+  /* Stacked on the attribution, which takes the whole width of a small map. */
+  const scale_box = leaflet.DomUtil.create("div", "route-map-scale");
+  const scale = leaflet.DomUtil.create("div", "", scale_box);
+  const scale_control = new leaflet.Control({ position: "bottomright" });
+  scale_control.onAdd = () => scale_box;
+  scale_control.addTo(map);
+
   /* Keep the map and its controls out of the Tab order. */
   map.getContainer()
     .querySelectorAll("a, input")
@@ -201,6 +211,7 @@ function create_map(host: HTMLDivElement): MapCtl {
     hover: leaflet.layerGroup().addTo(map),
     layers,
     fit,
+    scale,
     tiles,
   };
 }
@@ -227,6 +238,19 @@ function apply_locale(ctl: MapCtl, t: TFunction): void {
     tile.layer.options.attribution = attribution;
     tile.attribution = attribution;
   }
+}
+
+/* Fits the scale bar to the middle of the map. The scale differs from north to
+ * south, so it changes as the map moves, not only with the zoom.
+ */
+function draw_scale({ map, scale }: MapCtl): void {
+  const y = map.getSize().y / 2;
+  const { label, part } = scale_of(map.distance(
+    map.containerPointToLatLng([0, y]),
+    map.containerPointToLatLng([SCALE_WIDTH, y]),
+  ));
+  scale.textContent = label;
+  scale.style.width = `${Math.round(SCALE_WIDTH * part)}px`;
 }
 
 /* The index of the track point nearest to a place on the line. It is an end of
@@ -388,6 +412,16 @@ export function RouteMap(props: {
       apply_locale(ctl, t);
   }, [ctl, i18n.language, t]);
 
+  /* Every locale push brings a new scale_of. */
+  useEffect(() => {
+    if (ctl === null)
+      return;
+    const draw = (): void => draw_scale(ctl);
+    draw();
+    ctl.map.on("move", draw);
+    return () => { ctl.map.off("move", draw); };
+  }, [ctl, scale_of]);
+
   useEffect(() => {
     if (ctl !== null)
       paint(ctl, tracks, selected, on_select, on_hover);
@@ -414,7 +448,7 @@ export function RouteMap(props: {
   useEffect(() => {
     if (ctl === null || !has_card || lat === undefined || long === undefined)
       return;
-    /* Clear of the marker, and of the buttons on the right when it pans. */
+    /* Clear of the marker, and of the map controls when it pans. */
     const popup = leaflet.popup({
       className: "route-map-card",
       closeButton: false,
@@ -422,7 +456,7 @@ export function RouteMap(props: {
       maxWidth: 264,
       offset: [0, -14],
       autoPanPaddingTopLeft: [12, 12],
-      autoPanPaddingBottomRight: [56, 24],
+      autoPanPaddingBottomRight: [56, 48],
     }).setLatLng([lat, long]).setContent(card).openOn(ctl.map);
     const close = (): void => on_open(null);
     popup.on("remove", close);

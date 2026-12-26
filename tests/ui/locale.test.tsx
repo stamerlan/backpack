@@ -9,6 +9,7 @@ import { TripHeader } from "../../src/ui/trip-header";
 import {
   dist_str,
   elev_str,
+  scale_of,
   to_dist,
   to_elev,
   unit_system,
@@ -78,5 +79,18 @@ describe("set_locale units", () => {
     }).format(1);
     expect(dist_str(1000)).toBe(`${one_km} ${t("units.km")}`);
     expect(elev_str(100)).toBe(`100 ${t("units.m")}`);
+  });
+
+  it("rounds a map scale down in the unit that suits it", async () => {
+    await set_locale("en", "metric");
+    expect(scale_of(999)).toEqual({ label: "500 m", part: 500 / 999 });
+    expect(scale_of(1000)).toEqual({ label: "1 km", part: 1 });
+    expect(scale_of(4000)).toEqual({ label: "3 km", part: 0.75 });
+    expect(scale_of(2_500_000).label).toBe("2,000 km");
+    await set_locale("en", "imperial");
+    expect(scale_of(1609).label).toBe("5,000 ft");
+    expect(scale_of(1610).label).toBe("1 mi");
+    await set_locale("ru", "metric");
+    expect(scale_of(1000).label).toBe(`1 ${t("units.km")}`);
   });
 });

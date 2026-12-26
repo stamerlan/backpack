@@ -7,6 +7,9 @@
  *   - className: Classes of the area, which say how it is laid out.
  *   - open: Whether a sheet is shown.
  *   - size: The height the sheet rests at.
+ *   - keep_map: Whether even the highest sheet leaves the map usable.
+ *   - tall: Whether the window has room for a sheet over half its height and a
+ *     usable map. If not, a sheet that keeps the map stops at half.
  *   - on_resize: Reports the height the user picked.
  *   - children: The document and the assistant.
  *
@@ -30,24 +33,33 @@ export type SheetSize = "peek" | "half" | "full";
 
 /* From the lowest to the highest. The lowest fits the handle and a title. */
 const SIZES: SheetSize[] = ["peek", "half", "full"];
-const HEIGHTS: Record<SheetSize, string> = {
-  peek: "132px",
-  half: "50%",
-  full: "92%",
+
+/* A part of the work area plus a number of pixels. */
+interface Height {
+  percent: number;
+  px: number;
+}
+
+const HEIGHTS: Record<SheetSize, Height> = {
+  peek: { percent: 0, px: 132 },
+  half: { percent: 50, px: 0 },
+  full: { percent: 92, px: 0 },
 };
+
+/* Leaves the map 420px, which fit its controls with the layer list open, at the
+ * size they have on a touch screen.
+ */
+const FULL_KEEPING_MAP: Height = { percent: 100, px: -420 };
 
 /* How far the pointer moves before a tap turns into a drag. */
 const DRAG_SLOP = 5;
-
-function to_px(size: SheetSize, total: number): number {
-  const value = parseFloat(HEIGHTS[size]);
-  return HEIGHTS[size].endsWith("%") ? total * value / 100 : value;
-}
 
 export function SheetArea(props: {
   className: string;
   open: boolean;
   size: SheetSize;
+  keep_map: boolean;
+  tall: boolean;
   on_resize: (size: SheetSize) => void;
   children: ReactNode;
 }) {
@@ -57,21 +69,37 @@ export function SheetArea(props: {
   const [grab, set_grab] = useState<{ y: number; height: number } | null>(null);
   const [height, set_height] = useState<number | null>(null);
 
+  const heights = props.keep_map
+    ? { ...HEIGHTS, full: FULL_KEEPING_MAP }
+    : HEIGHTS;
+  const sizes = props.keep_map && !props.tall
+    ? SIZES.filter((size) => size !== "full")
+    : SIZES;
+  /* The window may have shrunk since the size was picked. */
+  const current = sizes.includes(props.size) ? props.size : "half";
+
+  function to_px(size: SheetSize): number {
+    const { percent, px } = heights[size];
+    return area.current!.clientHeight * percent / 100 + px;
+  }
+
   function release(): void {
     set_grab(null);
     if (height === null)
       return;
-    const total = area.current!.clientHeight;
     const distance = (size: SheetSize): number =>
-      Math.abs(to_px(size, total) - height);
+      Math.abs(to_px(size) - height);
     set_height(null);
-    props.on_resize(SIZES.reduce((best, size) =>
+    props.on_resize(sizes.reduce((best, size) =>
       distance(size) < distance(best) ? size : best
     ));
   }
 
+  const { percent, px } = heights[current];
   const style = {
-    "--sheet-height": height === null ? HEIGHTS[props.size] : `${height}px`,
+    "--sheet-height": height === null
+      ? `calc(${percent}% + ${px}px)`
+      : `${height}px`,
   } as CSSProperties;
 
   return (
@@ -80,6 +108,7 @@ export function SheetArea(props: {
       className={mergeClasses(
         props.className,
         props.open && "sheet-open",
+        props.keep_map && "keep-map",
         height !== null && "sheet-dragging",
       )}
       style={props.open ? style : undefined}
@@ -93,10 +122,7 @@ export function SheetArea(props: {
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
             dragged.current = false;
-            set_grab({
-              y: event.clientY,
-              height: to_px(props.size, area.current!.clientHeight),
-            });
+            set_grab({ y: event.clientY, height: to_px(current) });
           }}
           onPointerMove={(event) => {
             if (grab === null)
@@ -105,10 +131,9 @@ export function SheetArea(props: {
             if (!dragged.current && Math.abs(moved) < DRAG_SLOP)
               return;
             dragged.current = true;
-            const total = area.current!.clientHeight;
             set_height(Math.min(
-              Math.max(grab.height + moved, to_px("peek", total)),
-              to_px("full", total),
+              Math.max(grab.height + moved, to_px("peek")),
+              to_px(sizes[sizes.length - 1]!),
             ));
           }}
           onLostPointerCapture={release}
@@ -118,8 +143,8 @@ export function SheetArea(props: {
              */
             if (dragged.current && event.detail !== 0)
               return;
-            const next = SIZES.indexOf(props.size) + 1;
-            props.on_resize(SIZES[next % SIZES.length]!);
+            const next = sizes.indexOf(current) + 1;
+            props.on_resize(sizes[next % sizes.length]!);
           }}
         />
       )}

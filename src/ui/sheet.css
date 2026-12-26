@@ -45,6 +45,11 @@
   transition: height 0.2s ease;
 }
 
+/* Here no sheet is too tall for the map to end at it. */
+.sheet-open.keep-map .route-map {
+  height: calc(100% - var(--sheet-height) + 12px);
+}
+
 .sheet-open .leaflet-bottom {
   bottom: 12px;
 }

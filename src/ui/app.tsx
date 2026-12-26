@@ -26,6 +26,7 @@
  *   - sheet: Whether the window is too narrow or too tall for a panel beside
  *     the map, so that the open one is a sheet over its lower part.
  *   - wide_sheet: Whether the window fits two columns in the sheet.
+ *   - tall: Whether the window fits a tall sheet and a usable map above it.
  *   - locale: The last set_locale push (tag and resolved units). Holding it
  *     forces a tree re-render after i18n swaps elev_str and dist_str, so every
  *     number is redrawn in the new system.
@@ -87,6 +88,7 @@ export function App() {
     "(orientation: portrait) and (max-width: 1099.98px)",
   );
   const wide_sheet = useMediaQuery("(min-width: 720px)");
+  const tall = useMediaQuery("(min-height: 1000px)");
   const [locale, set_locale] = useState<Locale>({
     tag: "en",
     units: "metric",
@@ -212,6 +214,8 @@ export function App() {
           )}
           open={sheet && (panel_shown || assist_open)}
           size={sheet_size}
+          keep_map={wide_sheet}
+          tall={tall}
           on_resize={set_sheet_size}
         >
           <Doc

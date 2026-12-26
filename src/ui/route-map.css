@@ -68,6 +68,30 @@
   color: var(--colorBrandForeground1);
 }
 
+/* On a small map the open layer list pushes the buttons down to the scale bar.
+ * They must stay usable, so they go over it.
+ */
+.route-map .leaflet-top {
+  z-index: 1001;
+}
+/* The box keeps the bar readable over any base map. */
+.route-map .route-map-scale {
+  margin: 0 6px 6px 0;
+  padding: 2px 6px 5px;
+  border-radius: var(--borderRadiusSmall);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  box-shadow: var(--shadow4);
+}
+.route-map-scale > div {
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-top: none;
+  line-height: 16px;
+  text-align: center;
+  white-space: nowrap;
+}
+
 .route-map-card .leaflet-popup-content-wrapper,
 .route-map-card .leaflet-popup-tip {
   background: var(--colorNeutralBackground1);

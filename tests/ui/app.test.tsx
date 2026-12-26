@@ -66,9 +66,13 @@ describe("sheet in a small window", () => {
     const handle = screen.getByLabelText(t("sheet.resize"));
     await user.click(handle);
     await user.click(handle);
-    expect(area.style.getPropertyValue("--sheet-height")).toBe("132px");
+    expect(area.style.getPropertyValue("--sheet-height")).toBe(
+      "calc(0% + 132px)",
+    );
     await user.click(screen.getByLabelText(t("app_bar.show_assistant")));
-    expect(area.style.getPropertyValue("--sheet-height")).toBe("50%");
+    expect(area.style.getPropertyValue("--sheet-height")).toBe(
+      "calc(50% + 0px)",
+    );
     expect(document.querySelector(".side-panel")).not.toBeVisible();
   });
 });

@@ -7,7 +7,7 @@ import {
   type TrackPoint,
 } from "../../src/ui/route-map";
 import { list_pois, type Poi } from "../../src/ui/poi";
-import { t } from "./test-utils";
+import { reset_locale, set_locale, t } from "./test-utils";
 
 /* Leaflet looks for this method, which jsdom lacks, when it is imported and
  * falls back to a canvas without it. The canvas leaves nothing to query.
@@ -213,6 +213,35 @@ describe("route map", () => {
     fit.mockClear();
     fireEvent.click(screen.getByLabelText(t("route_map.fit")));
     expect(fit).toHaveBeenCalledTimes(1);
+  });
+
+  describe("scale bar", () => {
+    afterEach(() => reset_locale());
+
+    function bar(container: HTMLElement): HTMLElement {
+      return container.querySelector<HTMLElement>(".route-map-scale > div")!;
+    }
+
+    it("follows the zoom", () => {
+      const { container } = mount_map({ tracks });
+      expect(bar(container)).toHaveTextContent(/^\d+ km$/);
+      const before = parseInt(bar(container).textContent!);
+      const zoom_out = container.querySelector(".leaflet-control-zoom-out")!;
+      fireEvent.click(zoom_out);
+      expect(parseInt(bar(container).textContent!)).toBeGreaterThan(before);
+    });
+
+    it("follows the units and the language", async () => {
+      const view = mount_map({ tracks });
+      await set_locale("en", "imperial");
+      view.rerender(map_view({ tracks }));
+      expect(bar(view.container)).toHaveTextContent(/^\d+ mi$/);
+      await set_locale("ru", "metric");
+      view.rerender(map_view({ tracks }));
+      expect(bar(view.container).textContent).toMatch(
+        new RegExp(`^\\d+ ${t("units.km")}$`),
+      );
+    });
   });
 
   describe("points of interest", () => {
