@@ -431,6 +431,11 @@ export function Doc(props: {
     [tracks, selected, hidden_poi],
   );
   const poi = pois.find(({ key }) => key === opened_poi);
+  /* Details that went away with their marker stay closed when it is back. */
+  useEffect(() => {
+    if (poi === undefined)
+      set_opened_poi(null);
+  }, [poi]);
   const poi_card = poi && (
     <PoiCard
       poi={poi}

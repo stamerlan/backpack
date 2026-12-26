@@ -461,7 +461,8 @@ export function RouteMap(props: {
   /* Leaflet cannot frame anything in a host without a size, so the map waits
    * for the first layout. After that it follows the host, which changes size
    * with the window and the assistant panel. A sheet that opens with the
-   * details of a point must not push its marker out of view.
+   * details of a point must not push its marker out of view or under the
+   * attribution, which takes the whole width of a small map.
    */
   useEffect(() => {
     const el = host.current;
@@ -479,8 +480,16 @@ export function RouteMap(props: {
         const at = opened_at.current && to_coords(opened_at.current);
         const in_view = at !== undefined && map.getBounds().contains(at);
         map.invalidateSize(false);
-        if (in_view)
-          map.panInside(at, { padding: [30, 30], animate: false });
+        if (in_view) {
+          const covered = el.getBoundingClientRect().bottom
+            - map.attributionControl.getContainer()!
+              .getBoundingClientRect().top;
+          map.panInside(at, {
+            paddingTopLeft: [30, 30],
+            paddingBottomRight: [30, 30 + covered],
+            animate: false,
+          });
+        }
       }
     });
     observer.observe(el);

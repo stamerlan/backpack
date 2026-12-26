@@ -4,10 +4,12 @@ import { createEvent, fireEvent, screen, waitFor }
 import { GpxDrop } from "../../src/ui/gpx-drop";
 import { render_ui, t } from "./test-utils";
 
-function file(name: string, text = ""): File {
-  const result = new File([text], name);
-  /* jsdom has no Blob.text(). */
-  result.text = () => Promise.resolve(text);
+function file(name: string, content: string | number[] = ""): File {
+  const bytes = typeof content === "string"
+    ? new TextEncoder().encode(content) : new Uint8Array(content);
+  const result = new File([bytes], name);
+  /* jsdom has no Blob.arrayBuffer(). */
+  result.arrayBuffer = () => Promise.resolve(bytes.buffer);
   return result;
 }
 
@@ -59,12 +61,27 @@ describe("GPX drop target", () => {
 
   it("reports a file it cannot read", async () => {
     const broken = file("day.gpx");
-    broken.text = () => Promise.reject(new Error("gone"));
+    broken.arrayBuffer = () => Promise.reject(new Error("gone"));
     fireEvent.drop(screen.getByText("inside"), drag_data([broken]));
     await waitFor(() => expect(notify).toHaveBeenCalledWith(
-      "Error: gone", "error", t("gpx_drop.read_failed"),
+      "day.gpx: Error: gone", "error", t("gpx_drop.read_failed"),
     ));
     expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file that is not UTF-8 and adds the others", async () => {
+    fireEvent.drop(screen.getByText("inside"), drag_data([
+      file("cp1251.gpx", [0xcf, 0xe8, 0xea]), file("day.gpx", "<gpx/>"),
+    ]));
+    await waitFor(() => expect(dispatch).toHaveBeenCalledWith(
+      "import_routes", [{ name: "day.gpx", text: "<gpx/>" }],
+    ));
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining("cp1251.gpx: "),
+      "error",
+      t("gpx_drop.read_failed"),
+    );
   });
 
   it("shows a hint while files are dragged over it", () => {

@@ -580,13 +580,16 @@ describe("document view", () => {
       expect(container.querySelector(".doc-stack")).toBeVisible();
     });
 
-    it("goes away with its route", async () => {
+    it("goes away with its route and stays closed", async () => {
       const user = userEvent.setup();
       mount_trip("side");
       fireEvent.click(screen.getByLabelText("Heron Hut"));
       expect(screen.getByLabelText(t("poi.label"))).toBeInTheDocument();
       await user.click(screen.getByLabelText(t("route_row.hide")));
       expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(t("poi.label"))).not.toBeInTheDocument();
+      await user.click(screen.getByLabelText(t("route_row.show")));
+      expect(screen.getByLabelText("Heron Hut")).toBeInTheDocument();
       expect(screen.queryByLabelText(t("poi.label"))).not.toBeInTheDocument();
     });
 

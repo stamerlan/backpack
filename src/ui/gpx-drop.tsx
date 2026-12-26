@@ -42,15 +42,21 @@ export function GpxDrop(props: { className: string; children: ReactNode }) {
         "warning",
         t("gpx_drop.not_gpx"),
       );
-    if (gpx.length === 0)
-      return;
-    try {
-      api.import_routes(await Promise.all(gpx.map(async (file) => (
-        { name: file.name, text: await file.text() }
-      ))));
-    } catch (e) {
-      void window.notify(String(e), "error", t("gpx_drop.read_failed"));
+    /* file.text() would replace what is not UTF-8 instead of failing. */
+    const utf8 = new TextDecoder("utf-8", { fatal: true });
+    const routes: { name: string; text: string }[] = [];
+    for (const file of gpx) {
+      try {
+        const text = utf8.decode(await file.arrayBuffer());
+        routes.push({ name: file.name, text });
+      } catch (e) {
+        void window.notify(
+          `${file.name}: ${e}`, "error", t("gpx_drop.read_failed"),
+        );
+      }
     }
+    if (routes.length > 0)
+      api.import_routes(routes);
   }
 
   return (

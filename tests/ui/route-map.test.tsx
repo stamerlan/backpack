@@ -353,6 +353,28 @@ describe("route map", () => {
       expect(on_open).toHaveBeenLastCalledWith(null);
     });
 
+    it("keeps the opened marker clear of the attribution", () => {
+      const { container } = mount_map({
+        tracks: with_pois(spring(1, 18, "Cold Spring")), opened: "n1",
+      });
+      const map = fit.mock.contexts[0] as leaflet.Map;
+      const place: leaflet.LatLngTuple = [53.05, 18];
+      const y = map.latLngToContainerPoint(place).y;
+      map.panBy([0, y - 400], { animate: false });
+
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(300);
+      vi.spyOn(
+        container.querySelector(".route-map")!, "getBoundingClientRect",
+      ).mockReturnValue({ bottom: 300 } as DOMRect);
+      vi.spyOn(
+        container.querySelector(".leaflet-control-attribution")!,
+        "getBoundingClientRect",
+      ).mockReturnValue({ top: 250 } as DOMRect);
+      act(() => lay_out());
+      expect(map.latLngToContainerPoint(place).y).toBeLessThanOrEqual(220);
+    });
+
     it("labels a marker on hover without reading names as HTML", () => {
       mount_map({ tracks: with_pois(spring(1, 18, "<b>Cold</b>")) });
       fireEvent.mouseOver(screen.getByLabelText("<b>Cold</b>"));
