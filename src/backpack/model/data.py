@@ -44,6 +44,10 @@ class Poi:
     dist_m: float   # distance from route start to the nearest track point
     off_m: float    # straight distance from that track point, meters
 
+    @property
+    def id(self) -> str:
+        return f"{self.osm_type}{self.osm_id}"
+
 
 @dataclass(frozen=True, slots=True)
 class RouteData:

@@ -18,7 +18,7 @@ def set_route_info(
 
     Args:
         route_id: from get_trip_info.
-        title: new route title (~50 chars max). Omit to keep current.
+        title: new route title. Omit to keep current.
         notes: new notes (markdown). Omit to keep current.
 
     Returns None if no route has that id, otherwise the updated trip

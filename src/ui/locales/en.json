@@ -211,32 +211,32 @@
       "overview": {
         "title": "Trip overview",
         "description": "Fill in titles and notes",
-        "prompt": "Write a short overview of this trip into the trip notes, and give each route a clear title and summary. Find huts, shelters, campsites, water sources and other POI near my route, with access and opening details. Include as much details as possible including terrain, scenery, water sources."
+        "prompt": "Give this trip and each route a clear title and short notes: what the terrain and scenery are like, and what to know before going."
       },
       "access": {
         "title": "Getting there",
         "description": "Access, shuttles, bailouts",
-        "prompt": "How do I get to the start and back from the end of this route - parking, shuttles and public transport - and where are the bailout points?"
+        "prompt": "How do I get to the start of this trip and back from its end - parking, shuttles or public transport? Where can I bail out?"
       },
       "packing": {
         "title": "Packing list",
         "description": "Gear for terrain and season",
-        "prompt": "Build a packing list for this route and season, and show where I can cut base weight."
+        "prompt": "Build a compact packing list for this trip and season, and name the best ways to cut base weight."
       },
       "meals": {
         "title": "Meals and water",
         "description": "Calories, weight, refill points",
-        "prompt": "Plan meals for each day with nutrition and pack weight, and mark where I can refill water."
+        "prompt": "Plan simple meals for each day with calories and weight. Where can I refill water, and what is the longest stretch without it?"
       },
       "difficulty": {
         "title": "Difficulty and pace",
-        "description": "Effort, daily distance, tips&tricks",
-        "prompt": "Assess the difficulty and daily pacing of this route for my fitness, give some tips and tricks."
+        "description": "Effort, hard parts, daily distance",
+        "prompt": "How hard is this trip, and which parts are the hardest? Suggest how far to walk each day."
       },
       "hazards": {
         "title": "Hazards and permits",
         "description": "Safety, closures, regulations",
-        "prompt": "List hazards, permit requirements and seasonal closures along this route."
+        "prompt": "What are the main hazards on this trip? Do I need permits, and are there seasonal closures?"
       }
     }
   }

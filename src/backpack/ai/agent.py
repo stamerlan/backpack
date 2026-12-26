@@ -114,8 +114,9 @@ class Agent:
 
         agent.instructions(self._get_locale)
         agent.instructions(self._get_chat_title)
+        agent.tool(tools.find_poi)
         agent.tool(tools.geocode)
-        agent.tool(tools.get_poi)
+        agent.tool(tools.get_poi_details)
         agent.tool(tools.get_trip_info)
         agent.tool(tools.google_maps)
         agent.tool(tools.reverse_geocode)
@@ -214,7 +215,7 @@ class Agent:
         chat = ctx.deps.doc.chat(ctx.deps.chat_id)
         if chat is None or not chat.title:
             return (
-                "Chat title is empty. Before you finish the first turn, call"
+                "Chat title is empty. Before you finish the first turn, call "
                 "set_chat_title to update the chat topic."
             )
-        return f'Chat title is "{chat.title!r}".'
+        return f"Chat title is {chat.title!r}."

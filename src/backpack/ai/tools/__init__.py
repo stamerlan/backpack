@@ -1,5 +1,6 @@
+from .find_poi import find_poi
 from .geocode import geocode
-from .get_poi import get_poi
+from .get_poi_details import get_poi_details
 from .get_trip_info import get_trip_info
 from .google_maps import google_maps
 from .reverse_geocode import reverse_geocode
@@ -8,8 +9,9 @@ from .set_route_info import set_route_info
 from .set_trip_info import set_trip_info
 
 __all__ = [
+    "find_poi",
     "geocode",
-    "get_poi",
+    "get_poi_details",
     "get_trip_info",
     "google_maps",
     "reverse_geocode",
