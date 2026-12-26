@@ -106,6 +106,11 @@ export function poi_elev(poi: MapPoi): string | null {
 /* Markers closer than this merge into one, so that they never overlap. */
 const MERGE_PX = 36;
 
+/* How far past each edge of the map markers are drawn, as a part of its size.
+ * Zooming out shows this area before the markers are drawn again.
+ */
+const VIEW_PAD = 0.25;
+
 /* Groups the points whose markers would overlap at the current zoom. The first
  * point of a group is where its marker goes. The opened one stays on its own,
  * and at the closest zoom all do, since there is no way to zoom in on them.
@@ -154,7 +159,10 @@ function put_marker(
   return marker;
 }
 
-/* Draws the markers for the current zoom in place of those in the layer. */
+/* Draws the markers in place of those in the layer. A city has thousands, so
+ * only those in view are there, and the rest follow as the map moves. Returns
+ * the call that stops following it.
+ */
 export function draw_pois(
   map: leaflet.Map,
   layer: leaflet.LayerGroup,
@@ -163,25 +171,28 @@ export function draw_pois(
   opened: string | null,
   on_open: (key: string | null) => void,
   t: TFunction,
-): void {
-  layer.clearLayers();
-  for (const group of group_pois(map, pois, opened)) {
+): () => void {
+  let zoom: number;
+  let groups: MapPoi[][];
+  const drawn = new Map<MapPoi[], leaflet.Marker>();
+
+  function put_group(group: MapPoi[]): leaflet.Marker {
     const poi = group[0]!;
     if (group.length > 1) {
       const look = {
         size: 34, className: "poi-group", html: String(group.length), z: 0,
       };
-      put_marker(layer, poi, look, t("poi.group", { n: group.length }), () => {
+      const label = t("poi.group", { n: group.length });
+      return put_marker(layer, poi, look, label, () => {
         const bounds = leaflet.latLngBounds(
           group.map(({ lat, long }) => [lat, long]),
         );
-        const zoom = Math.max(
+        const closer = Math.max(
           map.getBoundsZoom(bounds, false, leaflet.point(80, 80)),
           map.getZoom() + 1,
         );
-        map.setView(bounds.getCenter(), Math.min(zoom, map.getMaxZoom()));
+        map.setView(bounds.getCenter(), Math.min(closer, map.getMaxZoom()));
       });
-      continue;
     }
 
     const is_opened = poi.key === opened;
@@ -195,8 +206,8 @@ export function draw_pois(
       z: is_opened ? 2000 : on_route ? 1000 : 0,
     }, poi_name(poi, t), () => on_open(is_opened ? null : poi.key));
     if (is_opened)
-      continue;
-    marker.bindTooltip(() => {
+      return marker;
+    return marker.bindTooltip(() => {
       const label = document.createElement("div");
       const name = document.createElement("strong");
       name.textContent = poi_name(poi, t);
@@ -209,4 +220,37 @@ export function draw_pois(
     }, { className: "poi-label", direction: "top", offset: [0, -14],
       opacity: 1 });
   }
+
+  /* Markers that stay in view are left alone, so that moving the map does not
+   * take one away from under the mouse.
+   */
+  function follow(): void {
+    /* The groups are for another zoom until the zooming ends. */
+    if (map.getZoom() !== zoom)
+      return;
+    const view = map.getBounds().pad(VIEW_PAD);
+    for (const group of groups) {
+      const marker = drawn.get(group);
+      const in_view = view.contains([group[0]!.lat, group[0]!.long]);
+      if (in_view && marker === undefined) {
+        drawn.set(group, put_group(group));
+      } else if (!in_view && marker !== undefined) {
+        layer.removeLayer(marker);
+        drawn.delete(group);
+      }
+    }
+  }
+
+  /* Which markers merge depends on the zoom. */
+  function draw(): void {
+    layer.clearLayers();
+    drawn.clear();
+    zoom = map.getZoom();
+    groups = group_pois(map, pois, opened);
+    follow();
+  }
+
+  draw();
+  map.on("zoomend", draw).on("move", follow);
+  return () => { map.off("zoomend", draw).off("move", follow); };
 }

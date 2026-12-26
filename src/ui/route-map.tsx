@@ -76,7 +76,8 @@ const MAP_LAYERS = [
     native_zoom: 19,
   },
 ];
-const MAX_ZOOM = 19;
+/* Close enough to tell apart places a few meters from each other. */
+const MAX_ZOOM = 21;
 
 /* Route colors, in the order routes get them. The base maps look the same in
  * both themes, so what is drawn over them does not follow the theme either.
@@ -500,17 +501,13 @@ export function RouteMap(props: {
       paint(ctl, tracks, selected, on_select, on_hover);
   }, [ctl, tracks, selected, on_select, on_hover]);
 
-  /* Which markers merge depends on the zoom. */
   const opened_key = opened?.key ?? null;
   useEffect(() => {
     if (ctl === null)
       return;
-    const draw = (): void => draw_pois(
+    return draw_pois(
       ctl.map, ctl.pois, pois, selected, opened_key, on_open, t,
     );
-    draw();
-    ctl.map.on("zoomend", draw);
-    return () => { ctl.map.off("zoomend", draw); };
   }, [ctl, pois, selected, opened_key, on_open, t]);
 
   const has_card = Boolean(props.children);

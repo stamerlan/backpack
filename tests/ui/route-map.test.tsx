@@ -374,6 +374,24 @@ describe("route map", () => {
       expect(screen.getByLabelText("Two")).toBeInTheDocument();
     });
 
+    it("draws only the markers in view as the map moves", () => {
+      mount_map({ tracks: with_pois(
+        spring(1, 18, "Near"), spring(2, 18.1, "Between"), spring(3, 25, "Far"),
+      ) });
+      const map = fit.mock.contexts[0] as leaflet.Map;
+      const between = screen.getByLabelText("Between");
+      expect(screen.getByLabelText("Near")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Far")).not.toBeInTheDocument();
+
+      map.panBy([50, 0], { animate: false });
+      expect(screen.getByLabelText("Between")).toBe(between);
+
+      map.setView([53.05, 25], map.getZoom(), { animate: false });
+      expect(screen.getByLabelText("Far")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Near")).not.toBeInTheDocument();
+      expect(between).not.toBeInTheDocument();
+    });
+
     it("draws two points at one spot apart at the closest zoom", () => {
       mount_map({ tracks: with_pois(
         spring(1, 18, "One"), spring(2, 18, "Two"),
