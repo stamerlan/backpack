@@ -28,10 +28,17 @@
   background: var(--colorNeutralBackground1Hover);
   color: var(--colorNeutralForeground1);
 }
-.route-map .route-map-fit {
+.route-map .route-map-btn {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.route-map .leaflet-bar .route-map-btn.active {
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+}
+.route-map .leaflet-bar .route-map-btn.active:hover {
+  background: var(--colorBrandBackgroundHover);
 }
 .route-map .leaflet-control-layers {
   background: var(--colorNeutralBackground1);

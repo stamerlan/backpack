@@ -160,6 +160,17 @@
     "close": "Close details",
     "unnamed": "Unnamed",
     "group": "Points of interest: {{n}}",
+    "filter": "Filter points of interest",
+    "filter_active": "Filter points of interest (some are hidden)",
+    "groups": {
+      "water": "Water",
+      "sleep": "Huts and campsites",
+      "nature": "Nature",
+      "sights": "Sights",
+      "services": "Services",
+      "parking": "Parking",
+      "other": "Other"
+    },
     "along": "{{dist}} into the route",
     "along_route": "{{dist}} into {{route}}",
     "on_route": "On the route",

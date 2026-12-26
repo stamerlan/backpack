@@ -33,6 +33,14 @@ class SetDocInfo:
 
 
 @dataclass(frozen=True, slots=True)
+class SetHiddenPoi:
+    groups: tuple[str, ...]
+
+    def apply(self, state: State) -> None:
+        state.hidden_poi = self.groups
+
+
+@dataclass(frozen=True, slots=True)
 class AddRoute:
     route: RouteData
 

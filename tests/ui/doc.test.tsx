@@ -590,6 +590,40 @@ describe("document view", () => {
       expect(screen.queryByLabelText(t("poi.label"))).not.toBeInTheDocument();
     });
 
+    describe("filter", () => {
+      function filter_button(key = "poi.filter"): HTMLElement {
+        return screen.getByRole("button", { name: t(key) });
+      }
+
+      it("hides and shows a group and reports it", async () => {
+        const user = userEvent.setup();
+        mount_trip("side");
+        await user.click(filter_button());
+        const group = screen.getByRole("menuitemcheckbox", {
+          name: t("poi.groups.sleep"),
+        });
+        expect(group).toBeChecked();
+
+        await user.click(group);
+        expect(group).not.toBeChecked();
+        expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
+        expect(dispatch).toHaveBeenLastCalledWith("set_hidden_poi", ["sleep"]);
+
+        await user.click(group);
+        expect(screen.getByLabelText("Heron Hut")).toBeInTheDocument();
+        expect(dispatch).toHaveBeenLastCalledWith("set_hidden_poi", []);
+      });
+
+      it("follows the opened trip", () => {
+        mount_trip("side");
+        act_bridge(() => window.doc!.set_hidden_poi(["sleep"]));
+        expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
+        expect(filter_button("poi.filter_active")).toBeInTheDocument();
+        act_bridge(() => window.doc!.clear());
+        expect(filter_button()).toBeInTheDocument();
+      });
+    });
+
     it("ignores points of a route that is gone", () => {
       mount_trip("side");
       act_bridge(() => {

@@ -38,7 +38,7 @@ const tracks: RouteTracks = {
 function map_view(
   props: { tracks: RouteTracks; selected?: string; opened?: string },
 ) {
-  const pois = list_pois(props.tracks, props.selected ?? null);
+  const pois = list_pois(props.tracks, props.selected ?? null, []);
   return (
     <RouteMap
       tracks={props.tracks}

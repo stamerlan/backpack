@@ -20,7 +20,7 @@ function tracks(...routes: Poi[][]): RouteTracks {
 
 describe("points of interest on the map", () => {
   function kind_of(osm_tags: Poi["osm_tags"]): string | undefined {
-    return list_pois(tracks([poi(1, osm_tags)]), null)[0]?.kind.id;
+    return list_pois(tracks([poi(1, osm_tags)]), null, [])[0]?.kind.id;
   }
 
   it("takes the kind from the tags", () => {
@@ -48,16 +48,27 @@ describe("points of interest on the map", () => {
     const shared = tracks(
       [poi(1, { natural: "peak" }, 9000)], [poi(1, { natural: "peak" }, 100)],
     );
-    expect(list_pois(shared, null)).toMatchObject([{ dist_m: 9000 }]);
-    expect(list_pois(shared, "route-2"))
+    expect(list_pois(shared, null, [])).toMatchObject([{ dist_m: 9000 }]);
+    expect(list_pois(shared, "route-2", []))
       .toMatchObject([{ dist_m: 100, route_id: "route-2" }]);
   });
 
   it("keeps a point of a hidden route while another one has it", () => {
     const shared = tracks([poi(1, {}), poi(2, {})], [poi(1, {})]);
     shared["route-1"]!.hidden = true;
-    expect(list_pois(shared, "route-1"))
+    expect(list_pois(shared, "route-1", []))
       .toMatchObject([{ osm_id: 1, route_id: "route-2" }]);
+  });
+});
+
+describe("groups of points of interest", () => {
+  it("leaves out the hidden groups", () => {
+    const city = tracks([
+      poi(1, { amenity: "parking" }), poi(2, { amenity: "drinking_water" }),
+      poi(3, { historic: "ruins" }),
+    ]);
+    expect(list_pois(city, null, ["parking", "sights"]))
+      .toMatchObject([{ osm_id: 2 }]);
   });
 });
 
@@ -65,7 +76,7 @@ describe("details of a point of interest", () => {
   afterEach(reset_locale);
 
   function show(osm_tags: Poi["osm_tags"]) {
-    const [item] = list_pois(tracks([poi(42, osm_tags)]), null);
+    const [item] = list_pois(tracks([poi(42, osm_tags)]), null, []);
     return render_ui(
       <PoiCard poi={item!} route_title="To the lake" on_close={() => {}} />
     );

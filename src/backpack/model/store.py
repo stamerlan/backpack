@@ -3,8 +3,9 @@
 State is the narrow surface a Change is allowed to touch, so changes stay
 decoupled from how the data is actually stored (and can be tested against a
 fake). Store is the concrete implementation: an ordered map of routes, a map of
-chats and the document level title and notes. It holds immutable value objects
-and is only ever mutated by the document, under the lock, via changes.
+chats and the document level title, notes and map filter. It holds immutable
+value objects and is only ever mutated by the document, under the lock, via
+changes.
 """
 from typing import Iterable, Protocol
 from uuid import uuid4
@@ -17,6 +18,7 @@ class State(Protocol):
     doc_id: str
     title: str
     notes: str
+    hidden_poi: tuple[str, ...]
 
     def route(self, route_id: str) -> RouteData | None: ...
     def routes(self) -> Iterable[RouteData]: ...
@@ -37,6 +39,8 @@ class Store:
         self.doc_id = f"doc-{uuid4().hex}"
         self.title = ""
         self.notes = ""
+        # Groups of points of interest the map does not show
+        self.hidden_poi: tuple[str, ...] = ()
         self._routes: dict[str, RouteData] = {}
         self._chats: dict[str, ChatData] = {}
 

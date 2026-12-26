@@ -73,6 +73,7 @@ class Backpack:
             "set_theme": self.set_theme,
             "set_locale": self.set_locale,
             "set_trip_info": self.set_trip_info,
+            "set_hidden_poi": self.set_hidden_poi,
             "add_route": self.add_route,
             "import_routes": self.import_routes,
             "set_route_info": self.set_route_info,
@@ -262,6 +263,7 @@ class Backpack:
         self.ui.clear_notify()
         self.ui.clear_doc()
         self.ui.add_trip_card(f"trip-{uuid4().hex}", doc.title, doc.notes)
+        self.ui.set_hidden_poi(doc.hidden_poi)
         for r in doc.routes():
             self.ui.add_route_card(
                 r.id, r.title, r.notes, r.track,
@@ -622,6 +624,10 @@ class Backpack:
     async def set_trip_info(self, card_id: str, title: str, notes: str) -> None:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.SetDocInfo(title=title, notes=notes))
+
+    async def set_hidden_poi(self, groups: list[str]) -> None:
+        with self.doc.edit(self.frontend) as ed:
+            ed.apply(model.SetHiddenPoi(tuple(groups)))
 
     async def add_route(self) -> None:
         files = await asyncio.wrap_future(self.app.show_open_dialog(

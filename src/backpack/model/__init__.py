@@ -18,7 +18,7 @@ data.py
 store.py
     The State protocol (the narrow mutation surface a Change may touch) and
     Store, the ordered container of RouteData plus the chats and the document
-    level title and notes.
+    level title, notes and map filter.
 change.py
     The Change protocol and the concrete changes (AddRoute, SetRouteInfo,
     SetRouteTrack, AppendChatTurn, ...). A Change knows only how to apply
@@ -107,6 +107,7 @@ from .change import (
     RemoveRoute,
     SetChatTitle,
     SetDocInfo,
+    SetHiddenPoi,
     SetRouteInfo,
     SetRouteTrack,
 )
@@ -134,6 +135,7 @@ __all__ = [
     "RouteData",
     "SetChatTitle",
     "SetDocInfo",
+    "SetHiddenPoi",
     "SetRouteInfo",
     "SetRouteTrack",
     "TrackPoint",

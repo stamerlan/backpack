@@ -17,45 +17,59 @@ export interface Poi extends Coord {
   off_m: number;    /* distance from that point, meters */
 }
 
+/* What the user can show or hide on the map. Each has a name in the catalog
+ * under poi.groups.<id>. The ids are saved in trip files.
+ */
+export const POI_GROUPS = [
+  { id: "water", icon: "poi-water" },
+  { id: "sleep", icon: "poi-hut" },
+  { id: "nature", icon: "poi-peak" },
+  { id: "sights", icon: "poi-historic" },
+  { id: "services", icon: "poi-toilets" },
+  { id: "parking", icon: "poi-parking" },
+  { id: "other", icon: "poi-dot" },
+] as const;
+
 /* The kinds of places, from the first to the last to try: a hut that also has
  * drinking water is a hut. Each has a name in the catalog under poi.kind.<id>.
  */
 const POI_KINDS = [
-  { id: "hut", icon: "poi-hut",
+  { id: "hut", group: "sleep", icon: "poi-hut",
     test: ({ tourism }) =>
       tourism === "alpine_hut" || tourism === "wilderness_hut" },
-  { id: "shelter", icon: "poi-shelter",
+  { id: "shelter", group: "sleep", icon: "poi-shelter",
     test: ({ amenity }) => amenity === "shelter" },
-  { id: "campsite", icon: "poi-campsite",
+  { id: "campsite", group: "sleep", icon: "poi-campsite",
     test: ({ tourism }) => tourism === "camp_site" },
-  { id: "spring", icon: "poi-water",
+  { id: "spring", group: "water", icon: "poi-water",
     test: ({ natural }) => natural === "spring" },
-  { id: "tap", icon: "poi-water",
+  { id: "tap", group: "water", icon: "poi-water",
     test: ({ amenity }) => amenity === "drinking_water" },
-  { id: "pass", icon: "poi-pass",
+  { id: "pass", group: "nature", icon: "poi-pass",
     test: ({ mountain_pass, natural }) =>
       mountain_pass === "yes" || natural === "saddle" },
-  { id: "peak", icon: "poi-peak",
+  { id: "peak", group: "nature", icon: "poi-peak",
     test: ({ natural }) => natural === "peak" },
-  { id: "viewpoint", icon: "poi-viewpoint",
+  { id: "viewpoint", group: "nature", icon: "poi-viewpoint",
     test: ({ tourism }) => tourism === "viewpoint" },
-  { id: "historic", icon: "poi-historic",
+  { id: "historic", group: "sights", icon: "poi-historic",
     test: ({ historic }) => historic !== undefined },
-  { id: "picnic", icon: "poi-picnic",
+  { id: "picnic", group: "services", icon: "poi-picnic",
     test: ({ tourism }) => tourism === "picnic_site" },
-  { id: "toilets", icon: "poi-toilets",
+  { id: "toilets", group: "services", icon: "poi-toilets",
     test: ({ amenity }) => amenity === "toilets" },
-  { id: "parking", icon: "poi-parking",
+  { id: "parking", group: "parking", icon: "poi-parking",
     test: ({ amenity }) => amenity === "parking" },
-  { id: "cave", icon: "poi-dot",
+  { id: "cave", group: "nature", icon: "poi-dot",
     test: ({ natural }) => natural === "cave_entrance" },
-  { id: "shower", icon: "poi-dot",
+  { id: "shower", group: "services", icon: "poi-dot",
     test: ({ amenity }) => amenity === "shower" },
-  { id: "attraction", icon: "poi-dot",
+  { id: "attraction", group: "sights", icon: "poi-dot",
     test: ({ tourism }) => tourism === "attraction" },
-  { id: "other", icon: "poi-dot", test: () => true },
+  { id: "other", group: "other", icon: "poi-dot", test: () => true },
 ] satisfies {
   id: string;
+  group: (typeof POI_GROUPS)[number]["id"];
   icon: string;
   test: (tags: Poi["osm_tags"]) => boolean;
 }[];
@@ -72,10 +86,10 @@ export interface MapPoi extends Poi {
 /* What the map shows: the points near the visible routes, each of them once.
  * One near several routes belongs to the selected route if that is among them,
  * or else to the first. Lakes and ponds are left out, since the base map draws
- * them already.
+ * them already, and so are the points of the hidden groups.
  */
 export function list_pois(
-  tracks: RouteTracks, selected: string | null,
+  tracks: RouteTracks, selected: string | null, hidden: string[],
 ): MapPoi[] {
   const pois = new Map<string, MapPoi>();
   for (const [route_id, track] of Object.entries(tracks)) {
@@ -87,6 +101,8 @@ export function list_pois(
         || (pois.has(key) && route_id !== selected))
         continue;
       const kind = POI_KINDS.find(({ test }) => test(poi.osm_tags))!;
+      if (hidden.includes(kind.group))
+        continue;
       pois.set(key, { ...poi, key, kind, route_id });
     }
   }

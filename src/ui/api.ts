@@ -44,6 +44,7 @@ interface Api {
   set_theme(mode: string): void;
   set_locale(locale: string, units: string): void;
   set_trip_info(card_id: string, title: string, notes: string): void;
+  set_hidden_poi(groups: string[]): void;
   add_route(): void;
   import_routes(files: { name: string; text: string }[]): void;
   set_route_info(card_id: string, title: string, notes: string): void;

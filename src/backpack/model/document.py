@@ -36,6 +36,7 @@ class Document:
         s = doc._store
         s.title = d.get("title", "")
         s.notes = d.get("notes", "")
+        s.hidden_poi = tuple(d.get("hidden_poi", []))
         for r in d.get("routes", []):
             track = tuple(TrackPoint(**p) for p in r.get("track", []))
             s.put_route(RouteData(
@@ -110,6 +111,7 @@ class Document:
             return {
                 "title": self._store.title,
                 "notes": self._store.notes,
+                "hidden_poi": list(self._store.hidden_poi),
                 "routes": routes,
                 "chats": chats,
             }
@@ -132,6 +134,11 @@ class Document:
     def notes(self) -> str:
         with self._lock:
             return self._store.notes
+
+    @property
+    def hidden_poi(self) -> tuple[str, ...]:
+        with self._lock:
+            return self._store.hidden_poi
 
     def route(self, route_id: str) -> RouteData | None:
         with self._lock:

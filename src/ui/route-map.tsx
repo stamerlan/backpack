@@ -7,6 +7,7 @@
  *   - selected: Id of the route to draw thicker and on top, or null.
  *   - pois: The points of interest to draw.
  *   - opened: The point whose details are open, if any. Its marker is filled.
+ *   - filter: The button that filters the points, shown with the others.
  *   - children: The details to show next to that marker, if they go there.
  *   - ref: Receives the handle that moves the hover dot.
  *   - on_select: Reports the route whose line was clicked.
@@ -144,6 +145,7 @@ interface MapCtl {
   pois: leaflet.LayerGroup;       /* the points of interest */
   hover: leaflet.LayerGroup;      /* the dot at the hovered spot */
   layers: leaflet.Control.Layers; /* the base-map switcher */
+  filter: HTMLElement;            /* the box for the filter button */
   fit: HTMLAnchorElement;         /* the button showing the whole trip */
   scale: HTMLElement;             /* the scale bar, labeled with its length */
   message: HTMLElement;           /* the box for a message over the map */
@@ -241,8 +243,14 @@ function create_map(
   const routes = leaflet.featureGroup().addTo(map);
   const layers = leaflet.control.layers().addTo(map);
 
+  const filter = leaflet.DomUtil.create("div", "leaflet-bar");
+  leaflet.DomEvent.disableClickPropagation(filter);
+  const filter_control = new leaflet.Control({ position: "topright" });
+  filter_control.onAdd = () => filter;
+  filter_control.addTo(map);
+
   const fit_bar = leaflet.DomUtil.create("div", "leaflet-bar");
-  const fit = leaflet.DomUtil.create("a", "route-map-fit", fit_bar);
+  const fit = leaflet.DomUtil.create("a", "route-map-btn", fit_bar);
   fit.href = "#";
   fit.setAttribute("role", "button");
   fit.innerHTML =
@@ -282,6 +290,7 @@ function create_map(
     pois: leaflet.layerGroup().addTo(map),
     hover: leaflet.layerGroup().addTo(map),
     layers,
+    filter,
     fit,
     scale,
     message,
@@ -436,6 +445,7 @@ export function RouteMap(props: {
   on_select: (id: string) => void;
   on_hover: (index: number | null) => void;
   on_open: (key: string | null) => void;
+  filter?: ReactNode;
   children?: ReactNode;
   ref?: Ref<RouteMapApi>;
 }) {
@@ -561,6 +571,7 @@ export function RouteMap(props: {
         </MessageBar>,
         ctl.message,
       )}
+      {ctl !== null && createPortal(props.filter, ctl.filter)}
       {createPortal(props.children, card)}
     </>
   );

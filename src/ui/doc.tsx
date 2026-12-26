@@ -18,6 +18,8 @@
  *     them all.
  *   - selected: Id of the route the user picked, in the list or on the map,
  *     or null. The list shows its details.
+ *   - hidden_poi: Groups of points of interest the map does not show. Saved in
+ *     the trip file.
  *   - opened_poi: Key of the point of interest whose details are open, or
  *     null. They are over the map, or in the sheet in the single layout.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
@@ -70,6 +72,7 @@ import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
 import { list_pois, type Poi } from "./poi";
 import { PoiCard } from "./poi-card";
+import { PoiFilter } from "./poi-filter";
 import {
   ROUTE_COLORS,
   RouteMap,
@@ -133,6 +136,8 @@ export interface DocApi {
    * route, which may be gone by then.
    */
   set_route_poi(id: string, pois: Poi[]): void;
+  /* Set which groups of points of interest the map does not show. */
+  set_hidden_poi(groups: string[]): void;
   remove_card(id: string): void;
   /* Reorder a route card to sit just after after_id, or at the front of the
    * route list when after_id is null. The trip card always leads, so a front
@@ -290,6 +295,7 @@ export function Doc(props: {
   const [cards, set_cards] = useState<CardView[]>([]);
   const [tracks, set_tracks] = useState<RouteTracks>({});
   const [selected, set_selected] = useState<string | null>(null);
+  const [hidden_poi, set_hidden_poi] = useState<string[]>([]);
   const [opened_poi, set_opened_poi] = useState<string | null>(null);
   const map = useRef<RouteMapApi>(null);
   const profile = useRef<RouteProfileApi>(null);
@@ -313,6 +319,7 @@ export function Doc(props: {
       set_cards([]);
       set_tracks({});
       set_selected(null);
+      set_hidden_poi([]);
       set_opened_poi(null);
     },
     add_trip_card(id, title, notes) {
@@ -355,6 +362,7 @@ export function Doc(props: {
         return track === undefined ? all : { ...all, [id]: { ...track, pois } };
       });
     },
+    set_hidden_poi,
     remove_card(id) {
       set_cards((all) => all.filter((card) => card.id !== id));
       set_tracks((all) => {
@@ -418,7 +426,10 @@ export function Doc(props: {
   const opened = props.layout === "side"
     ? undefined
     : routes.find((card) => card.id === selected);
-  const pois = useMemo(() => list_pois(tracks, selected), [tracks, selected]);
+  const pois = useMemo(
+    () => list_pois(tracks, selected, hidden_poi),
+    [tracks, selected, hidden_poi],
+  );
   const poi = pois.find(({ key }) => key === opened_poi);
   const poi_card = poi && (
     <PoiCard
@@ -566,6 +577,15 @@ export function Doc(props: {
         on_select={set_selected}
         on_hover={hover_profile}
         on_open={set_opened_poi}
+        filter={
+          <PoiFilter
+            hidden={hidden_poi}
+            on_change={(groups) => {
+              set_hidden_poi(groups);
+              api.set_hidden_poi(groups);
+            }}
+          />
+        }
       >
         {!poi_in_sheet && poi_card}
       </RouteMap>
