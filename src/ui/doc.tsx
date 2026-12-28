@@ -13,6 +13,8 @@
  * State:
  *   - cards: The trip card and the routes, in display order. Alternatives are
  *     next to each other and carry the id of their choice.
+ *   - choice_titles: What the user called a choice, by its id. One without a
+ *     title is shown with a hint instead.
  *   - tracks: Color, sampled points, visibility and points of interest per
  *     route id, and whether the route is picked. They are held apart from the
  *     cards so typing in one does not repaint the map. Which routes are hidden
@@ -85,7 +87,7 @@ import {
 } from "./route-map";
 import { RoutePane } from "./route-pane";
 import type { RouteProfileApi } from "./route-profile";
-import { Grip, RouteRow, type RouteStats } from "./route-row";
+import { Grip, RouteRow, TitleField, type RouteStats } from "./route-row";
 import { SidePanel } from "./side-panel";
 import { TripHeader } from "./trip-header";
 import "./doc.css";
@@ -150,10 +152,12 @@ export interface DocApi {
   move_card(id: string, after_id: string | null): void;
   /* Set which routes are alternatives to each other and which are picked. It
    * lists every route in trip order, since one that becomes an alternative
-   * moves next to the others.
+   * moves next to the others. The titles are by the id of the choice, for
+   * those that have one.
    */
   set_choices(
     routes: { id: string; choice: string | null; picked: boolean }[],
+    titles: Record<string, string>,
   ): void;
 }
 
@@ -301,6 +305,8 @@ export function Doc(props: {
   const { t } = useTranslation();
   const styles = useStyles();
   const [cards, set_cards] = useState<CardView[]>([]);
+  const [choice_titles, set_choice_titles] =
+    useState<Record<string, string>>({});
   const [tracks, set_tracks] = useState<RouteTracks>({});
   const [selected, set_selected] = useState<string | null>(null);
   const [hidden_poi, set_hidden_poi] = useState<string[]>([]);
@@ -325,6 +331,7 @@ export function Doc(props: {
   const doc = useMemo<DocApi>(() => ({
     clear() {
       set_cards([]);
+      set_choice_titles({});
       set_tracks({});
       set_selected(null);
       set_hidden_poi([]);
@@ -402,7 +409,8 @@ export function Doc(props: {
         ];
       });
     },
-    set_choices(routes) {
+    set_choices(routes, titles) {
+      set_choice_titles(titles);
       set_cards((all) => [
         ...all.filter((card) => card.kind === "trip"),
         ...routes.flatMap(({ id, choice }) => {
@@ -569,13 +577,24 @@ export function Doc(props: {
 
   /* The backend answers a pick, since it can change the later choices too. */
   function choice_box(block: RouteBlock, grip: ReactNode): ReactNode {
+    const title = choice_titles[block.id] ?? "";
     return (
       <div
         className="doc-choice"
         role="radiogroup"
-        aria-label={t("doc.choice")}
+        aria-label={title.trim() || t("doc.choice")}
       >
-        <div className="doc-choice-head">{grip}{t("doc.choice")}</div>
+        <div className="doc-choice-head">
+          {grip}
+          <TitleField
+            title={title}
+            placeholder={t("doc.choice")}
+            on_change={(value) => {
+              set_choice_titles((all) => ({ ...all, [block.id]: value }));
+              api.set_choice_title(block.id, value);
+            }}
+          />
+        </div>
         {block.routes.map((card) => (
           <div key={card.id} id={card.id}>
             {route_row(card, (

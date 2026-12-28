@@ -119,6 +119,31 @@ function elev_title(t: TFunction, stats: RouteStats): string {
   });
 }
 
+/* A title that turns into a field under the pointer or the focus. */
+export function TitleField(props: {
+  title: string;
+  placeholder: string;
+  on_change: (title: string) => void;
+}) {
+  const styles = useStyles();
+  return (
+    <Input
+      className={mergeClasses("route-title-field", styles.title)}
+      input={{ className: styles.titleInput }}
+      appearance="underline"
+      placeholder={props.placeholder}
+      value={props.title}
+      onChange={(_event, data) => props.on_change(data.value)}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        /* Enter finishes the edit by leaving the field. */
+        if (event.key === "Enter")
+          event.currentTarget.blur();
+      }}
+    />
+  );
+}
+
 /* The title over the stats, with the title as a field while it is editable. */
 export function RouteText(props: {
   title: string;
@@ -127,26 +152,16 @@ export function RouteText(props: {
   on_change: (title: string) => void;
 }) {
   const { t } = useTranslation();
-  const styles = useStyles();
   const { stats } = props;
   const label = props.title.trim() || t("route_row.untitled");
 
   return (
     <div className="route-row-text">
       {props.editable ? (
-        <Input
-          className={mergeClasses("route-title-field", styles.title)}
-          input={{ className: styles.titleInput }}
-          appearance="underline"
+        <TitleField
+          title={props.title}
           placeholder={t("route_row.untitled")}
-          value={props.title}
-          onChange={(_event, data) => props.on_change(data.value)}
-          onClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => {
-            /* Enter finishes the edit by leaving the field. */
-            if (event.key === "Enter")
-              event.currentTarget.blur();
-          }}
+          on_change={props.on_change}
         />
       ) : (
         <div className="route-row-title" title={label}>{label}</div>

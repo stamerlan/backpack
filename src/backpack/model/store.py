@@ -3,12 +3,12 @@
 State is the narrow surface a Change is allowed to touch, so changes stay
 decoupled from how the data is actually stored (and can be tested against a
 fake). Store is the concrete implementation: an ordered map of routes, a map of
-chats and the document level title, notes and map filter. It holds immutable
-value objects and is only ever mutated by the document, under the lock, via
-changes.
+chats and the document level title, notes, map filter and titles of choices. It
+holds immutable value objects and is only ever mutated by the document, under
+the lock, via changes.
 """
 from dataclasses import replace
-from typing import Iterable, Protocol
+from typing import Iterable, Mapping, Protocol
 from uuid import uuid4
 from .data import RouteData, ChatData
 
@@ -20,6 +20,7 @@ class State(Protocol):
     title: str
     notes: str
     hidden_poi: tuple[str, ...]
+    choice_titles: Mapping[str, str]
 
     def route(self, route_id: str) -> RouteData | None: ...
     def routes(self) -> Iterable[RouteData]: ...
@@ -43,6 +44,8 @@ class Store:
         self.notes = ""
         # Groups of points of interest the map does not show
         self.hidden_poi: tuple[str, ...] = ()
+        # What the user called a choice, by its id. Replaced, never mutated
+        self.choice_titles: Mapping[str, str] = {}
         self._routes: dict[str, RouteData] = {}
         self._chats: dict[str, ChatData] = {}
 
@@ -98,6 +101,7 @@ class Store:
 
         The alternatives go where the first of them is. A choice left with a
         single route is dissolved, and one with no route picked gets its first.
+        Titles are kept only for the choices that remain.
         """
         new: dict[str, RouteData] = {}
         for rid in self._routes:
@@ -111,6 +115,11 @@ class Store:
             for r in group:
                 new[r.id] = replace(r, picked=r is picked)
         self._routes = new
+        choices = {r.choice for r in new.values()}
+        self.choice_titles = {
+            choice: title for choice, title in self.choice_titles.items()
+            if title and choice in choices
+        }
 
     def chat(self, chat_id: str) -> ChatData | None:
         return self._chats.get(chat_id)

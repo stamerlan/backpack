@@ -3,7 +3,7 @@ from typing import Any
 
 from backpack.model import (
     Document, MoveRoute, PickRoutes, RemoveRoute, RouteData, SetAlternative,
-    TrackPoint,
+    SetChoiceTitle, TrackPoint,
 )
 from backpack.model.change import Change
 from backpack.route import follow_pick
@@ -120,6 +120,28 @@ def test_alternatives_move_together() -> None:
     assert order(doc) == "a d e f b c"
     edit(doc, MoveRoute("b", "c"))
     assert order(doc) == "a d e f b c"
+
+
+def test_a_choice_keeps_its_title_until_it_is_dissolved() -> None:
+    doc = make_doc("a:x*", "b:x", "c:x", "d")
+    edit(doc, SetChoiceTitle("x", "Over the pass"))
+    edit(doc, SetChoiceTitle("gone", "Nothing"))
+    edit(doc, SetAlternative("d", "a"))
+    edit(doc, RemoveRoute("a"))
+    assert doc.choice_titles == {"x": "Over the pass"}
+    again = Document.from_dict(doc.to_dict())
+    assert again.choice_titles == doc.choice_titles
+
+    edit(doc, SetAlternative("b", None))
+    edit(doc, SetAlternative("c", None))
+    assert doc.choice_titles == {}
+
+
+def test_an_empty_title_takes_the_title_off() -> None:
+    doc = make_doc("a:x*", "b:x")
+    edit(doc, SetChoiceTitle("x", "Over the pass"))
+    edit(doc, SetChoiceTitle("x", ""))
+    assert doc.choice_titles == {}
 
 
 def test_picking_replaces_the_alternatives_only() -> None:

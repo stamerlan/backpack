@@ -52,6 +52,7 @@ interface Api {
   move_route(card_id: string, after_id: string | null): void;
   set_alternative(card_id: string, other_id: string | null): void;
   pick_route(card_id: string): void;
+  set_choice_title(choice: string, title: string): void;
   add_chat(): void;
   del_chat(chat_id: string): void;
   ask_assist(chat_id: string, model_id: string, prompt: string): void;

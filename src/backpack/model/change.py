@@ -144,6 +144,16 @@ class PickRoutes:
 
 
 @dataclass(frozen=True, slots=True)
+class SetChoiceTitle:
+    choice: str
+    title: str
+
+    def apply(self, state: State) -> None:
+        state.choice_titles = {**state.choice_titles, self.choice: self.title}
+        state.tidy_choices()
+
+
+@dataclass(frozen=True, slots=True)
 class AddChat:
     chat: ChatData
 

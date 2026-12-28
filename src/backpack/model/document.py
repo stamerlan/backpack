@@ -8,7 +8,7 @@ docstring for the full flow.
 import threading
 from contextlib import contextmanager
 from dataclasses import asdict
-from typing import Any, Callable, Generator
+from typing import Any, Callable, Generator, Mapping
 from .change import Change
 from .data import (
     ChatCard, ChatCardAction, ChatData, ChatItem, ChatReply, ChatThinking,
@@ -37,6 +37,7 @@ class Document:
         s.title = d.get("title", "")
         s.notes = d.get("notes", "")
         s.hidden_poi = tuple(d.get("hidden_poi", []))
+        s.choice_titles = d.get("choice_titles", {})
         for r in d.get("routes", []):
             track = tuple(TrackPoint(**p) for p in r.get("track", []))
             s.put_route(RouteData(
@@ -117,6 +118,7 @@ class Document:
                 "title": self._store.title,
                 "notes": self._store.notes,
                 "hidden_poi": list(self._store.hidden_poi),
+                "choice_titles": dict(self._store.choice_titles),
                 "routes": routes,
                 "chats": chats,
             }
@@ -144,6 +146,12 @@ class Document:
     def hidden_poi(self) -> tuple[str, ...]:
         with self._lock:
             return self._store.hidden_poi
+
+    @property
+    def choice_titles(self) -> Mapping[str, str]:
+        """The titles of choices by id, without those that have none."""
+        with self._lock:
+            return self._store.choice_titles
 
     def route(self, route_id: str) -> RouteData | None:
         with self._lock:

@@ -486,13 +486,13 @@ describe("document view", () => {
       return view;
     }
 
-    function push_choice(picked: string): void {
+    function push_choice(picked: string, title?: string): void {
       act_bridge(() => window.doc!.set_choices([
         { id: "day-1", choice: null, picked: true },
         { id: "ridge", choice: "choice-1", picked: picked === "ridge" },
         { id: "lake", choice: "choice-1", picked: picked === "lake" },
         { id: "last", choice: null, picked: true },
-      ]));
+      ], title === undefined ? {} : { "choice-1": title }));
     }
 
     function radio(title: string): HTMLElement {
@@ -515,6 +515,21 @@ describe("document view", () => {
       expect(radio("lake")).not.toBeChecked();
       expect(screen.getAllByLabelText(t("route_row.reorder")))
         .toHaveLength(3);
+    });
+
+    it("names the choice after its title", async () => {
+      const user = userEvent.setup();
+      mount_choice();
+      const field = screen.getByPlaceholderText(t("doc.choice"));
+      await user.type(field, "Pass{Enter}");
+      expect(field).not.toHaveFocus();
+      expect(dispatch).toHaveBeenLastCalledWith(
+        "set_choice_title", "choice-1", "Pass",
+      );
+      expect(screen.getByRole("radiogroup", { name: "Pass" }))
+        .toBeInTheDocument();
+      push_choice("lake", "Day 2");
+      expect(field).toHaveValue("Day 2");
     });
 
     it("asks the backend for a pick and shows its answer", async () => {
@@ -562,7 +577,7 @@ describe("document view", () => {
         { id: "day-1", choice: "choice-1", picked: false },
         { id: "last", choice: null, picked: true },
         { id: "gone", choice: null, picked: true },
-      ]));
+      ], {}));
       expect(route_order_of_all()).toEqual(["ridge", "lake", "day-1", "last"]);
       expect(screen.getAllByRole("radio")).toHaveLength(3);
       expect(screen.getByDisplayValue("Alps hike")).toBeInTheDocument();

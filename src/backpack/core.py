@@ -81,6 +81,7 @@ class Backpack:
             "move_route": self.move_route,
             "set_alternative": self.set_alternative,
             "pick_route": self.pick_route,
+            "set_choice_title": self.set_choice_title,
             "add_chat": self.add_chat,
             "del_chat": self.del_chat,
             "ask_assist": sched_ask_assist,
@@ -271,7 +272,7 @@ class Backpack:
                 r.id, r.title, r.notes, r.track,
                 route.RouteStats.from_track(r.track) if r.track else None,
             )
-        self.ui.set_choices(doc.routes())
+        self.ui.set_choices(doc.routes(), doc.choice_titles)
         self.ui.assist.clear()
         for chat in doc.chats():
             self.ui.assist.new_chat(chat.id, chat.title)
@@ -718,6 +719,10 @@ class Backpack:
                     route.follow_pick(self.doc.routes(), card_id)
                 ))
 
+    async def set_choice_title(self, choice: str, title: str) -> None:
+        with self.doc.edit(self.frontend) as ed:
+            ed.apply(model.SetChoiceTitle(choice, title))
+
     async def load_route_details(
         self, route_id: str, track: tuple[model.TrackPoint, ...]
     ) -> None:
@@ -794,11 +799,11 @@ class Backpack:
             }
             if origin is not self.frontend:
                 self.ui.remove_card(change.route_id)
-            self.ui.set_choices(self.doc.routes())
+            self.ui.set_choices(self.doc.routes(), self.doc.choice_titles)
         elif isinstance(change, (model.SetAlternative, model.PickRoutes)):
             # One edit can change several routes, so the frontend waits for
             # the outcome instead of working it out
-            self.ui.set_choices(self.doc.routes())
+            self.ui.set_choices(self.doc.routes(), self.doc.choice_titles)
         elif isinstance(change, model.MoveRoute):
             if origin is not self.frontend:
                 self.ui.move_card(change.route_id, change.after_id)

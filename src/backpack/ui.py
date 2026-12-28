@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal, Mapping
 
 if TYPE_CHECKING:
     from concurrent.futures import Future
@@ -208,12 +208,17 @@ class UI:
             "doc.add_route_card", (card_id, title, notes, list(track), stats)
         )
 
-    def set_choices(self, routes: "Iterable[RouteData]") -> "Future[Any]":
-        """Set which routes are alternatives, which are picked and the order."""
+    def set_choices(
+        self, routes: "Iterable[RouteData]", titles: Mapping[str, str]
+    ) -> "Future[Any]":
+        """Set which routes are alternatives, which are picked and the order.
+
+        :param titles: titles of the choices that have one, by choice id.
+        """
         return self._exec_script("doc.set_choices", ([
             {"id": r.id, "choice": r.choice, "picked": r.picked}
             for r in routes
-        ],))
+        ], dict(titles)))
 
     def remove_card(self, card_id: str) -> "Future[Any]":
         return self._exec_script("doc.remove_card", (card_id,))

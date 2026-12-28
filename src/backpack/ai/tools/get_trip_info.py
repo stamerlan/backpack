@@ -13,6 +13,8 @@ def get_trip_info(ctx: RunContext[AssistRun]) -> dict[str, object]:
     Returns a dict with keys:
         title: trip title (may be empty).
         notes: trip markdown notes (may be empty).
+        choice_titles: titles the user gave to choices, by choice id. A choice
+            without a title is left out.
         routes: list of route dicts in trip order, each with:
             id: route id string for set_route_info and find_poi.
             title: route title.
@@ -36,6 +38,7 @@ def get_trip_info(ctx: RunContext[AssistRun]) -> dict[str, object]:
         return {
             "title": ctx.deps.doc.title,
             "notes": ctx.deps.doc.notes,
+            "choice_titles": dict(ctx.deps.doc.choice_titles),
             "routes": [
                 {
                     "id": r.id,

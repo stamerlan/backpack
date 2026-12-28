@@ -84,13 +84,16 @@ def test_the_frontend_gets_the_choices_after_a_pick(tmp_path: Path) -> None:
 
     async def run() -> None:
         await app.dispatch("set_alternative", (two, one))
+        choice = app.doc.routes()[0].choice
+        await app.dispatch("set_choice_title", (choice, "Pass"))
         await app.dispatch("pick_route", (two,))
         await app.dispatch("pick_route", ("gone",))
         await app.dispatch("remove_route", (two,))
 
     asyncio.run(run())
-    pushed = [args[0] for func, args in host.calls
-              if func == "doc.set_choices"]
+    calls = [args for func, args in host.calls if func == "doc.set_choices"]
+    pushed = [routes for routes, _ in calls]
+    assert [list(titles.values()) for _, titles in calls] == [[], ["Pass"], []]
     assert [[r["picked"] for r in routes] for routes in pushed] == [
         [True, False], [False, True], [True],
     ]
