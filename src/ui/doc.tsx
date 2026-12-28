@@ -1,8 +1,8 @@
-/* The trip document: a panel with the trip header and the list of routes, and
- * one map that shows them all. The panel is beside the map, or a sheet over its
- * lower part. While mounted the view publishes itself as window.doc, the
- * surface the backend pushes every change through, so the methods below mirror
- * the backend's UI class.
+/* The trip document: a panel with the trip header and the lists of routes and
+ * markers, and one map that shows them all. The panel is beside the map, or a
+ * sheet over its lower part. While mounted the view publishes itself as
+ * window.doc, the surface the backend pushes every change through, so the
+ * methods below mirror the backend's UI class.
  *
  * Properties:
  *   - layout: Where the panel is and where the selected route's details are.
@@ -84,6 +84,7 @@ import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
 import { MarkerCard } from "./marker-card";
+import { MarkerList } from "./marker-list";
 import {
   first_passes,
   marker_title,
@@ -569,14 +570,22 @@ export function Doc(props: {
    */
   const place_on = [...shown, ...routes].map((card) => card.id);
 
+  /* The list does not follow the selected route, or the markers would trade
+   * places on every click.
+   */
   const marker_views = useMemo(() => markers.map((marker) => {
     const near = first_passes(passes[marker.id] ?? [], place_on);
+    const at = routes.findIndex(({ id }) => id === near[0]?.route_id);
     return {
       ...marker,
       title: marker_title(marker, t),
       place: place_str(near, route_title, t, i18n.language),
+      route_index: at === -1 ? routes.length : at,
+      dist_m: near[0]?.dist_m ?? 0,
     };
-  }), [markers, passes, cards, tracks, dist_str, t]);
+  }).sort((a, b) =>
+    a.route_index - b.route_index || a.dist_m - b.dist_m
+  ), [markers, passes, cards, tracks, dist_str, t]);
   const marker = marker_views.find(({ id }) => id === opened_key);
   const marker_place = useMemo(
     () => marker && { key: marker.id, lat: marker.lat, long: marker.long },
@@ -800,6 +809,13 @@ export function Doc(props: {
             >
               + {t("doc.add_route")}
             </Button>
+          )}
+          {markers.length > 0 && (
+            <MarkerList
+              markers={marker_views}
+              opened={opened_key}
+              on_open={set_opened_key}
+            />
           )}
         </div>
         {details_in_sheet && <div className="doc-poi">{details_card()}</div>}

@@ -560,6 +560,16 @@ export function RouteMap(props: {
   const is_marker = markers.some(({ id }) => id === opened_key);
   useEffect(() => { opened_at.current = opened; }, [opened]);
 
+  /* A marker opened in the list can be anywhere. The details over the map bring
+   * it into view, those in the sheet do not.
+   */
+  useEffect(() => {
+    if (ctl === null || has_card || lat === undefined || long === undefined)
+      return;
+    if (!ctl.map.getBounds().contains([lat, long]))
+      ctl.map.panTo([lat, long]);
+  }, [ctl, has_card, opened_key]);
+
   useEffect(() => {
     if (ctl === null || !has_card || lat === undefined || long === undefined)
       return;

@@ -42,3 +42,18 @@
     inset: -4px -6px;
   }
 }
+
+/* The same marker away from the map, in the list. */
+.marker-dot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid #242424;
+  border-radius: 50%;
+  background: #ffd23f;
+  color: #242424;
+}

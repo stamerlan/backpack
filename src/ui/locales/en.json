@@ -206,6 +206,7 @@
   },
   "marker": {
     "label": "Marker",
+    "list": "Markers",
     "off_routes": "Not on a route",
     "kind": {
       "camp": "Camp",

@@ -1,0 +1,61 @@
+.marker-list h2 {
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightSemibold);
+  line-height: 32px;
+}
+
+.marker-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 2px 8px;
+  border: none;
+  border-radius: var(--borderRadiusMedium);
+  background: transparent;
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.marker-row:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.marker-row.opened {
+  background: var(--colorBrandBackground2);
+}
+
+.marker-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.marker-row-text > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marker-row-text > strong {
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.marker-row-text > span {
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}

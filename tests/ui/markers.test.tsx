@@ -1,4 +1,4 @@
-/* The markers of the user on the map. */
+/* The markers of the user, on the map and in the list. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -72,10 +72,30 @@ describe("markers", () => {
     return view;
   }
 
+  /* The list also has a button for each marker, so look on the map only. */
   function on_map(name: string): HTMLElement | null {
     return within(document.querySelector<HTMLElement>(".leaflet-marker-pane")!)
       .queryByRole("button", { name });
   }
+
+  function rows(): string[] {
+    return within(screen.getByRole("region", { name: t("marker.list") }))
+      .queryAllByRole("listitem").map((row) => row.textContent!);
+  }
+
+  it("lists them along the routes, those on none at the end", () => {
+    mount("side", car, lunch, { ...lunch, id: "m3", name: "Packs" });
+    act_bridge(() => {
+      window.doc!.set_marker_passes("m1", [pass("r1", 3.8), pass("r2", 1)]);
+      window.doc!.set_marker_passes("m3", [pass("r2", 3.1), pass("r2", 9.7)]);
+      window.doc!.set_marker_passes("m2", [pass("gone", 1)]);
+    });
+    expect(rows()).toEqual([
+      "Lunch3.80 km into North Pass",
+      "Packs3.10 km and 9.70 km into Grey Peak",
+      `${t("marker.kind.other")}${t("marker.off_routes")}`,
+    ]);
+  });
 
   it("gives the place on the selected route in the details", async () => {
     mount("side", lunch);
@@ -91,6 +111,19 @@ describe("markers", () => {
     expect(card).toHaveTextContent(
       "Food1.00 km into Grey Peak70 m off the route"
     );
+  });
+
+  it("opens in the sheet of a small window", async () => {
+    const { container } = mount("single", lunch);
+    await userEvent.click(within(
+      screen.getByRole("region", { name: t("marker.list") }),
+    ).getByRole("button"));
+    expect(container.querySelector(".side-panel")).toContainElement(
+      screen.getByRole("region", { name: t("marker.label") }),
+    );
+    expect(container.querySelector(".doc-stack")).not.toBeVisible();
+    await userEvent.click(screen.getByLabelText(t("poi.close")));
+    expect(container.querySelector(".doc-stack")).toBeVisible();
   });
 
   it("shows a kind of a newer version as other", () => {
