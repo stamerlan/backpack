@@ -220,6 +220,7 @@
     "name": "Name",
     "note": "Note",
     "kinds": "Type",
+    "move_hint": "Drag the marker on the map to move it.",
     "kind": {
       "camp": "Camp",
       "food": "Food",

@@ -11,6 +11,7 @@ import {
 import { flushSync } from "react-dom";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
+import * as leaflet from "leaflet";
 import { DialogHost } from "../../src/ui/dialog-host";
 import { Doc, type Layout } from "../../src/ui/doc";
 import type { Marker, MarkerPass } from "../../src/ui/markers";
@@ -156,6 +157,21 @@ describe("markers", () => {
       screen.getByRole("button", { name: t("dialog.cancel") }),
     );
     expect(on_map("Lunch!")).toBeInTheDocument();
+  });
+
+  it("can be dragged only while its form is open", async () => {
+    const enable = vi.spyOn(leaflet.Handler.prototype, "enable");
+    const of_marker = (): number =>
+      enable.mock.contexts
+        .filter((handler) => "_marker" in (handler as object)).length;
+    mount("side", lunch);
+    fireEvent.click(on_map("Lunch")!);
+    expect(of_marker()).toBe(0);
+    await userEvent.click(
+      screen.getByRole("button", { name: t("marker.edit") }),
+    );
+    expect(of_marker()).toBeGreaterThan(0);
+    enable.mockRestore();
   });
 
   it("deletes one only after a confirmation", async () => {

@@ -91,13 +91,14 @@ const PIN =
   "M17 41C17 41 2 27.5 2 17a15 15 0 0 1 30 0C32 27.5 17 41 17 41z";
 
 /* Draws the markers in place of those in the layer, over all points of
- * interest.
+ * interest. The one that can be moved is the opened one while on_move is set.
  */
 export function draw_markers(
   layer: leaflet.LayerGroup,
   markers: MarkerView[],
   opened: string | null,
   on_open: (key: string | null) => void,
+  on_move: ((at: Coord) => void) | null,
 ): void {
   layer.clearLayers();
   for (const view of markers) {
@@ -112,11 +113,29 @@ export function draw_markers(
       iconSize: [PIN_WIDTH, PIN_HEIGHT],
       iconAnchor: [PIN_WIDTH / 2, PIN_HEIGHT - 1],
     }, is_opened ? 4000 : 3000, view.title);
-    marker.on("click", () => on_open(is_opened ? null : view.id));
-    if (!is_opened)
-      marker.bindTooltip(() => place_label(view.title, view.place), {
-        className: "poi-label", direction: "top", offset: [0, -PIN_HEIGHT],
-        opacity: 1,
-      });
+    if (!is_opened || on_move === null) {
+      marker.on("click", () => on_open(is_opened ? null : view.id));
+      if (!is_opened)
+        marker.bindTooltip(() => place_label(view.title, view.place), {
+          className: "poi-label", direction: "top", offset: [0, -PIN_HEIGHT],
+          opacity: 1,
+        });
+      continue;
+    }
+
+    /* A click that did not become a drag must not close the form. */
+    marker.on("preclick", leaflet.DomEvent.stopPropagation);
+    marker.dragging!.enable();
+    const box = marker.getElement()!.closest(".route-map")!;
+    marker.on("dragstart", () => box.classList.add("moving-marker"));
+    marker.on("dragend", () => {
+      box.classList.remove("moving-marker");
+      /* The move draws the markers again. The click that ends the drag comes
+       * right after this and has to find the same marker, or it goes to the map
+       * and closes the form.
+       */
+      const { lat, lng } = marker.getLatLng().wrap();
+      setTimeout(() => on_move({ lat, long: lng }));
+    });
   }
 }

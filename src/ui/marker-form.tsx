@@ -91,6 +91,7 @@ export function MarkerForm(props: {
         onChange={(_event, { value }) =>
           props.on_change({ ...marker, notes: value })}
       />
+      <div className="marker-form-hint">{t("marker.move_hint")}</div>
       <div className="marker-form-actions">
         <Button onClick={props.on_cancel}>{t("dialog.cancel")}</Button>
         <Button type="submit" appearance="primary">{t("marker.done")}</Button>

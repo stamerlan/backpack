@@ -29,7 +29,7 @@
  *     details are open, or null. They are over the map, or in the sheet in the
  *     single layout.
  *   - editing: What the marker was before its form was opened, or null while it
- *     is closed.
+ *     is closed. The marker can be moved while it is open.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *   - profile: Handle of the selected route's elevation profile, for echoing
  *     the point under the mouse on the map. Null while the profile is closed.
@@ -103,6 +103,7 @@ import { PoiFilter } from "./poi-filter";
 import {
   ROUTE_COLORS,
   RouteMap,
+  type Coord,
   type RouteMapApi,
   type RouteTracks,
   type TrackPoint,
@@ -654,6 +655,12 @@ export function Doc(props: {
       change_hidden(hidden_poi.filter((id) => id !== MARKERS_GROUP));
   }
 
+  /* Kept between renders, since the map redraws the markers for a new one. */
+  const on_move = useMemo(() =>
+    marker === undefined || editing === null ? null : ({ lat, long }: Coord) =>
+      set_marker({ ...marker, lat, long }),
+  [marker, editing]);
+
   function details_card(): ReactNode {
     if (poi !== undefined)
       return (
@@ -926,6 +933,7 @@ export function Doc(props: {
         on_select={set_selected}
         on_hover={hover_profile}
         on_open={open_details}
+        on_move={on_move}
         filter={<PoiFilter hidden={hidden_poi} on_change={change_hidden} />}
       >
         {!details_in_sheet && details_card()}

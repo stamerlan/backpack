@@ -51,6 +51,7 @@ function map_view(
       on_select={on_select}
       on_hover={on_hover}
       on_open={on_open}
+      on_move={null}
     />
   );
 }

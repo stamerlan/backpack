@@ -17,6 +17,8 @@
  *     mouse while it is on that route's line, null once it has left.
  *   - on_open: Reports the key of the point or marker that was clicked, null to
  *     close the details.
+ *   - on_move: Reports the place the opened marker was dragged to. Null while
+ *     it stays where it is.
  *
  * State:
  *   - ctl: The Leaflet handles, null until the host has a size.
@@ -465,13 +467,14 @@ export function RouteMap(props: {
   on_select: (id: string) => void;
   on_hover: (index: number | null) => void;
   on_open: (key: string | null) => void;
+  on_move: ((at: Coord) => void) | null;
   filter?: ReactNode;
   children?: ReactNode;
   ref?: Ref<RouteMapApi>;
 }) {
   const { t, i18n } = useTranslation();
   const { tracks, selected, pois, markers, opened } = props;
-  const { on_select, on_hover, on_open } = props;
+  const { on_select, on_hover, on_open, on_move } = props;
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
@@ -558,13 +561,14 @@ export function RouteMap(props: {
 
   useEffect(() => {
     if (ctl !== null)
-      draw_markers(ctl.markers, markers, opened_key, on_open);
-  }, [ctl, markers, opened_key, on_open]);
+      draw_markers(ctl.markers, markers, opened_key, on_open, on_move);
+  }, [ctl, markers, opened_key, on_open, on_move]);
 
   const has_card = Boolean(props.children);
   const lat = opened?.lat;
   const long = opened?.long;
   const is_marker = markers.some(({ id }) => id === opened_key);
+  const can_move = on_move !== null;
   useEffect(() => { opened_at.current = opened; }, [opened]);
 
   /* A marker opened in the list can be anywhere. The details over the map bring
@@ -580,7 +584,9 @@ export function RouteMap(props: {
   useEffect(() => {
     if (ctl === null || !has_card || lat === undefined || long === undefined)
       return;
-    /* Clear of the marker, and of the map controls when it pans. */
+    /* Clear of the marker, and of the map controls when it pans. Built again
+     * when the form takes the place of the details, which are not as tall.
+     */
     const popup = leaflet.popup({
       className: "route-map-card",
       closeButton: false,
@@ -596,7 +602,9 @@ export function RouteMap(props: {
       popup.off("remove", close);
       popup.remove();
     };
-  }, [ctl, card, has_card, opened_key, is_marker, lat, long, on_open]);
+  }, [
+    ctl, card, has_card, opened_key, is_marker, can_move, lat, long, on_open,
+  ]);
 
   useImperativeHandle(props.ref, () => ({
     set_hover(point) {
