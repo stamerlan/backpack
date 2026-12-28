@@ -266,24 +266,34 @@ describe("document view", () => {
 
     await user.click(screen.getAllByLabelText(t("route_row.hide"))[0]!);
     expect(screen.getByText(summary(1, dist_m))).toBeInTheDocument();
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "set_route_hidden", "route-1", true,
+    );
 
     await user.click(screen.getByLabelText(t("route_row.show")));
     expect(screen.getByText(summary(2, 2 * dist_m))).toBeInTheDocument();
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "set_route_hidden", "route-1", false,
+    );
   });
 
-  it("shows every route when the trip is opened again", async () => {
-    const user = userEvent.setup();
+  it("keeps a route hidden when the trip is opened again", () => {
     mount_host();
-    const add = (): void =>
-      window.doc!.add_route_card("route-1", "Day 1", "", [], null);
-    act_bridge(add);
-    await user.click(await screen.findByLabelText(t("route_row.hide")));
+    const { dist_m } = sample_stats;
     act_bridge(() => {
-      window.doc!.clear();
-      add();
+      window.doc!.add_trip_card("trip-1", "Alps hike", "");
+      window.doc!.add_route_card(
+        "route-1", "Day 1", "", [], sample_stats, true,
+      );
+      window.doc!.add_route_card(
+        "route-2", "Day 2", "", [], sample_stats, false,
+      );
     });
-    expect(screen.getByLabelText(t("route_row.hide"))).toBeInTheDocument();
+    expect(screen.getAllByLabelText(t("route_row.show"))).toHaveLength(1);
+    expect(screen.getByText(
+      t("doc.summary", { shown: 1, total: 2, dist: dist_str(dist_m) }),
+    )).toBeInTheDocument();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("keeps the app bar title when a route card arrives", async () => {

@@ -77,6 +77,7 @@ class Backpack:
             "add_route": self.add_route,
             "import_routes": self.import_routes,
             "set_route_info": self.set_route_info,
+            "set_route_hidden": self.set_route_hidden,
             "remove_route": self.remove_route,
             "move_route": self.move_route,
             "move_alternative": self.move_alternative,
@@ -272,6 +273,7 @@ class Backpack:
             self.ui.add_route_card(
                 r.id, r.title, r.notes, r.track,
                 route.RouteStats.from_track(r.track) if r.track else None,
+                r.hidden,
             )
         self.ui.set_choices(doc.routes(), doc.choice_titles)
         self.ui.assist.clear()
@@ -695,6 +697,10 @@ class Backpack:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.SetRouteInfo(card_id, title=title, notes=notes))
 
+    async def set_route_hidden(self, card_id: str, hidden: bool) -> None:
+        with self.doc.edit(self.frontend) as ed:
+            ed.apply(model.SetRouteHidden(card_id, hidden))
+
     async def remove_route(self, card_id: str) -> None:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.RemoveRoute(card_id))
@@ -789,6 +795,7 @@ class Backpack:
                 change.route.notes,
                 track,
                 route.RouteStats.from_track(track) if track else None,
+                change.route.hidden,
             )
         elif isinstance(change, model.SetDocInfo):
             if origin is not self.frontend:

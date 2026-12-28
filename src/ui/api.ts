@@ -48,6 +48,7 @@ interface Api {
   add_route(): void;
   import_routes(files: { name: string; text: string }[]): void;
   set_route_info(card_id: string, title: string, notes: string): void;
+  set_route_hidden(card_id: string, hidden: boolean): void;
   remove_route(card_id: string): void;
   move_route(card_id: string, after_id: string | null): void;
   move_alternative(card_id: string, other_id: string): void;

@@ -106,6 +106,17 @@ class SetRouteTrack:
 
 
 @dataclass(frozen=True, slots=True)
+class SetRouteHidden:
+    route_id: str
+    hidden: bool
+
+    def apply(self, state: State) -> None:
+        r = state.route(self.route_id)
+        if r is not None:
+            state.put_route(replace(r, hidden=self.hidden))
+
+
+@dataclass(frozen=True, slots=True)
 class SetAlternative:
     """Make a route an alternative to another one, or to none with None.
 

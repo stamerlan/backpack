@@ -47,6 +47,7 @@ class Document:
                 track=track,
                 choice=r.get("choice"),
                 picked=r.get("picked", True),
+                hidden=r.get("hidden", False),
             ))
         s.tidy_choices()
         for c in d.get("chats", []):
@@ -95,6 +96,7 @@ class Document:
                     "notes": r.notes,
                     "choice": r.choice,
                     "picked": r.picked,
+                    "hidden": r.hidden,
                     "track": [asdict(p) for p in r.track],
                 }
                 for r in self._store.routes()

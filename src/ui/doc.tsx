@@ -17,8 +17,7 @@
  *     title is shown with a hint instead.
  *   - tracks: Color, sampled points, visibility and points of interest per
  *     route id, and whether the route is picked. They are held apart from the
- *     cards so typing in one does not repaint the map. Which routes are hidden
- *     is not saved, so a reopened trip shows them all.
+ *     cards so typing in one does not repaint the map.
  *   - selected: Id of the route the user picked, in the list or on the map,
  *     or null. The list shows its details.
  *   - hidden_poi: Groups of points of interest the map does not show. Saved in
@@ -135,6 +134,7 @@ export interface DocApi {
     notes: string,
     track: TrackPoint[],
     stats: RouteStats | null,
+    hidden?: boolean,
   ): void;
   /* Toggle the route's spinner. The backend turns it on while it loads
    * route details in the background (points of interest) and off once
@@ -413,7 +413,7 @@ export function Doc(props: {
           : card
       ));
     },
-    add_route_card(id, title, notes, track, stats) {
+    add_route_card(id, title, notes, track, stats, hidden = false) {
       set_cards((all) => [
         ...all,
         {
@@ -425,7 +425,7 @@ export function Doc(props: {
         ...all,
         [id]: {
           color: pick_color(all), points: track,
-          hidden: false, picked: true, pois: [],
+          hidden, picked: true, pois: [],
         },
       }));
     },
@@ -574,10 +574,9 @@ export function Doc(props: {
   }
 
   function toggle_hidden(id: string): void {
-    set_tracks((all) => {
-      const track = all[id]!;
-      return { ...all, [id]: { ...track, hidden: !track.hidden } };
-    });
+    const hidden = !tracks[id]!.hidden;
+    set_tracks((all) => ({ ...all, [id]: { ...all[id]!, hidden } }));
+    api.set_route_hidden(id, hidden);
   }
 
   /* Reorder on drop, then translate the sortable's new neighbour list back

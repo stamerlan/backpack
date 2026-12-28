@@ -112,6 +112,7 @@ from .change import (
     SetChoiceTitle,
     SetDocInfo,
     SetHiddenPoi,
+    SetRouteHidden,
     SetRouteInfo,
     SetRouteTrack,
 )
@@ -144,6 +145,7 @@ __all__ = [
     "SetChoiceTitle",
     "SetDocInfo",
     "SetHiddenPoi",
+    "SetRouteHidden",
     "SetRouteInfo",
     "SetRouteTrack",
     "TrackPoint",

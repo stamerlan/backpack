@@ -202,11 +202,12 @@ class UI:
 
     def add_route_card(
         self, card_id: str, title: str, notes: str,
-        track: "Iterable[TrackPoint]", stats: "RouteStats | None"
+        track: "Iterable[TrackPoint]", stats: "RouteStats | None",
+        hidden: bool,
     ) -> "Future[Any]":
-        return self._exec_script(
-            "doc.add_route_card", (card_id, title, notes, list(track), stats)
-        )
+        return self._exec_script("doc.add_route_card", (
+            card_id, title, notes, list(track), stats, hidden
+        ))
 
     def set_choices(
         self, routes: "Iterable[RouteData]", titles: Mapping[str, str]

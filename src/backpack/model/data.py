@@ -59,6 +59,9 @@ class RouteData:
     Routes with the same choice are alternatives to each other: they are next to
     each other in the trip, and exactly one of them is picked. A route that is
     no alternative has no choice and is always picked.
+
+    A hidden route is one the user is not taking, such as an optional side trip.
+    The map and the trip total leave it out, whether it is picked or not.
     """
 
     @staticmethod
@@ -70,6 +73,7 @@ class RouteData:
     track: tuple[TrackPoint, ...] = ()
     choice: str | None = None
     picked: bool = True
+    hidden: bool = False
 
 
 @dataclass(frozen=True, slots=True)

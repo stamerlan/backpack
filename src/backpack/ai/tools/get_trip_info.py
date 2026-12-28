@@ -21,8 +21,12 @@ def get_trip_info(ctx: RunContext[AssistRun]) -> dict[str, object]:
             notes: route notes markdown.
             choice: the same id on routes that are alternatives to each other,
                 None on a route that is no alternative.
-            picked: whether the user takes this route. Exactly one route of
-                each choice is picked, and so is every other route.
+            picked: whether the user prefers this route to its alternatives.
+                Exactly one route of each choice is picked, and so is every
+                route that is no alternative.
+            hidden: whether the user switched the route off, such as a side trip
+                they skip. The trip is made of the routes that are picked and
+                not hidden.
             start, end: first/last TrackPoint dict (lat, long, elev_m, slope,
                 dist_m, dur_s).
             stats: route totals:
@@ -46,6 +50,7 @@ def get_trip_info(ctx: RunContext[AssistRun]) -> dict[str, object]:
                     "notes": r.notes,
                     "choice": r.choice,
                     "picked": r.picked,
+                    "hidden": r.hidden,
                     "start": (r.track[0] if r.track else None),
                     "end": (r.track[-1] if r.track else None),
                     "stats": (
