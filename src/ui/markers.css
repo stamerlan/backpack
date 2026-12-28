@@ -43,7 +43,7 @@
   }
 }
 
-/* The same marker away from the map, in the list. */
+/* The same marker away from the map, in the list and on the profile. */
 .marker-dot {
   flex: none;
   display: flex;

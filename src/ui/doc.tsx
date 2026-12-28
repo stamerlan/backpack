@@ -88,6 +88,7 @@ import { MarkerList } from "./marker-list";
 import {
   MARKERS_GROUP,
   first_passes,
+  kind_of,
   marker_title,
   place_str,
   type Marker,
@@ -604,6 +605,19 @@ export function Doc(props: {
       set_opened_key(null);
   }, [has_details]);
 
+  const flags = useMemo(() => shown_markers.flatMap((view) =>
+    (passes[view.id] ?? [])
+      .filter(({ route_id }) => route_id === selected)
+      .map(({ dist_m }) => ({
+        dist_m,
+        icon: kind_of(view).icon,
+        label: view.title,
+        opened: view.id === opened_key,
+        on_click: () =>
+          set_opened_key(view.id === opened_key ? null : view.id),
+      }))
+  ), [shown_markers, passes, selected, opened_key]);
+
   function change_hidden(groups: string[]): void {
     set_hidden_poi(groups);
     api.set_hidden_poi(groups);
@@ -720,6 +734,7 @@ export function Doc(props: {
         inline_details={props.layout === "side"}
         route_loading={card.route_loading}
         lead={lead}
+        flags={flags}
         drag_listeners={listeners}
         actions={alternative_menu(card)}
         on_select={() => set_selected(card.id === selected ? null : card.id)}
@@ -847,6 +862,7 @@ export function Doc(props: {
             notes={opened.notes}
             stats={opened.stats}
             track={tracks[opened.id]!}
+            flags={flags}
             actions={alternative_menu(opened)}
             on_back={props.layout === "single"
               ? () => set_selected(null)

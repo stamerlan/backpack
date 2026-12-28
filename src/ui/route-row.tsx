@@ -15,6 +15,7 @@
  *   - route_loading: Shows a spinner while details load.
  *   - lead: What the row starts with: the grip it is dragged by, and the radio
  *     button that picks it among its alternatives.
+ *   - flags: The markers to show on the elevation profile.
  *   - drag_listeners: What starts a drag from the heading, the grip included.
  *   - actions: Buttons to show next to the delete action.
  *   - on_select: Selects the route, or closes it when it is selected already.
@@ -44,7 +45,11 @@ import { confirm_delete } from "./dialog-host";
 import { icon } from "./icon";
 import { MdInput } from "./md-input";
 import type { Coord, RouteTrack } from "./route-map";
-import { RouteProfile, type RouteProfileApi } from "./route-profile";
+import {
+  RouteProfile,
+  type ProfileFlag,
+  type RouteProfileApi,
+} from "./route-profile";
 import "./route-row.css";
 
 /* Styling Fluent components through makeStyles keeps the overrides in Griffel's
@@ -217,6 +222,7 @@ export function RouteDetails(props: {
   id: string;
   notes: string;
   track: RouteTrack;
+  flags: ProfileFlag[];
   actions: ReactNode;
   on_change: (notes: string) => void;
   on_remove: () => void;
@@ -244,6 +250,7 @@ export function RouteDetails(props: {
       {props.track.points.length > 0 && (
         <RouteProfile
           track={props.track.points}
+          flags={props.flags}
           on_hover={props.on_hover}
           on_leave={() => props.on_hover(null)}
           ref={props.profile_ref}
@@ -282,6 +289,7 @@ export function RouteRow(props: {
   route_loading: boolean;
   lead: ReactNode;
   drag_listeners: DraggableSyntheticListeners;
+  flags: ProfileFlag[];
   actions: ReactNode;
   on_select: () => void;
   on_hide: () => void;
@@ -343,6 +351,7 @@ export function RouteRow(props: {
           id={props.id}
           notes={props.notes}
           track={track}
+          flags={props.flags}
           actions={props.actions}
           on_change={(notes) => props.on_change(props.title, notes)}
           on_remove={props.on_remove}

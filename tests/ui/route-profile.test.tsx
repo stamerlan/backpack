@@ -17,6 +17,7 @@ import type uPlot from "uplot";
 import { App } from "../../src/ui/app";
 import {
   RouteProfile,
+  type ProfileFlag,
   type RouteProfileApi,
 } from "../../src/ui/route-profile";
 import { act_bridge, reset_locale, set_locale, t } from "./test-utils";
@@ -32,12 +33,24 @@ vi.mock("uplot", () => ({
   default: class {
     destroy = destroy;
     setData() {}
-    setSize() {}
+    setSize() { this.run("draw"); }
     setCursor = set_cursor;
     scales = { x: scale };
+    over = document.createElement("div");
     valToPos = (value: number) => value * 500;
-    constructor(options: uPlot.Options, readonly data: uPlot.AlignedData) {
+    constructor(
+      readonly options: uPlot.Options,
+      readonly data: uPlot.AlignedData,
+      host: HTMLElement,
+    ) {
       built.push(options);
+      host.append(this.over);
+      this.run("init");
+      this.run("draw");
+    }
+    run(hook: "init" | "draw") {
+      for (const { hooks } of this.options.plugins!)
+        (hooks[hook] as ((plot: unknown) => void) | undefined)?.(this);
     }
   },
 }));
@@ -67,7 +80,8 @@ describe("route profile cursor", () => {
     const ref = createRef<RouteProfileApi>();
     render(
       <RouteProfile
-        track={track} on_hover={() => {}} on_leave={() => {}} ref={ref}
+        track={track} flags={[]} on_hover={() => {}} on_leave={() => {}}
+        ref={ref}
       />,
     );
     await waitFor(() => expect(built).toHaveLength(1));
@@ -87,6 +101,53 @@ describe("route profile cursor", () => {
     scale.max = 0.5;
     profile.set_cursor(1);
     expect(set_cursor).toHaveBeenLastCalledWith({ left: -10, top: 0 });
+  });
+});
+
+describe("route profile flags", () => {
+  afterEach(() => { Object.assign(scale, { min: 0, max: 1 }); });
+
+  const flag: ProfileFlag = {
+    dist_m: 800, icon: "marker-food", label: "Lunch", opened: false,
+    on_click: vi.fn(),
+  };
+
+  function profile(flags: ProfileFlag[]) {
+    return (
+      <RouteProfile
+        track={track} flags={flags} on_hover={() => {}} on_leave={() => {}}
+      />
+    );
+  }
+
+  /* The space above the chart. */
+  function top(): number {
+    const padding = built[0]!.padding![0] as unknown as () => number;
+    return padding();
+  }
+
+  it("stand where the route passes the markers", async () => {
+    const view = render(profile([]));
+    await waitFor(() => expect(built).toHaveLength(1));
+    const plain = top();
+
+    view.rerender(profile([flag]));
+    const button = screen.getByRole("button", { name: "Lunch" });
+    expect(button).toHaveStyle({ left: "400px" });
+    expect(top()).toBeGreaterThan(plain);
+    fireEvent.click(button);
+    expect(flag.on_click).toHaveBeenCalledOnce();
+
+    view.rerender(profile([]));
+    expect(button).not.toBeInTheDocument();
+  });
+
+  it("leave when the chart is zoomed in elsewhere", async () => {
+    scale.max = 0.5;
+    render(profile([flag, { ...flag, dist_m: 300, label: "Water" }]));
+    await waitFor(() => expect(built).toHaveLength(1));
+    expect(screen.queryByLabelText("Lunch")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Water")).toBeInTheDocument();
   });
 });
 

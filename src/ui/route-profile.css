@@ -16,6 +16,41 @@
   border-color: var(--colorBrandStroke1);
 }
 
+/* The line goes down the whole chart from the dot, which is above it. */
+.route-profile-flag {
+  position: absolute;
+  z-index: 10;
+  top: -27px;
+  bottom: 0;
+  display: flex;
+  align-items: flex-start;
+  width: 24px;
+  padding: 0;
+  border: none;
+  color: var(--colorNeutralForeground1);
+  background:
+    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.route-profile-flag .marker-dot {
+  width: 24px;
+  height: 24px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.route-profile-flag.opened {
+  z-index: 11;
+}
+
+.route-profile-flag.opened .marker-dot {
+  border-color: #fff;
+  background: #0f6cbd;
+  color: #fff;
+}
+
 .route-profile-tip {
   position: absolute;
   top: 8px;

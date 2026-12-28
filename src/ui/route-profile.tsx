@@ -5,6 +5,7 @@
  *
  * Properties:
  *   - track: The route's sampled points, from the start of the route.
+ *   - flags: The markers the route passes.
  *   - on_hover: Reports the sample under the cursor.
  *   - on_leave: Reports that the cursor has left the chart.
  *   - ref: Receives the handle that moves the cursor.
@@ -34,6 +35,18 @@ import type { UnitSystem } from "./i18n";
 /* Fixed chart height, in px. */
 const PROFILE_H = 160;
 
+/* Space above the chart for the flags, in px. */
+const FLAGS_H = 30;
+
+/* A marker above the chart, with a line down to where the route passes it. */
+export interface ProfileFlag {
+  dist_m: number;   /* distance from route start, meters */
+  icon: string;
+  label: string;
+  opened: boolean;  /* whether the details of the marker are open */
+  on_click: () => void;
+}
+
 /* Puts the cursor on the sample with this index, null to hide it. */
 export interface RouteProfileApi {
   set_cursor(index: number | null): void;
@@ -42,6 +55,7 @@ export interface RouteProfileApi {
 interface Profile {
   plot: uPlot | null;
   track: TrackPoint[];
+  flags: ProfileFlag[];
   data: uPlot.AlignedData | null;
   width: number;
   height: number;
@@ -111,6 +125,42 @@ function cursor_plugin(profile: Profile): uPlot.Plugin {
   };
 }
 
+/* Keeps the flags over the places they stand for, also while zoomed in. */
+function flags_plugin(profile: Profile): uPlot.Plugin {
+  let box: HTMLDivElement;
+  return {
+    hooks: {
+      init: (u) => {
+        box = document.createElement("div");
+        u.over.appendChild(box);
+        /* A press on the chart starts a selection to zoom into. */
+        box.addEventListener("mousedown", (event) => event.stopPropagation());
+      },
+      draw: (u) => {
+        const { min, max } = u.scales.x!;
+        box.replaceChildren(...profile.flags.flatMap((flag) => {
+          const x = to_dist(flag.dist_m);
+          if (x < min! || x > max!)
+            return [];
+          const el = document.createElement("button");
+          el.type = "button";
+          el.className = "route-profile-flag";
+          el.classList.toggle("opened", flag.opened);
+          el.title = flag.label;
+          el.setAttribute("aria-label", flag.label);
+          el.style.left = `${u.valToPos(x, "x")}px`;
+          el.innerHTML =
+            '<span class="marker-dot"><svg width="14" height="14" ' +
+            `aria-hidden="true"><use href="icons/${flag.icon}.svg#icon" />` +
+            "</svg></span>";
+          el.addEventListener("click", flag.on_click);
+          return [el];
+        }));
+      },
+    },
+  };
+}
+
 function options(
   host: HTMLDivElement, profile: Profile, width: number, height: number,
 ): uPlot.Options {
@@ -134,7 +184,7 @@ function options(
   return {
     width,
     height,
-    padding: [12, 8, 0, 8],
+    padding: [() => profile.flags.length > 0 ? FLAGS_H : 12, 8, 0, 8],
     legend: { show: false },
     scales: { x: { time: false } },
     cursor: {
@@ -199,7 +249,7 @@ function options(
         points: { show: false },
       },
     ],
-    plugins: [cursor_plugin(profile)],
+    plugins: [cursor_plugin(profile), flags_plugin(profile)],
   };
 }
 
@@ -228,6 +278,7 @@ function sync(host: HTMLDivElement, profile: Profile): void {
 
 export function RouteProfile(props: {
   track: TrackPoint[];
+  flags: ProfileFlag[];
   on_hover: (point: TrackPoint) => void;
   on_leave: () => void;
   ref?: Ref<RouteProfileApi>;
@@ -239,6 +290,7 @@ export function RouteProfile(props: {
   const profile = held.current ??= {
     plot: null,
     track: [],
+    flags: props.flags,
     data: null,
     width: 0,
     height: 0,
@@ -295,6 +347,12 @@ export function RouteProfile(props: {
       requestAnimationFrame(() => sync(el, profile)); /* let layout settle */
     }
   }, [props.track, unit_system, dark, t]);
+
+  useEffect(() => {
+    profile.flags = props.flags;
+    /* The first flag makes room above the chart, which only a new size does. */
+    profile.plot?.setSize({ width: profile.width, height: profile.height });
+  }, [props.flags]);
 
   useImperativeHandle(props.ref, () => ({
     set_cursor(index) {
