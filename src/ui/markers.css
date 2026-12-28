@@ -22,6 +22,15 @@
   top: 9px;
 }
 
+.leaflet-marker-icon.marker-mark.opened {
+  color: #fff;
+}
+
+.marker-mark.opened svg:first-child {
+  fill: #0f6cbd;
+  stroke: #fff;
+}
+
 @media (pointer: coarse) {
   .leaflet-marker-icon.marker-mark {
     min-width: 0;

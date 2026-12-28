@@ -25,8 +25,9 @@
  *     it out.
  *   - hidden_poi: Groups of points of interest the map does not show. Saved in
  *     the trip file.
- *   - opened_poi: Key of the point of interest whose details are open, or
- *     null. They are over the map, or in the sheet in the single layout.
+ *   - opened_key: Key of the point of interest or id of the marker whose
+ *     details are open, or null. They are over the map, or in the sheet in the
+ *     single layout.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *   - profile: Handle of the selected route's elevation profile, for echoing
  *     the point under the mouse on the map. Null while the profile is closed.
@@ -82,6 +83,7 @@ import api from "./api";
 import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
+import { MarkerCard } from "./marker-card";
 import {
   first_passes,
   marker_title,
@@ -109,7 +111,7 @@ import "./doc.css";
 /* side: the panel is beside the map, and the details open in the list.
  * columns: the panel is a sheet, with the details next to the list.
  * single: the panel is a sheet, with the details in place of the list, also
- *   those of a point of interest.
+ *   those of a point of interest or a marker.
  */
 export type Layout = "side" | "columns" | "single";
 
@@ -397,7 +399,7 @@ export function Doc(props: {
   const [hidden_poi, set_hidden_poi] = useState<string[]>([]);
   const [markers, set_markers] = useState<Marker[]>([]);
   const [passes, set_passes] = useState<Record<string, MarkerPass[]>>({});
-  const [opened_poi, set_opened_poi] = useState<string | null>(null);
+  const [opened_key, set_opened_key] = useState<string | null>(null);
   const map = useRef<RouteMapApi>(null);
   const profile = useRef<RouteProfileApi>(null);
 
@@ -413,7 +415,7 @@ export function Doc(props: {
       set_hidden_poi([]);
       set_markers([]);
       set_passes({});
-      set_opened_poi(null);
+      set_opened_key(null);
     },
     add_trip_card(id, title, notes) {
       set_cards((all) => [...all, { id, kind: "trip", title, notes }]);
@@ -555,7 +557,7 @@ export function Doc(props: {
     () => list_pois(tracks, selected, hidden_poi),
     [tracks, selected, hidden_poi],
   );
-  const poi = pois.find(({ key }) => key === opened_poi);
+  const poi = pois.find(({ key }) => key === opened_key);
 
   function route_title(id: string): string {
     return routes.find((card) => card.id === id)!.title.trim()
@@ -575,25 +577,49 @@ export function Doc(props: {
       place: place_str(near, route_title, t, i18n.language),
     };
   }), [markers, passes, cards, tracks, dist_str, t]);
+  const marker = marker_views.find(({ id }) => id === opened_key);
+  const marker_place = useMemo(
+    () => marker && { key: marker.id, lat: marker.lat, long: marker.long },
+    [marker],
+  );
 
   /* Details that went away with their marker stay closed when it is back. */
+  const has_details = poi !== undefined || marker !== undefined;
   useEffect(() => {
-    if (poi === undefined)
-      set_opened_poi(null);
-  }, [poi]);
-  const poi_card = poi && (
-    <PoiCard
-      poi={poi}
-      route_title={route_title(poi.route_id)}
-      on_close={() => set_opened_poi(null)}
-    />
-  );
-  const poi_in_sheet = props.layout === "single" && poi !== undefined;
+    if (!has_details)
+      set_opened_key(null);
+  }, [has_details]);
+
+  function details_card(): ReactNode {
+    if (poi !== undefined)
+      return (
+        <PoiCard
+          poi={poi}
+          route_title={route_title(poi.route_id)}
+          on_close={() => set_opened_key(null)}
+        />
+      );
+    if (marker === undefined)
+      return null;
+    const near = first_passes(
+      passes[marker.id] ?? [], [selected ?? "", ...place_on],
+    );
+    return (
+      <MarkerCard
+        marker={marker}
+        place={place_str(near, route_title, t, i18n.language)}
+        pass={near[0]}
+        on_close={() => set_opened_key(null)}
+      />
+    );
+  }
+
+  const details_in_sheet = props.layout === "single" && has_details;
   const { on_show_panel } = props;
   useEffect(() => {
-    if (poi_in_sheet)
+    if (details_in_sheet)
       on_show_panel();
-  }, [poi_in_sheet, opened_poi, on_show_panel]);
+  }, [details_in_sheet, opened_key, on_show_panel]);
 
   const total_m =
     shown.reduce((sum, card) => sum + (card.stats?.dist_m ?? 0), 0);
@@ -740,7 +766,8 @@ export function Doc(props: {
         <div
           className="doc-stack"
           hidden={
-            poi_in_sheet || (props.layout === "single" && opened !== undefined)
+            details_in_sheet
+              || (props.layout === "single" && opened !== undefined)
           }
         >
           {cards.map((card) => card.kind === "trip" && (
@@ -775,8 +802,8 @@ export function Doc(props: {
             </Button>
           )}
         </div>
-        {poi_in_sheet && <div className="doc-poi">{poi_card}</div>}
-        {opened && !poi_in_sheet && (
+        {details_in_sheet && <div className="doc-poi">{details_card()}</div>}
+        {opened && !details_in_sheet && (
           <RoutePane
             key={opened.id}
             id={opened.id}
@@ -801,11 +828,11 @@ export function Doc(props: {
         selected={selected}
         pois={pois}
         markers={marker_views}
-        opened={poi}
+        opened={poi ?? marker_place}
         ref={map}
         on_select={set_selected}
         on_hover={hover_profile}
-        on_open={set_opened_poi}
+        on_open={set_opened_key}
         filter={
           <PoiFilter
             hidden={hidden_poi}
@@ -816,7 +843,7 @@ export function Doc(props: {
           />
         }
       >
-        {!poi_in_sheet && poi_card}
+        {!details_in_sheet && details_card()}
       </RouteMap>
     </GpxDrop>
   );

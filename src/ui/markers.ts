@@ -81,7 +81,7 @@ export function place_str(
 }
 
 const PIN_WIDTH = 34;
-const PIN_HEIGHT = 42;
+export const PIN_HEIGHT = 42;
 const PIN =
   "M17 41C17 41 2 27.5 2 17a15 15 0 0 1 30 0C32 27.5 17 41 17 41z";
 
@@ -91,11 +91,14 @@ const PIN =
 export function draw_markers(
   layer: leaflet.LayerGroup,
   markers: MarkerView[],
+  opened: string | null,
+  on_open: (key: string | null) => void,
 ): void {
   layer.clearLayers();
-  for (const view of markers)
-    put_marker(layer, view, {
-      className: "marker-mark",
+  for (const view of markers) {
+    const is_opened = view.id === opened;
+    const marker = put_marker(layer, view, {
+      className: is_opened ? "marker-mark opened" : "marker-mark",
       html:
         `<svg viewBox="0 0 ${PIN_WIDTH} ${PIN_HEIGHT}" aria-hidden="true">` +
         `<path d="${PIN}" /></svg>` +
@@ -103,11 +106,12 @@ export function draw_markers(
         `<use href="icons/${kind_of(view).icon}.svg#icon" /></svg>`,
       iconSize: [PIN_WIDTH, PIN_HEIGHT],
       iconAnchor: [PIN_WIDTH / 2, PIN_HEIGHT - 1],
-    }, 3000, view.title).bindTooltip(
-      () => place_label(view.title, view.place),
-      {
+    }, is_opened ? 4000 : 3000, view.title);
+    marker.on("click", () => on_open(is_opened ? null : view.id));
+    if (!is_opened)
+      marker.bindTooltip(() => place_label(view.title, view.place), {
         className: "poi-label", direction: "top", offset: [0, -PIN_HEIGHT],
         opacity: 1,
-      },
-    );
+      });
+  }
 }

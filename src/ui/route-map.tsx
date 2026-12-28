@@ -7,14 +7,15 @@
  *   - selected: Id of the route to draw thicker and on top, or null.
  *   - pois: The points of interest to draw.
  *   - markers: The markers of the user to draw.
- *   - opened: The point whose details are open, if any. Its marker is filled.
+ *   - opened: The point or marker whose details are open, if any. Its marker is
+ *     filled.
  *   - filter: The button that filters the points, shown with the others.
  *   - children: The details to show next to that marker, if they go there.
  *   - ref: Receives the handle that moves the hover dot.
  *   - on_select: Reports the route whose line was clicked.
  *   - on_hover: Reports the index of the selected route's point nearest to the
  *     mouse while it is on that route's line, null once it has left.
- *   - on_open: Reports the key of the point whose marker was clicked, null to
+ *   - on_open: Reports the key of the point or marker that was clicked, null to
  *     close the details.
  *
  * State:
@@ -43,7 +44,7 @@ import type { TFunction } from "i18next";
 import * as leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { scale_of } from "./i18n";
-import { draw_markers, type MarkerView } from "./markers";
+import { PIN_HEIGHT, draw_markers, type MarkerView } from "./markers";
 import { draw_pois, type MapPoi, type Poi } from "./poi";
 import "./route-map.css";
 
@@ -109,6 +110,11 @@ export interface TrackPoint extends Coord {
   slope: number;
   dist_m: number;   /* distance from route start, meters */
   dur_s: number;    /* estimated time from route start, seconds */
+}
+
+/* What the map opens the details of: a point of interest or a marker. */
+export interface MapPlace extends Coord {
+  key: string;
 }
 
 /* One route as the map draws it. */
@@ -455,7 +461,7 @@ export function RouteMap(props: {
   selected: string | null;
   pois: MapPoi[];
   markers: MarkerView[];
-  opened: MapPoi | undefined;
+  opened: MapPlace | undefined;
   on_select: (id: string) => void;
   on_hover: (index: number | null) => void;
   on_open: (key: string | null) => void;
@@ -545,12 +551,13 @@ export function RouteMap(props: {
 
   useEffect(() => {
     if (ctl !== null)
-      draw_markers(ctl.markers, markers);
-  }, [ctl, markers]);
+      draw_markers(ctl.markers, markers, opened_key, on_open);
+  }, [ctl, markers, opened_key, on_open]);
 
   const has_card = Boolean(props.children);
   const lat = opened?.lat;
   const long = opened?.long;
+  const is_marker = markers.some(({ id }) => id === opened_key);
   useEffect(() => { opened_at.current = opened; }, [opened]);
 
   useEffect(() => {
@@ -562,7 +569,7 @@ export function RouteMap(props: {
       closeButton: false,
       minWidth: 264,
       maxWidth: 264,
-      offset: [0, -14],
+      offset: [0, is_marker ? -PIN_HEIGHT : -14],
       autoPanPaddingTopLeft: [12, 12],
       autoPanPaddingBottomRight: [56, 48],
     }).setLatLng([lat, long]).setContent(card).openOn(ctl.map);
@@ -572,7 +579,7 @@ export function RouteMap(props: {
       popup.off("remove", close);
       popup.remove();
     };
-  }, [ctl, card, has_card, opened_key, lat, long, on_open]);
+  }, [ctl, card, has_card, opened_key, is_marker, lat, long, on_open]);
 
   useImperativeHandle(props.ref, () => ({
     set_hover(point) {

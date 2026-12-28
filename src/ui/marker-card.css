@@ -1,0 +1,7 @@
+.marker-card-note {
+  max-height: 180px;
+  padding-top: 8px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  overflow-y: auto;
+  white-space: pre-wrap;
+}

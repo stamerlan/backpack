@@ -2,12 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
+  fireEvent,
   render,
+  screen,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { Doc, type Layout } from "../../src/ui/doc";
-import type { Marker } from "../../src/ui/markers";
+import type { Marker, MarkerPass } from "../../src/ui/markers";
 import type { TrackPoint } from "../../src/ui/route-map";
 import { act_bridge, t } from "./test-utils";
 
@@ -21,6 +24,10 @@ const lunch: Marker = {
 const car: Marker = {
   id: "m2", lat: 53.05, long: 18.05, kind: "other", name: "", notes: "",
 };
+
+function pass(route_id: string, km: number, off_m = 0): MarkerPass {
+  return { route_id, dist_m: km * 1000, off_m, elev_m: 2059 };
+}
 
 const track: TrackPoint[] = [[53, 18], [53.1, 18.1]].map(([lat, long]) => ({
   lat: lat!, long: long!, elev_m: 0, slope: 0, dist_m: 0, dur_s: 0,
@@ -69,6 +76,22 @@ describe("markers", () => {
     return within(document.querySelector<HTMLElement>(".leaflet-marker-pane")!)
       .queryByRole("button", { name });
   }
+
+  it("gives the place on the selected route in the details", async () => {
+    mount("side", lunch);
+    act_bridge(() => window.doc!.set_marker_passes(
+      "m1", [pass("r1", 3.8), pass("r2", 1, 70)],
+    ));
+    fireEvent.click(on_map("Lunch")!);
+    const card = screen.getByRole("region", { name: t("marker.label") });
+    expect(card).toHaveTextContent(
+      "Food, 2,059 m3.80 km into North PassOn the routeFlat rocks"
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Grey Peak" }));
+    expect(card).toHaveTextContent(
+      "Food1.00 km into Grey Peak70 m off the route"
+    );
+  });
 
   it("shows a kind of a newer version as other", () => {
     mount("side", { ...car, kind: "volcano" });
