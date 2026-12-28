@@ -59,7 +59,6 @@ import {
   useSensor,
   useSensors,
   type CollisionDetection,
-  type DragEndEvent,
   type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import {
@@ -296,6 +295,50 @@ function SortableItem(props: {
   );
 }
 
+/* The routes or choices as a list to reorder. Each list is a drag area of its
+ * own, so an item only trades places with the others in it.
+ *
+ * Properties:
+ *   - ids: Ids of the items, in display order.
+ *   - label: Name of the list.
+ *   - on_move: Reports the places an item was dragged from and to.
+ */
+function SortableList(props: {
+  ids: string[];
+  label?: string;
+  on_move: (from: number, to: number) => void;
+  children: ReactNode;
+}) {
+  /* A small distance gate lets a plain tap on the grip fall through as a
+   * click, so a drag only starts once the pointer or finger actually moves.
+   * The keyboard sensor makes the grip reorder with the arrow keys too.
+   */
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: step_by_key,
+    }),
+  );
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={find_target}
+      onDragEnd={({ active, over }) => {
+        const from = props.ids.indexOf(String(active.id));
+        const to = props.ids.indexOf(String(over?.id));
+        if (from !== -1 && to !== -1 && from !== to)
+          props.on_move(from, to);
+      }}
+    >
+      <SortableContext items={props.ids} strategy={verticalListSortingStrategy}>
+        <ul className="doc-routes" aria-label={props.label}>
+          {props.children}
+        </ul>
+      </SortableContext>
+    </DndContext>
+  );
+}
+
 export function Doc(props: {
   layout: Layout;
   panel_open: boolean;
@@ -313,17 +356,6 @@ export function Doc(props: {
   const [opened_poi, set_opened_poi] = useState<string | null>(null);
   const map = useRef<RouteMapApi>(null);
   const profile = useRef<RouteProfileApi>(null);
-
-  /* A small distance gate lets a plain tap on the grip fall through as a
-   * click, so a drag only starts once the pointer or finger actually moves.
-   * The keyboard sensor makes the grip reorder with the arrow keys too.
-   */
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: step_by_key,
-    }),
-  );
 
   /* Built once: the state setters it closes over never change identity, so
    * the backend always reaches the live document through the same object.
@@ -464,7 +496,6 @@ export function Doc(props: {
 
   const routes = cards.filter((card) => card.kind === "route");
   const blocks = to_blocks(routes);
-  const block_ids = blocks.map(({ id }) => id);
   const picked = routes.filter((card) => tracks[card.id]!.picked);
   const shown = picked.filter((card) => !tracks[card.id]!.hidden);
   const opened = props.layout === "side"
@@ -524,14 +555,7 @@ export function Doc(props: {
    * into the backend's after_id contract: the id the card now trails, or
    * null when it leads the routes. Any route of a choice stands for all.
    */
-  function on_drag_end(event: DragEndEvent): void {
-    const { active, over } = event;
-    if (over === null || active.id === over.id)
-      return;
-    const from = block_ids.indexOf(String(active.id));
-    const to = block_ids.indexOf(String(over.id));
-    if (from === -1 || to === -1)
-      return;
+  function move_block(from: number, to: number): void {
     const id = blocks[from]!.routes[0]!.id;
     const ordered = arrayMove(blocks, from, to);
     const after_id = to === 0 ? null : ordered[to - 1]!.routes.at(-1)!.id;
@@ -633,26 +657,19 @@ export function Doc(props: {
               on_change={(title, notes) => doc.set_trip_card(title, notes)}
             />
           ))}
-          <DndContext
-            sensors={sensors}
-            collisionDetection={find_target}
-            onDragEnd={on_drag_end}
+          <SortableList
+            ids={blocks.map(({ id }) => id)}
+            label={t("doc.routes")}
+            on_move={move_block}
           >
-            <SortableContext
-              items={block_ids}
-              strategy={verticalListSortingStrategy}
-            >
-              <ul className="doc-routes" aria-label={t("doc.routes")}>
-                {blocks.map((block) => (
-                  <SortableItem key={block.id} id={block.id}>
-                    {(grip) => block.routes.length > 1
-                      ? choice_box(block, grip)
-                      : route_row(block.routes[0]!, grip)}
-                  </SortableItem>
-                ))}
-              </ul>
-            </SortableContext>
-          </DndContext>
+            {blocks.map((block) => (
+              <SortableItem key={block.id} id={block.id}>
+                {(grip) => block.routes.length > 1
+                  ? choice_box(block, grip)
+                  : route_row(block.routes[0]!, grip)}
+              </SortableItem>
+            ))}
+          </SortableList>
           {routes.length === 0 ? <EmptyTrip /> : (
             <Button
               className={styles.add_route}
