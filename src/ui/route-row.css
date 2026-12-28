@@ -79,6 +79,12 @@
   outline: 1px solid var(--colorNeutralStroke1);
 }
 
+/* A drag from the text moves the route, so it must not select it too. */
+.route-row-main :is(.route-row-title, .route-row-stats) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .route-row-text {
   flex: 1 1 auto;
   min-width: 0;

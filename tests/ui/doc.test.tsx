@@ -567,7 +567,9 @@ describe("document view", () => {
     /* Drag from the middle of one item to the middle of another. The rows are
      * 50 px tall and have no gaps, since jsdom has no layout.
      */
-    async function drag(from: HTMLElement, id: string, to: string) {
+    async function drag(
+      from: HTMLElement, id: string, to: string, pointerType = "mouse",
+    ) {
       const tops: Record<string, [number, number]> = {
         "day-1": [0, 50], "choice-1": [50, 150], "last": [150, 200],
         "ridge": [50, 100], "lake": [100, 150],
@@ -581,6 +583,7 @@ describe("document view", () => {
         clientX: 10,
         clientY: (tops[target]![0] + tops[target]![1]) / 2,
         isPrimary: true,
+        pointerType,
         button: 0,
       });
       try {
@@ -610,7 +613,35 @@ describe("document view", () => {
       expect(route_order_of_all()).toEqual(["day-1", "lake", "ridge", "last"]);
     });
 
-    it("keeps an alternative in its choice wherever it is dropped", async () => {
+    it("drags a route by its title with a mouse", async () => {
+      mount_choice();
+      await drag(screen.getByText("lake"), "lake", "ridge");
+      await drag(screen.getByText("last"), "last", "day-1");
+      expect(dispatch.mock.calls).toEqual([
+        ["move_alternative", "lake", "ridge"], ["move_route", "last", null],
+      ]);
+    });
+
+    it("drags with a finger by the grip only", async () => {
+      mount_choice();
+      await drag(screen.getByText("lake"), "lake", "ridge", "touch");
+      expect(dispatch).not.toHaveBeenCalled();
+      await drag(grip("lake"), "lake", "ridge", "touch");
+      expect(dispatch).toHaveBeenCalledOnce();
+    });
+
+    it("leaves a drag in the title field to its text", async () => {
+      const user = userEvent.setup();
+      mount_choice();
+      await user.click(await route_button("lake"));
+      await drag(screen.getByDisplayValue("lake"), "lake", "ridge");
+      await drag(
+        screen.getByPlaceholderText(t("doc.choice")), "choice-1", "day-1",
+      );
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it("keeps an alternative in its choice after any drop", async () => {
       mount_choice();
       await drag(grip("ridge"), "ridge", "last");
       expect(dispatch).toHaveBeenCalledExactlyOnceWith(

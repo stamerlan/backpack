@@ -15,6 +15,7 @@
  *   - route_loading: Shows a spinner while details load.
  *   - lead: What the row starts with: the grip it is dragged by, and the radio
  *     button that picks it among its alternatives.
+ *   - drag_listeners: What starts a drag from the heading, the grip included.
  *   - actions: Buttons to show next to the delete action.
  *   - on_select: Selects the route, or closes it when it is selected already.
  *   - on_hide: Hides the route from the map and the trip total, or shows it
@@ -34,6 +35,7 @@ import {
   Spinner,
   tokens,
 } from "@fluentui/react-components";
+import type { DraggableSyntheticListeners } from "@dnd-kit/core";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { dist_str, elev_str } from "./i18n";
@@ -119,7 +121,9 @@ function elev_title(t: TFunction, stats: RouteStats): string {
   });
 }
 
-/* A title that turns into a field under the pointer or the focus. */
+/* A title that turns into a field under the pointer or the focus. A drag from
+ * it selects its text instead of moving the route.
+ */
 export function TitleField(props: {
   title: string;
   placeholder: string;
@@ -135,6 +139,7 @@ export function TitleField(props: {
       value={props.title}
       onChange={(_event, data) => props.on_change(data.value)}
       onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         /* Enter finishes the edit by leaving the field. */
         if (event.key === "Enter")
@@ -187,7 +192,7 @@ export function RouteText(props: {
 }
 
 /* The handle a row or a whole choice is dragged by. It takes what dnd-kit
- * needs to start a drag from it with a pointer, a finger or the keyboard.
+ * needs to start a drag from it with the keyboard.
  */
 export function Grip(props: ComponentProps<"button">) {
   const { t } = useTranslation();
@@ -275,6 +280,7 @@ export function RouteRow(props: {
   inline_details: boolean;
   route_loading: boolean;
   lead: ReactNode;
+  drag_listeners: DraggableSyntheticListeners;
   actions: ReactNode;
   on_select: () => void;
   on_hide: () => void;
@@ -291,7 +297,7 @@ export function RouteRow(props: {
 
   return (
     <div className={mergeClasses("route-row", selected && "selected")}>
-      <div className="route-row-head">
+      <div className="route-row-head" {...props.drag_listeners}>
         {props.lead}
         {/* Clicks on the button and on the text over it both end up here. */}
         <div

@@ -32,8 +32,9 @@
  * Reordering runs through dnd-kit: a DndContext with pointer, touch and
  * keyboard sensors wraps a vertical SortableContext of the routes, so a drag
  * started from a route's grip works the same on a mouse or a finger and
- * auto-scrolls the panel when it reaches an edge. Alternatives are dragged
- * together, by the grip of their choice, or among each other by their own.
+ * auto-scrolls the panel when it reaches an edge. A mouse or a pen can also
+ * drag by the rest of the row's heading. Alternatives are dragged together, by
+ * the grip of their choice, or among each other by their own rows.
  */
 import {
   useCallback,
@@ -41,6 +42,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import {
@@ -59,7 +61,9 @@ import {
   useSensor,
   useSensors,
   type CollisionDetection,
+  type DraggableSyntheticListeners,
   type KeyboardCoordinateGetter,
+  type PointerSensorOptions,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -253,15 +257,32 @@ const find_target: CollisionDetection = (args) => {
   return hits.length > 0 ? hits : closestCenter(args);
 };
 
+/* A finger on a heading scrolls the list, so it drags only by the grip. */
+class HeadingSensor extends PointerSensor {
+  static override activators = [{
+    eventName: "onPointerDown" as const,
+    handler(event: PointerEvent, options: PointerSensorOptions): boolean {
+      if (
+        event.pointerType === "touch"
+          && (event.target as Element).closest(".route-row-grip") === null
+      )
+        return false;
+      return PointerSensor.activators[0]!.handler(event, options);
+    },
+  }];
+}
+
 /* A route or a choice as a sortable list item. useSortable must run in a
  * component of its own since it is a hook, so this holds the drag wiring the
- * document map cannot: the grip becomes the drag activator, and the wrapper
- * carries the transform dnd-kit uses to slide siblings apart while an item is
- * in flight.
+ * document map cannot, and the wrapper carries the transform dnd-kit uses to
+ * slide siblings apart while an item is in flight. The listeners go on the
+ * heading with the grip in it. The grip is what the keyboard drags by.
  */
 function SortableItem(props: {
   id: string;
-  children: (grip: ReactNode) => ReactNode;
+  children: (
+    grip: ReactNode, listeners: DraggableSyntheticListeners,
+  ) => ReactNode;
 }) {
   const {
     attributes,
@@ -289,7 +310,7 @@ function SortableItem(props: {
       className={mergeClasses("doc-route", isDragging && "dragging")}
     >
       {props.children(
-        <Grip ref={setActivatorNodeRef} {...attributes} {...listeners} />
+        <Grip ref={setActivatorNodeRef} {...attributes} />, listeners,
       )}
     </li>
   );
@@ -309,12 +330,12 @@ function SortableList(props: {
   on_move: (from: number, to: number) => void;
   children: ReactNode;
 }) {
-  /* A small distance gate lets a plain tap on the grip fall through as a
+  /* A small distance gate lets a plain tap on the heading fall through as a
    * click, so a drag only starts once the pointer or finger actually moves.
    * The keyboard sensor makes the grip reorder with the arrow keys too.
    */
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(HeadingSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: step_by_key,
     }),
@@ -588,7 +609,11 @@ export function Doc(props: {
     );
   }
 
-  function route_row(card: RouteCardView, lead: ReactNode): ReactNode {
+  function route_row(
+    card: RouteCardView,
+    lead: ReactNode,
+    listeners: DraggableSyntheticListeners,
+  ): ReactNode {
     return (
       <RouteRow
         id={card.id}
@@ -600,6 +625,7 @@ export function Doc(props: {
         inline_details={props.layout === "side"}
         route_loading={card.route_loading}
         lead={lead}
+        drag_listeners={listeners}
         actions={alternative_menu(card)}
         on_select={() => set_selected(card.id === selected ? null : card.id)}
         on_hide={() => toggle_hidden(card.id)}
@@ -612,7 +638,11 @@ export function Doc(props: {
   }
 
   /* The backend answers a pick, since it can change the later choices too. */
-  function choice_box(block: RouteBlock, grip: ReactNode): ReactNode {
+  function choice_box(
+    block: RouteBlock,
+    grip: ReactNode,
+    listeners: DraggableSyntheticListeners,
+  ): ReactNode {
     const title = choice_titles[block.id] ?? "";
     return (
       <div
@@ -620,7 +650,7 @@ export function Doc(props: {
         role="radiogroup"
         aria-label={title.trim() || t("doc.choice")}
       >
-        <div className="doc-choice-head">
+        <div className="doc-choice-head" {...listeners}>
           {grip}
           <TitleField
             title={title}
@@ -638,7 +668,7 @@ export function Doc(props: {
         >
           {block.routes.map((card) => (
             <SortableItem key={card.id} id={card.id}>
-              {(own_grip) => route_row(card, (
+              {(own_grip, own_listeners) => route_row(card, (
                 <>
                   {own_grip}
                   <Radio
@@ -651,7 +681,7 @@ export function Doc(props: {
                     onChange={() => api.pick_route(card.id)}
                   />
                 </>
-              ))}
+              ), own_listeners)}
             </SortableItem>
           ))}
         </SortableList>
@@ -685,9 +715,9 @@ export function Doc(props: {
           >
             {blocks.map((block) => (
               <SortableItem key={block.id} id={block.id}>
-                {(grip) => block.routes.length > 1
-                  ? choice_box(block, grip)
-                  : route_row(block.routes[0]!, grip)}
+                {(grip, listeners) => block.routes.length > 1
+                  ? choice_box(block, grip, listeners)
+                  : route_row(block.routes[0]!, grip, listeners)}
               </SortableItem>
             ))}
           </SortableList>
