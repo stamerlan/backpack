@@ -18,6 +18,14 @@ JOIN_M = 500.0
 # meter or more, which over a few meters between points looks like a cliff.
 SLOPE_WINDOW_M = 50.0
 
+# How far from a route a marker still counts as on it. A camp is often a bit off
+# the trail, and so is a place picked on a map that is zoomed out.
+MARKER_NEAR_M = 100.0
+
+# How far a route goes on before it passes a marker once more, such as on the
+# way back. Closer than that it is only winding past it.
+MARKER_AGAIN_M = 1000.0
+
 
 @dataclass(frozen=True, slots=True)
 class RouteStats:
@@ -63,6 +71,16 @@ class RouteStats:
             elev_net_m=elev[-1] - elev[0],
             elev_mean_m=_mean_elev(track),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class MarkerPass:
+    """The place where a route passes a marker."""
+
+    route_id: str
+    dist_m: float   # distance from route start, meters
+    off_m: float    # straight distance from the marker, meters
+    elev_m: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +191,45 @@ def follow_pick(
             picks.append(taken.id)
         end = taken.track[-1]
     return tuple(picks)
+
+
+def marker_passes(
+    routes: Iterable[model.RouteData], marker: model.Marker
+) -> tuple[MarkerPass, ...]:
+    """Where the routes pass a marker, no farther than MARKER_NEAR_M from it.
+
+    A route that goes out and back passes it twice. Distances are measured to
+    the line between the track points, which can be far apart, on a flat earth.
+    """
+    passes = list[MarkerPass]()
+    north = marker.lat + MARKER_NEAR_M / M_PER_DEG_LAT
+    south = marker.lat - MARKER_NEAR_M / M_PER_DEG_LAT
+    k = math.cos(math.radians(marker.lat))
+    for r in routes:
+        last_m: float | None = None     # where the route was near it last
+        for a, b in zip(r.track, r.track[1:]):
+            # Skips most of the track at once
+            if a.lat > north < b.lat or a.lat < south > b.lat:
+                continue
+            ay, by = a.lat - marker.lat, b.lat - marker.lat
+            ax = ((a.long - marker.long + 180) % 360 - 180) * k
+            bx = ((b.long - marker.long + 180) % 360 - 180) * k
+            dx, dy = bx - ax, by - ay
+            sq = dx * dx + dy * dy
+            t = 0.0 if sq == 0 else min(max(-(ax * dx + ay * dy) / sq, 0), 1)
+            off_m = math.hypot(ax + dx * t, ay + dy * t) * M_PER_DEG_LAT
+            if off_m > MARKER_NEAR_M:
+                continue
+            dist_m = a.dist_m + (b.dist_m - a.dist_m) * t
+            here = MarkerPass(
+                r.id, dist_m, off_m, a.elev_m + (b.elev_m - a.elev_m) * t
+            )
+            if last_m is None or dist_m - last_m > MARKER_AGAIN_M:
+                passes.append(here)
+            elif off_m < passes[-1].off_m:
+                passes[-1] = here
+            last_m = dist_m
+    return tuple(passes)
 
 
 def sample(
