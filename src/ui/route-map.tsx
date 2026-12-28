@@ -91,6 +91,7 @@ const LINE_WEIGHT = 4;
 const SELECTED_WEIGHT = 7;
 const CASING_WEIGHT = 4;    /* added to the weight of the line it outlines */
 const HOVER_WEIGHT = 28;    /* how wide the selected line is to the mouse */
+const NOT_PICKED_DASH = "8 10";
 const END_RADIUS = 4;
 const HOVER_RADIUS = 6;
 const MARKER_WEIGHT = 2;
@@ -113,6 +114,7 @@ export interface RouteTrack {
   color: string;
   points: TrackPoint[];
   hidden: boolean;  /* left out of the map and of the trip total */
+  picked: boolean;  /* false for an alternative the user does not take */
   pois: Poi[];      /* points of interest near it, empty until loaded */
 }
 
@@ -355,7 +357,8 @@ function nearest_point(line: leaflet.Point[], at: leaflet.Point): number {
     : end;
 }
 
-/* Draws the routes, the selected one last so it lies on top. The view only
+/* Draws the routes, the selected one last so it lies on top, and the
+ * alternatives that are not picked first and dashed. The view only
  * moves when a route is added: selecting, hiding or removing one must not
  * throw away the user's pan and zoom.
  */
@@ -369,18 +372,24 @@ function paint(
   const all = Object.keys(tracks);
   const ids = all
     .filter((id) => !tracks[id]!.hidden)
-    .sort((a, b) => Number(a === selected) - Number(b === selected));
+    .sort((a, b) =>
+      Number(a === selected) - Number(b === selected)
+        || Number(tracks[a]!.picked) - Number(tracks[b]!.picked)
+    );
 
   ctl.routes.clearLayers();
   for (const id of ids) {
-    const { color, points } = tracks[id]!;
+    const { color, points, picked } = tracks[id]!;
     const weight = id === selected ? SELECTED_WEIGHT : LINE_WEIGHT;
     const line = points.map(to_coords);
     const drawn = leaflet.featureGroup([
       leaflet.polyline(line, {
         weight: weight + CASING_WEIGHT, color: "#fff", opacity: 1,
       }),
-      leaflet.polyline(line, { weight, color, opacity: 1 }),
+      leaflet.polyline(line, {
+        weight, color, opacity: 1,
+        dashArray: picked ? undefined : NOT_PICKED_DASH,
+      }),
     ]).on("click", () => on_select(id)).addTo(ctl.routes);
     if (id !== selected)
       continue;

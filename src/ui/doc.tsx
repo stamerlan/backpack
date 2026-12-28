@@ -345,7 +345,8 @@ export function Doc(props: {
       set_tracks((all) => ({
         ...all,
         [id]: {
-          color: pick_color(all), points: track, hidden: false, pois: [],
+          color: pick_color(all), points: track,
+          hidden: false, picked: true, pois: [],
         },
       }));
     },

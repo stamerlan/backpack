@@ -25,12 +25,14 @@ const tracks: RouteTracks = {
     color: "#111111",
     points: [point(53, 18), point(53.1, 18.1)],
     hidden: false,
+    picked: true,
     pois: [],
   },
   "route-2": {
     color: "#222222",
     points: [point(53.1, 18.1), point(53.2, 18)],
     hidden: false,
+    picked: true,
     pois: [],
   },
 };
@@ -206,6 +208,17 @@ describe("route map", () => {
     view.rerender(map_view({ tracks, selected: "route-1" }));
     expect(line(view.container, "route-1")).toBeInTheDocument();
     expect(fit).not.toHaveBeenCalled();
+  });
+
+  it("dashes a route that is not picked", () => {
+    const { container } = mount_map({
+      tracks: {
+        ...tracks, "route-2": { ...tracks["route-2"]!, picked: false },
+      },
+    });
+    expect(line(container, "route-1"))
+      .not.toHaveAttribute("stroke-dasharray");
+    expect(line(container, "route-2")).toHaveAttribute("stroke-dasharray");
   });
 
   it("frames the whole trip again on request", () => {

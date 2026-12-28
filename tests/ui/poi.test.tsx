@@ -14,7 +14,7 @@ function poi(osm_id: number, osm_tags: Poi["osm_tags"], dist_m = 7000): Poi {
 function tracks(...routes: Poi[][]): RouteTracks {
   return Object.fromEntries(routes.map((pois, index) => [
     `route-${index + 1}`,
-    { color: "#111111", points: [], hidden: false, pois },
+    { color: "#111111", points: [], hidden: false, picked: true, pois },
   ]));
 }
 
@@ -51,6 +51,13 @@ describe("points of interest on the map", () => {
     expect(list_pois(shared, null, [])).toMatchObject([{ dist_m: 9000 }]);
     expect(list_pois(shared, "route-2", []))
       .toMatchObject([{ dist_m: 100, route_id: "route-2" }]);
+  });
+
+  it("shows the points of a route not picked only while it is selected", () => {
+    const both = tracks([poi(1, {})], [poi(2, {})]);
+    both["route-2"]!.picked = false;
+    expect(list_pois(both, null, [])).toMatchObject([{ osm_id: 1 }]);
+    expect(list_pois(both, "route-2", [])).toHaveLength(2);
   });
 
   it("keeps a point of a hidden route while another one has it", () => {

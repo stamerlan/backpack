@@ -84,7 +84,8 @@ export interface MapPoi extends Poi {
 }
 
 /* What the map shows: the points near the visible routes, each of them once.
- * One near several routes belongs to the selected route if that is among them,
+ * Those near an alternative that is not picked show while it is selected. One
+ * near several routes belongs to the selected route if that is among them,
  * or else to the first. Lakes and ponds are left out, since the base map draws
  * them already, and so are the points of the hidden groups.
  */
@@ -93,7 +94,7 @@ export function list_pois(
 ): MapPoi[] {
   const pois = new Map<string, MapPoi>();
   for (const [route_id, track] of Object.entries(tracks)) {
-    if (track.hidden)
+    if (track.hidden || (!track.picked && route_id !== selected))
       continue;
     for (const poi of track.pois) {
       const key = `${poi.osm_type}${poi.osm_id}`;
