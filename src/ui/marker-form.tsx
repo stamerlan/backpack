@@ -1,9 +1,10 @@
-/* The form of a marker, shown in place of its details while the user
+/* The form of a marker, shown in place of its details while the user adds or
  * edits it. Every change is kept as it is made, so the form can also be left by
  * a click elsewhere. Cancel takes all of them back.
  *
  * Properties:
  *   - marker: The marker to edit.
+ *   - is_new: Whether the marker was just added.
  *   - on_change: Reports the marker with every change.
  *   - on_done: Closes the form.
  *   - on_cancel: Closes the form and undoes what was done since it opened.
@@ -22,6 +23,7 @@ import "./marker-form.css";
 
 export function MarkerForm(props: {
   marker: Marker;
+  is_new: boolean;
   on_change: (marker: Marker) => void;
   on_done: () => void;
   on_cancel: () => void;
@@ -44,13 +46,13 @@ export function MarkerForm(props: {
   return (
     <form
       className="marker-form"
-      aria-label={t("marker.edit_title")}
+      aria-label={t(props.is_new ? "marker.new_title" : "marker.edit_title")}
       onSubmit={(event) => {
         event.preventDefault();
         props.on_done();
       }}
     >
-      <h2>{t("marker.edit_title")}</h2>
+      <h2>{t(props.is_new ? "marker.new_title" : "marker.edit_title")}</h2>
       <Input
         ref={name}
         aria-label={t("marker.name")}

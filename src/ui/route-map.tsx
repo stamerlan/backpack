@@ -17,6 +17,7 @@
  *     mouse while it is on that route's line, null once it has left.
  *   - on_open: Reports the key of the point or marker that was clicked, null to
  *     close the details.
+ *   - on_add: Reports the place where the user wants a new marker.
  *   - on_move: Reports the place the opened marker was dragged to. Null while
  *     it stays where it is.
  *
@@ -25,10 +26,13 @@
  *   - card: The element Leaflet places on the map, which the details are
  *     rendered into.
  *   - tiles_failed: Whether the message about missing tiles is shown.
+ *   - menu: The place the user right-clicked or held a finger on, null while
+ *     its menu is closed.
  */
 import {
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -37,6 +41,10 @@ import {
 import { createPortal } from "react-dom";
 import {
   Button,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
   MessageBar,
   MessageBarActions,
   MessageBarBody,
@@ -46,6 +54,7 @@ import type { TFunction } from "i18next";
 import * as leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { scale_of } from "./i18n";
+import { icon } from "./icon";
 import { PIN_HEIGHT, draw_markers, type MarkerView } from "./markers";
 import { draw_pois, type MapPoi, type Poi } from "./poi";
 import "./route-map.css";
@@ -467,6 +476,7 @@ export function RouteMap(props: {
   on_select: (id: string) => void;
   on_hover: (index: number | null) => void;
   on_open: (key: string | null) => void;
+  on_add: (at: Coord) => void;
   on_move: ((at: Coord) => void) | null;
   filter?: ReactNode;
   children?: ReactNode;
@@ -487,6 +497,8 @@ export function RouteMap(props: {
     return el;
   });
   const [tiles_failed, set_tiles_failed] = useState(false);
+  const [menu, set_menu] =
+    useState<Coord & { x: number; y: number } | null>(null);
 
   /* Leaflet cannot frame anything in a host without a size, so the map waits
    * for the first layout. After that it follows the host, which changes size
@@ -564,6 +576,33 @@ export function RouteMap(props: {
       draw_markers(ctl.markers, markers, opened_key, on_open, on_move);
   }, [ctl, markers, opened_key, on_open, on_move]);
 
+  useEffect(() => {
+    if (ctl === null)
+      return;
+    const open_menu = (event: leaflet.LeafletMouseEvent): void => {
+      const { lat, lng } = event.latlng.wrap();
+      const { clientX: x, clientY: y } = event.originalEvent;
+      set_menu({ lat, long: lng, x, y });
+    };
+    ctl.map.on("contextmenu", open_menu);
+    return () => { ctl.map.off("contextmenu", open_menu); };
+  }, [ctl]);
+
+  /* The place itself, since a finger covers it and the menu is beside it. */
+  useEffect(() => {
+    if (ctl === null || menu === null)
+      return;
+    const dot = leaflet.circleMarker(to_coords(menu), {
+      radius: HOVER_RADIUS, weight: MARKER_WEIGHT, color: "#fff",
+      fillColor: "#0f6cbd", fillOpacity: 1, interactive: false,
+    }).addTo(ctl.map);
+    return () => { dot.remove(); };
+  }, [ctl, menu]);
+
+  const menu_target = useMemo(() => menu && {
+    getBoundingClientRect: () => new DOMRect(menu.x, menu.y, 0, 0),
+  }, [menu]);
+
   const has_card = Boolean(props.children);
   const lat = opened?.lat;
   const long = opened?.long;
@@ -633,6 +672,29 @@ export function RouteMap(props: {
       )}
       {ctl !== null && createPortal(props.filter, ctl.filter)}
       {createPortal(props.children, card)}
+      {menu !== null && (
+        <Menu
+          open
+          onOpenChange={(_event, { open }) => {
+            if (!open)
+              set_menu(null);
+          }}
+          positioning={{
+            position: "below", align: "start", offset: 8, target: menu_target,
+          }}
+        >
+          <MenuPopover>
+            <MenuList>
+              <MenuItem
+                icon={icon("pin")}
+                onClick={() => props.on_add({ lat: menu.lat, long: menu.long })}
+              >
+                {t("marker.add_here")}
+              </MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      )}
     </>
   );
 }

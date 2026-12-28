@@ -113,6 +113,8 @@ export function draw_markers(
       iconSize: [PIN_WIDTH, PIN_HEIGHT],
       iconAnchor: [PIN_WIDTH / 2, PIN_HEIGHT - 1],
     }, is_opened ? 4000 : 3000, view.title);
+    /* Without a listener a right click would offer to add a marker here. */
+    marker.on("contextmenu", () => {});
     if (!is_opened || on_move === null) {
       marker.on("click", () => on_open(is_opened ? null : view.id));
       if (!is_opened)

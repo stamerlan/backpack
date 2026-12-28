@@ -36,6 +36,7 @@ export function MarkerList(props: {
           </>
         )}
       </div>
+      {markers.length === 0 && <p>{t("marker.empty")}</p>}
       <ul className={mergeClasses(hidden && "hidden-markers")}>
         {markers.map((marker) => {
           const opened = marker.id === props.opened;

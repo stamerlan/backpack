@@ -94,6 +94,16 @@ describe("markers", () => {
     return dispatch.mock.calls.filter(([name]) => name.includes("marker"));
   }
 
+  async function add_here() {
+    fireEvent.contextMenu(document.querySelector(".route-map")!, {
+      clientX: 400, clientY: 300,
+    });
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: t("marker.add_here") }),
+    );
+    return screen.getByRole("form", { name: t("marker.new_title") });
+  }
+
   async function edit_lunch() {
     fireEvent.click(on_map("Lunch")!);
     await userEvent.click(
@@ -101,6 +111,39 @@ describe("markers", () => {
     );
     return screen.getByRole("form", { name: t("marker.edit_title") });
   }
+
+  it("adds one where the map was right-clicked", async () => {
+    mount();
+    const form = await add_here();
+    const name = within(form).getByLabelText(t("marker.name"));
+    await userEvent.type(name, "Tarn");
+    await userEvent.click(within(form).getByLabelText(t("marker.kind.camp")));
+    await userEvent.type(name, "{Enter}");
+
+    expect(form).not.toBeInTheDocument();
+    expect(on_map("Tarn")).toBeInTheDocument();
+    await waitFor(() => expect(calls().at(-1)).toEqual(["set_marker", {
+      id: expect.any(String), lat: expect.closeTo(53.05, 1),
+      long: expect.closeTo(18.05, 1), kind: "camp", name: "Tarn", notes: "",
+    }]));
+    expect(new Set(calls().map(([, marker]) => (marker as Marker).id)).size)
+      .toBe(1);
+  });
+
+  it("takes a new one back on cancel", async () => {
+    mount();
+    const form = await add_here();
+    await userEvent.type(within(form).getByLabelText(t("marker.name")), "Tarn");
+    await userEvent.click(
+      within(form).getByRole("button", { name: t("dialog.cancel") }),
+    );
+    expect(form).not.toBeInTheDocument();
+    expect(rows()).toEqual([]);
+    expect(on_map("Tarn")).toBeNull();
+    const { id } = calls()[0]![1] as Marker;
+    await waitFor(() =>
+      expect(calls().at(-1)).toEqual(["remove_marker", id]));
+  });
 
   it("restores what it was before the edit on cancel", async () => {
     mount("side", lunch);

@@ -28,8 +28,8 @@
  *   - opened_key: Key of the point of interest or id of the marker whose
  *     details are open, or null. They are over the map, or in the sheet in the
  *     single layout.
- *   - editing: What the marker was before its form was opened, or null while it
- *     is closed. The marker can be moved while it is open.
+ *   - editing: Set while the form is open for the marker, which can be moved
+ *     then. Holds what the marker was before, or null if it is new.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *   - profile: Handle of the selected route's elevation profile, for echoing
  *     the point under the mouse on the map. Null while the profile is closed.
@@ -407,7 +407,8 @@ export function Doc(props: {
   const [markers, set_markers] = useState<Marker[]>([]);
   const [passes, set_passes] = useState<Record<string, MarkerPass[]>>({});
   const [opened_key, set_opened_key] = useState<string | null>(null);
-  const [editing, set_editing] = useState<Marker | null>(null);
+  const [editing, set_editing] =
+    useState<{ before: Marker | null } | null>(null);
   const map = useRef<RouteMapApi>(null);
   const profile = useRef<RouteProfileApi>(null);
 
@@ -655,11 +656,31 @@ export function Doc(props: {
       change_hidden(hidden_poi.filter((id) => id !== MARKERS_GROUP));
   }
 
+  function add_marker(at: Coord): void {
+    const id = `marker-${crypto.randomUUID()}`;
+    set_marker({
+      id, lat: at.lat, long: at.long, kind: "other", name: "", notes: "",
+    });
+    show_markers();
+    set_opened_key(id);
+    set_editing({ before: null });
+  }
+
   /* Kept between renders, since the map redraws the markers for a new one. */
   const on_move = useMemo(() =>
     marker === undefined || editing === null ? null : ({ lat, long }: Coord) =>
       set_marker({ ...marker, lat, long }),
   [marker, editing]);
+
+  function cancel_edit(id: string): void {
+    const before = editing!.before;
+    if (before === null) {
+      remove_marker(id);
+    } else {
+      set_marker(before);
+      set_editing(null);
+    }
+  }
 
   function details_card(): ReactNode {
     if (poi !== undefined)
@@ -677,12 +698,10 @@ export function Doc(props: {
         <MarkerForm
           key={marker.id}
           marker={marker}
+          is_new={editing.before === null}
           on_change={set_marker}
           on_done={() => set_editing(null)}
-          on_cancel={() => {
-            set_marker(editing);
-            set_editing(null);
-          }}
+          on_cancel={() => cancel_edit(marker.id)}
         />
       );
     const near = first_passes(
@@ -693,7 +712,7 @@ export function Doc(props: {
         marker={marker}
         place={place_str(near, route_title, t, i18n.language)}
         pass={near[0]}
-        on_edit={() => set_editing(marker)}
+        on_edit={() => set_editing({ before: marker })}
         on_remove={() => remove_marker(marker.id)}
         on_close={() => open_details(null)}
       />
@@ -888,7 +907,7 @@ export function Doc(props: {
               + {t("doc.add_route")}
             </Button>
           )}
-          {markers.length > 0 && (
+          {(routes.length > 0 || markers.length > 0) && (
             <MarkerList
               markers={marker_views}
               hidden={markers_hidden}
@@ -933,6 +952,7 @@ export function Doc(props: {
         on_select={set_selected}
         on_hover={hover_profile}
         on_open={open_details}
+        on_add={add_marker}
         on_move={on_move}
         filter={<PoiFilter hidden={hidden_poi} on_change={change_hidden} />}
       >

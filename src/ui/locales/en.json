@@ -207,10 +207,13 @@
   "marker": {
     "label": "Marker",
     "list": "Markers",
+    "add_here": "Add marker here",
+    "empty": "Right-click or long-press the map to add a camp, a lunch stop or any other place.",
     "filter": "Your markers",
     "hidden": "Hidden on the map",
     "show": "Show",
     "off_routes": "Not on a route",
+    "new_title": "New marker",
     "edit_title": "Edit marker",
     "edit": "Edit",
     "delete": "Delete",

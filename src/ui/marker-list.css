@@ -16,6 +16,14 @@
   font-weight: var(--fontWeightSemibold);
 }
 
+.marker-list p {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--colorNeutralForeground2);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .marker-list ul {
   margin: 0;
   padding: 0;
