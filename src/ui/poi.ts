@@ -154,26 +154,34 @@ function group_pois(
   return [...groups.map((group) => group.pois), ...alone];
 }
 
-function put_marker(
+/* Puts a marker on the map as a button with this label. */
+export function put_marker(
   layer: leaflet.LayerGroup,
-  poi: MapPoi,
-  look: { size: number; className: string; html: string; z: number },
+  at: Coord,
+  icon: leaflet.DivIconOptions,
+  z: number,
   label: string,
-  on_click: () => void,
 ): leaflet.Marker {
-  const marker = leaflet.marker([poi.lat, poi.long], {
-    icon: leaflet.divIcon({
-      className: `poi-marker ${look.className}`,
-      html: look.html,
-      iconSize: [look.size, look.size],
-    }),
+  const marker = leaflet.marker([at.lat, at.long], {
+    icon: leaflet.divIcon(icon),
     keyboard: false,    /* the whole map is out of the Tab order */
-    zIndexOffset: look.z,
-  }).on("click", on_click).addTo(layer);
+    zIndexOffset: z,
+  }).addTo(layer);
   const el = marker.getElement()!;
   el.setAttribute("role", "button");
   el.setAttribute("aria-label", label);
   return marker;
+}
+
+/* What a marker shows under the mouse. */
+export function place_label(name: string, place: string): HTMLElement {
+  const label = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = name;
+  const line = document.createElement("div");
+  line.textContent = place;
+  label.append(title, line);
+  return label;
 }
 
 /* Draws the markers in place of those in the layer. A city has thousands, so
@@ -196,11 +204,11 @@ export function draw_pois(
   function put_group(group: MapPoi[]): leaflet.Marker {
     const poi = group[0]!;
     if (group.length > 1) {
-      const look = {
-        size: 34, className: "poi-group", html: String(group.length), z: 0,
-      };
-      const label = t("poi.group", { n: group.length });
-      return put_marker(layer, poi, look, label, () => {
+      return put_marker(layer, poi, {
+        className: "poi-marker poi-group",
+        html: String(group.length),
+        iconSize: [34, 34],
+      }, 0, t("poi.group", { n: group.length })).on("click", () => {
         const bounds = leaflet.latLngBounds(
           group.map(({ lat, long }) => [lat, long]),
         );
@@ -214,27 +222,23 @@ export function draw_pois(
 
     const is_opened = poi.key === opened;
     const on_route = poi.route_id === selected;
+    const size = is_opened ? 36 : on_route ? 30 : 26;
     const marker = put_marker(layer, poi, {
-      size: is_opened ? 36 : on_route ? 30 : 26,
-      className: is_opened ? "opened" : "",
+      className: is_opened ? "poi-marker opened" : "poi-marker",
       html:
         '<svg width="16" height="16" aria-hidden="true">' +
         `<use href="icons/${poi.kind.icon}.svg#icon" /></svg>`,
-      z: is_opened ? 2000 : on_route ? 1000 : 0,
-    }, poi_name(poi, t), () => on_open(is_opened ? null : poi.key));
+      iconSize: [size, size],
+    }, is_opened ? 2000 : on_route ? 1000 : 0, poi_name(poi, t))
+      .on("click", () => on_open(is_opened ? null : poi.key));
     if (is_opened)
       return marker;
-    return marker.bindTooltip(() => {
-      const label = document.createElement("div");
-      const name = document.createElement("strong");
-      name.textContent = poi_name(poi, t);
-      const place = document.createElement("div");
-      place.textContent = [
+    return marker.bindTooltip(() => place_label(
+      poi_name(poi, t),
+      [
         poi_elev(poi), t("poi.along", { dist: dist_str(poi.dist_m) }),
-      ].filter((part) => part !== null).join(", ");
-      label.append(name, place);
-      return label;
-    }, { className: "poi-label", direction: "top", offset: [0, -14],
+      ].filter((part) => part !== null).join(", "),
+    ), { className: "poi-label", direction: "top", offset: [0, -14],
       opacity: 1 });
   }
 

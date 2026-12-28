@@ -13,7 +13,7 @@ import { poi_elev, poi_name, type MapPoi } from "./poi";
 import "./poi-card.css";
 
 /* Closer than this counts as on the route. */
-const ON_ROUTE_M = 10;
+export const ON_ROUTE_M = 10;
 
 const OSM_TYPES = { n: "node", w: "way", r: "relation" };
 
@@ -25,6 +25,52 @@ function web_url(address: string | undefined): string | null {
     return address ?? null;
   return /^[\w-]+(\.[\w-]+)+(\/|$)/.test(address)
     ? `https://${address}` : null;
+}
+
+/* The card of a place: what it is called and what kind of place it is. */
+export function CardHead(props: {
+  icon: string;
+  title: string;
+  about: string;
+  on_close: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="poi-card-head">
+      <span className="poi-card-icon">{icon(props.icon, 18)}</span>
+      <div className="poi-card-title">
+        <h2>{props.title}</h2>
+        <div>{props.about}</div>
+      </div>
+      <button
+        type="button"
+        className="icon-btn"
+        title={t("poi.close")}
+        aria-label={t("poi.close")}
+        onClick={props.on_close}
+      >
+        {icon("close", 16)}
+      </button>
+    </div>
+  );
+}
+
+/* Where a place is along a route, and how far from it. */
+export function CardPlace(props: { place: string; off_m: number | null }) {
+  const { t } = useTranslation();
+  const { off_m } = props;
+  return (
+    <div>
+      {props.place}
+      {off_m !== null && (
+        <div className="poi-card-off">
+          {off_m < ON_ROUTE_M
+            ? t("poi.on_route")
+            : t("poi.off_route", { dist: elev_str(off_m) })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function PoiCard(props: {
@@ -59,32 +105,18 @@ export function PoiCard(props: {
 
   return (
     <section className="poi-card" aria-label={t("poi.label")}>
-      <div className="poi-card-head">
-        <span className="poi-card-icon">{icon(poi.kind.icon, 18)}</span>
-        <div className="poi-card-title">
-          <h2>{poi_name(poi, t)}</h2>
-          <div>{about.filter((part) => part !== null).join(", ")}</div>
-        </div>
-        <button
-          type="button"
-          className="icon-btn"
-          title={t("poi.close")}
-          aria-label={t("poi.close")}
-          onClick={props.on_close}
-        >
-          {icon("close", 16)}
-        </button>
-      </div>
-      <div>
-        {t("poi.along_route", {
+      <CardHead
+        icon={poi.kind.icon}
+        title={poi_name(poi, t)}
+        about={about.filter((part) => part !== null).join(", ")}
+        on_close={props.on_close}
+      />
+      <CardPlace
+        place={t("poi.along_route", {
           dist: dist_str(poi.dist_m), route: props.route_title,
         })}
-        <div className="poi-card-off">
-          {poi.off_m < ON_ROUTE_M
-            ? t("poi.on_route")
-            : t("poi.off_route", { dist: elev_str(poi.off_m) })}
-        </div>
-      </div>
+        off_m={poi.off_m}
+      />
       {facts.length > 0 && (
         <dl>
           {facts.map(({ label, value }) => (
