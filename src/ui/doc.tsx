@@ -20,6 +20,9 @@
  *     cards so typing in one does not repaint the map.
  *   - selected: Id of the route the user picked, in the list or on the map,
  *     or null. The list shows its details.
+ *   - markers: The places the user marked on the map.
+ *   - passes: Where the routes pass each marker, by its id. The backend works
+ *     it out.
  *   - hidden_poi: Groups of points of interest the map does not show. Saved in
  *     the trip file.
  *   - opened_poi: Key of the point of interest whose details are open, or
@@ -79,6 +82,13 @@ import api from "./api";
 import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
+import {
+  first_passes,
+  marker_title,
+  place_str,
+  type Marker,
+  type MarkerPass,
+} from "./markers";
 import { list_pois, type Poi } from "./poi";
 import { PoiCard } from "./poi-card";
 import { PoiFilter } from "./poi-filter";
@@ -147,6 +157,9 @@ export interface DocApi {
   set_route_poi(id: string, pois: Poi[]): void;
   /* Set which groups of points of interest the map does not show. */
   set_hidden_poi(groups: string[]): void;
+  set_markers(markers: Marker[]): void;
+  /* Set where the routes pass a marker, which may be gone by then. */
+  set_marker_passes(id: string, passes: MarkerPass[]): void;
   remove_card(id: string): void;
   /* Reorder a route card to sit just after after_id, or at the front of the
    * route list when after_id is null. The trip card always leads, so a front
@@ -374,7 +387,7 @@ export function Doc(props: {
   on_title_change: (title: string) => void;
   on_show_panel: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const styles = useStyles();
   const [cards, set_cards] = useState<CardView[]>([]);
   const [choice_titles, set_choice_titles] =
@@ -382,6 +395,8 @@ export function Doc(props: {
   const [tracks, set_tracks] = useState<RouteTracks>({});
   const [selected, set_selected] = useState<string | null>(null);
   const [hidden_poi, set_hidden_poi] = useState<string[]>([]);
+  const [markers, set_markers] = useState<Marker[]>([]);
+  const [passes, set_passes] = useState<Record<string, MarkerPass[]>>({});
   const [opened_poi, set_opened_poi] = useState<string | null>(null);
   const map = useRef<RouteMapApi>(null);
   const profile = useRef<RouteProfileApi>(null);
@@ -396,6 +411,8 @@ export function Doc(props: {
       set_tracks({});
       set_selected(null);
       set_hidden_poi([]);
+      set_markers([]);
+      set_passes({});
       set_opened_poi(null);
     },
     add_trip_card(id, title, notes) {
@@ -443,6 +460,10 @@ export function Doc(props: {
       });
     },
     set_hidden_poi,
+    set_markers,
+    set_marker_passes(id, places) {
+      set_passes((all) => ({ ...all, [id]: places }));
+    },
     remove_card(id) {
       set_cards((all) => all.filter((card) => card.id !== id));
       set_tracks((all) => {
@@ -535,6 +556,26 @@ export function Doc(props: {
     [tracks, selected, hidden_poi],
   );
   const poi = pois.find(({ key }) => key === opened_poi);
+
+  function route_title(id: string): string {
+    return routes.find((card) => card.id === id)!.title.trim()
+      || t("route_row.untitled");
+  }
+
+  /* A marker near several routes is placed on the first of these: those on the
+   * map go before the others.
+   */
+  const place_on = [...shown, ...routes].map((card) => card.id);
+
+  const marker_views = useMemo(() => markers.map((marker) => {
+    const near = first_passes(passes[marker.id] ?? [], place_on);
+    return {
+      ...marker,
+      title: marker_title(marker, t),
+      place: place_str(near, route_title, t, i18n.language),
+    };
+  }), [markers, passes, cards, tracks, dist_str, t]);
+
   /* Details that went away with their marker stay closed when it is back. */
   useEffect(() => {
     if (poi === undefined)
@@ -543,10 +584,7 @@ export function Doc(props: {
   const poi_card = poi && (
     <PoiCard
       poi={poi}
-      route_title={
-        routes.find((card) => card.id === poi.route_id)!.title.trim()
-          || t("route_row.untitled")
-      }
+      route_title={route_title(poi.route_id)}
       on_close={() => set_opened_poi(null)}
     />
   );
@@ -762,6 +800,7 @@ export function Doc(props: {
         tracks={tracks}
         selected={selected}
         pois={pois}
+        markers={marker_views}
         opened={poi}
         ref={map}
         on_select={set_selected}

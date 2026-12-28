@@ -6,6 +6,7 @@
  *   - tracks: The routes to draw, by route id.
  *   - selected: Id of the route to draw thicker and on top, or null.
  *   - pois: The points of interest to draw.
+ *   - markers: The markers of the user to draw.
  *   - opened: The point whose details are open, if any. Its marker is filled.
  *   - filter: The button that filters the points, shown with the others.
  *   - children: The details to show next to that marker, if they go there.
@@ -42,6 +43,7 @@ import type { TFunction } from "i18next";
 import * as leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { scale_of } from "./i18n";
+import { draw_markers, type MarkerView } from "./markers";
 import { draw_pois, type MapPoi, type Poi } from "./poi";
 import "./route-map.css";
 
@@ -145,6 +147,7 @@ interface MapCtl {
   routes: leaflet.FeatureGroup;   /* the trip's lines and end dots */
   known: Set<string>;             /* ids of the routes at last paint */
   pois: leaflet.LayerGroup;       /* the points of interest */
+  markers: leaflet.LayerGroup;    /* the markers of the user */
   hover: leaflet.LayerGroup;      /* the dot at the hovered spot */
   layers: leaflet.Control.Layers; /* the base-map switcher */
   filter: HTMLElement;            /* the box for the filter button */
@@ -290,6 +293,7 @@ function create_map(
     routes,
     known: new Set(),
     pois: leaflet.layerGroup().addTo(map),
+    markers: leaflet.layerGroup().addTo(map),
     hover: leaflet.layerGroup().addTo(map),
     layers,
     filter,
@@ -450,6 +454,7 @@ export function RouteMap(props: {
   tracks: RouteTracks;
   selected: string | null;
   pois: MapPoi[];
+  markers: MarkerView[];
   opened: MapPoi | undefined;
   on_select: (id: string) => void;
   on_hover: (index: number | null) => void;
@@ -459,7 +464,7 @@ export function RouteMap(props: {
   ref?: Ref<RouteMapApi>;
 }) {
   const { t, i18n } = useTranslation();
-  const { tracks, selected, pois, opened } = props;
+  const { tracks, selected, pois, markers, opened } = props;
   const { on_select, on_hover, on_open } = props;
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
@@ -537,6 +542,11 @@ export function RouteMap(props: {
       ctl.map, ctl.pois, pois, selected, opened_key, on_open, t,
     );
   }, [ctl, pois, selected, opened_key, on_open, t]);
+
+  useEffect(() => {
+    if (ctl !== null)
+      draw_markers(ctl.markers, markers);
+  }, [ctl, markers]);
 
   const has_card = Boolean(props.children);
   const lat = opened?.lat;

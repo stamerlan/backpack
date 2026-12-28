@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal, Mapping
 if TYPE_CHECKING:
     from concurrent.futures import Future
     from .ai import AiModel
-    from .model.data import ChatCard, Poi, RouteData, TrackPoint
-    from .route import RouteStats
+    from .model.data import ChatCard, Marker, Poi, RouteData, TrackPoint
+    from .route import MarkerPass, RouteStats
 
 logger = logging.getLogger(__name__)
 
@@ -182,6 +182,17 @@ class UI:
     def set_hidden_poi(self, groups: Iterable[str]) -> "Future[Any]":
         """Set which groups of points of interest the map does not show."""
         return self._exec_script("doc.set_hidden_poi", (list(groups),))
+
+    def set_markers(self, markers: "Iterable[Marker]") -> "Future[Any]":
+        return self._exec_script("doc.set_markers", (list(markers),))
+
+    def set_marker_passes(
+        self, marker_id: str, passes: "Iterable[MarkerPass]"
+    ) -> "Future[Any]":
+        """Set where the routes pass a marker."""
+        return self._exec_script(
+            "doc.set_marker_passes", (marker_id, list(passes))
+        )
 
     def set_route_card(
         self, route_id: str, title: str, notes: str

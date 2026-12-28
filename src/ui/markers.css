@@ -1,0 +1,35 @@
+/* The base maps look the same in both themes, so the markers do too. The pin is
+ * the first picture and the kind the second, in the middle of its round part.
+ */
+.leaflet-marker-icon.marker-mark {
+  color: #242424;
+}
+
+.marker-mark svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #ffd23f;
+  stroke: #242424;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+.marker-mark svg:last-child {
+  position: absolute;
+  left: 9px;
+  top: 9px;
+}
+
+@media (pointer: coarse) {
+  .leaflet-marker-icon.marker-mark {
+    min-width: 0;
+    min-height: 0;
+  }
+  .marker-mark::before {
+    content: "";
+    position: absolute;
+    inset: -4px -6px;
+  }
+}

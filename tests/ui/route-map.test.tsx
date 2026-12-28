@@ -46,6 +46,7 @@ function map_view(
       tracks={props.tracks}
       selected={props.selected ?? null}
       pois={pois}
+      markers={[]}
       opened={pois.find((poi) => poi.key === props.opened)}
       on_select={on_select}
       on_hover={on_hover}

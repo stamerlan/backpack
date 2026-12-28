@@ -1,17 +1,25 @@
-"""Tests for markers: the trip file, where routes pass them and the assistant."""
+"""Tests for markers: the trip file, where routes pass them, the frontend and
+the assistant."""
+import asyncio
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from backpack.ai.tools import get_trip_info
+from backpack.core import Backpack
 from backpack.model import (
     Document, Marker, RemoveMarker, RemoveRoute, RouteData, SetMarker,
     TrackPoint,
 )
 from backpack.poi_tiles import M_PER_DEG_LAT
 from backpack.route import marker_passes
+from backpack.storage import Storage
+
+from .test_import_routes import Host
 
 
 def track(*places: tuple[float, float]) -> tuple[TrackPoint, ...]:
@@ -123,3 +131,42 @@ def test_the_assistant_sees_the_markers_and_where_they_are() -> None:
         "name": "Lunch", "kind": "food", "notes": "", "lat": 0, "long": 0,
         "passes": (),
     }]
+
+
+def test_the_frontend_learns_where_the_routes_pass(tmp_path: Path) -> None:
+    path = tmp_path / "trip.json"
+    doc = Document.from_dict({"markers": [{"id": "m1", "lat": 1, "long": 2}]})
+    path.write_text(json.dumps(doc.to_dict()), encoding="utf-8")
+    gpx = (
+        '<gpx version="1.1" creator="test"><trk><trkseg>'
+        '<trkpt lat="1" lon="2"/><trkpt lat="1" lon="2.01"/>'
+        "</trkseg></trk></gpx>"
+    )
+    host = Host(tmp_path)
+    app = Backpack(host, Storage(tmp_path, tmp_path))
+
+    def pushed() -> list[tuple[str, int]]:
+        found = [
+            (args[0], len(args[1])) for func, args in host.calls
+            if func == "doc.set_marker_passes"
+        ]
+        host.calls.clear()
+        return found
+
+    async def run() -> None:
+        await app.dispatch("open_doc", (str(path),))
+        assert [
+            [m.id for m in args[0]] for func, args in host.calls
+            if func == "doc.set_markers"
+        ] == [["m1"]]
+        assert pushed() == [("m1", 0)]
+        await app.dispatch(
+            "import_routes", ([{"name": "a.gpx", "text": gpx}],)
+        )
+        assert pushed() == [("m1", 1)]
+
+    try:
+        with patch.object(app, "load_route_details", AsyncMock()):
+            asyncio.run(run())
+    finally:
+        app.teardown()

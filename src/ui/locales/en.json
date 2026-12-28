@@ -204,6 +204,17 @@
       "other": "Point of interest"
     }
   },
+  "marker": {
+    "off_routes": "Not on a route",
+    "kind": {
+      "camp": "Camp",
+      "food": "Food",
+      "water": "Water",
+      "meeting": "Meeting point",
+      "warning": "Warning",
+      "other": "Other"
+    }
+  },
   "assist": {
     "label": "AI assistant",
     "resize": "Drag to resize",

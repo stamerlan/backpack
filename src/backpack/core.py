@@ -6,7 +6,7 @@ import pathlib
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Coroutine, Sequence
+from collections.abc import Callable, Coroutine, Iterable, Sequence
 from concurrent.futures import CancelledError, Future
 from dataclasses import replace
 from functools import cached_property, partial
@@ -276,6 +276,8 @@ class Backpack:
                 r.hidden,
             )
         self.ui.set_choices(doc.routes(), doc.choice_titles)
+        self.ui.set_markers(doc.markers())
+        self._push_marker_passes(doc.markers())
         self.ui.assist.clear()
         for chat in doc.chats():
             self.ui.assist.new_chat(chat.id, chat.title)
@@ -389,6 +391,12 @@ class Backpack:
         label = trip or name or i18n.gettext("Untitled trip")
         prefix = "* " if dirty else ""
         self.app.set_title(f"{prefix}{label} - Backpack")
+
+    def _push_marker_passes(self, markers: Iterable[model.Marker]) -> None:
+        for m in markers:
+            self.ui.set_marker_passes(
+                m.id, route.marker_passes(self.doc.routes(), m)
+            )
 
     def _update_recent_items_view(self) -> None:
         self.ui.set_recent(
@@ -797,6 +805,7 @@ class Backpack:
                 route.RouteStats.from_track(track) if track else None,
                 change.route.hidden,
             )
+            self._push_marker_passes(self.doc.markers())
         elif isinstance(change, model.SetDocInfo):
             if origin is not self.frontend:
                 self.ui.set_trip_card(self.doc.title, self.doc.notes)
