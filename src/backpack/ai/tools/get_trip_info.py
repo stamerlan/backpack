@@ -17,6 +17,10 @@ def get_trip_info(ctx: RunContext[AssistRun]) -> dict[str, object]:
             id: route id string for set_route_info and find_poi.
             title: route title.
             notes: route notes markdown.
+            choice: the same id on routes that are alternatives to each other,
+                None on a route that is no alternative.
+            picked: whether the user takes this route. Exactly one route of
+                each choice is picked, and so is every other route.
             start, end: first/last TrackPoint dict (lat, long, elev_m, slope,
                 dist_m, dur_s).
             stats: route totals:
@@ -37,6 +41,8 @@ def get_trip_info(ctx: RunContext[AssistRun]) -> dict[str, object]:
                     "id": r.id,
                     "title": r.title,
                     "notes": r.notes,
+                    "choice": r.choice,
+                    "picked": r.picked,
                     "start": (r.track[0] if r.track else None),
                     "end": (r.track[-1] if r.track else None),
                     "stats": (

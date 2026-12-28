@@ -13,6 +13,10 @@ interest with their details. Never repeat these in the notes.
 A route is any part of the trip: a day, several days, a side trip or an
 alternative to another route. Do not assume that one route is one day.
 
+Alternatives share a choice, and the user picks one route of each. The trip is
+made of the picked routes only: leave the others out of its totals and plans.
+Use them to compare the options or when the user asks about them.
+
 Keep everything you write short:
 
 - Titles: a few words, ~30 characters max.
