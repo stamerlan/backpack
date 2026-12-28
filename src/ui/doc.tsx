@@ -11,11 +11,12 @@
  *   - on_show_panel: Asks for the panel, to show details that go in there.
  *
  * State:
- *   - cards: The trip card and the routes, in display order.
+ *   - cards: The trip card and the routes, in display order. Alternatives are
+ *     next to each other and carry the id of their choice.
  *   - tracks: Color, sampled points, visibility and points of interest per
- *     route id, held apart from the cards so typing in one does not repaint
- *     the map. Which routes are hidden is not saved, so a reopened trip shows
- *     them all.
+ *     route id, and whether the route is picked. They are held apart from the
+ *     cards so typing in one does not repaint the map. Which routes are hidden
+ *     is not saved, so a reopened trip shows them all.
  *   - selected: Id of the route the user picked, in the list or on the map,
  *     or null. The list shows its details.
  *   - hidden_poi: Groups of points of interest the map does not show. Saved in
@@ -29,7 +30,8 @@
  * Reordering runs through dnd-kit: a DndContext with pointer, touch and
  * keyboard sensors wraps a vertical SortableContext of the routes, so a drag
  * started from a route's grip works the same on a mouse or a finger and
- * auto-scrolls the panel when it reaches an edge.
+ * auto-scrolls the panel when it reaches an edge. Alternatives are dragged
+ * together, by the grip of their choice.
  */
 import {
   useCallback,
@@ -41,6 +43,7 @@ import {
 } from "react";
 import {
   Button,
+  Radio,
   makeStyles,
   mergeClasses,
 } from "@fluentui/react-components";
@@ -65,6 +68,7 @@ import {
   type SortableData,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { AlternativeMenu } from "./alternative-menu";
 import api from "./api";
 import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
@@ -107,6 +111,7 @@ interface RouteCardView {
   notes: string;
   stats: RouteStats | null;
   route_loading: boolean;
+  choice: string | null;    /* the same for routes that are alternatives */
 }
 
 type CardView = TripCardView | RouteCardView;
@@ -138,10 +143,39 @@ export interface DocApi {
   remove_card(id: string): void;
   /* Reorder a route card to sit just after after_id, or at the front of the
    * route list when after_id is null. The trip card always leads, so a front
-   * drop lands right below it. Non-route ids and unknown targets are ignored,
-   * mirroring the model, so a stale drop cannot scramble the list.
+   * drop lands right below it. Alternatives move together. Non-route ids and
+   * unknown targets are ignored, mirroring the model, so a stale drop cannot
+   * scramble the list.
    */
   move_card(id: string, after_id: string | null): void;
+  /* Set which routes are alternatives to each other and which are picked. It
+   * lists every route in trip order, since one that becomes an alternative
+   * moves next to the others.
+   */
+  set_choices(
+    routes: { id: string; choice: string | null; picked: boolean }[],
+  ): void;
+}
+
+/* What the list shows and drags as one item: a route, or all routes of a
+ * choice.
+ */
+interface RouteBlock {
+  id: string;
+  routes: RouteCardView[];
+}
+
+function to_blocks(routes: RouteCardView[]): RouteBlock[] {
+  const blocks = new Map<string, RouteBlock>();
+  for (const card of routes) {
+    const id = card.choice ?? card.id;
+    const block = blocks.get(id);
+    if (block === undefined)
+      blocks.set(id, { id, routes: [card] });
+    else
+      block.routes.push(card);
+  }
+  return [...blocks.values()];
 }
 
 const useStyles = makeStyles({
@@ -216,7 +250,7 @@ const find_target: CollisionDetection = (args) => {
   return hits.length > 0 ? hits : closestCenter(args);
 };
 
-/* A route as a sortable list item. useSortable must run in a
+/* A route or a choice as a sortable list item. useSortable must run in a
  * component of its own since it is a hook, so this holds the drag wiring the
  * document map cannot: the grip becomes the drag activator, and the wrapper
  * carries the transform dnd-kit uses to slide siblings apart while an item is
@@ -314,7 +348,10 @@ export function Doc(props: {
     add_route_card(id, title, notes, track, stats) {
       set_cards((all) => [
         ...all,
-        { id, kind: "route", title, notes, stats, route_loading: false },
+        {
+          id, kind: "route", title, notes, stats,
+          route_loading: false, choice: null,
+        },
       ]);
       set_tracks((all) => ({
         ...all,
@@ -348,19 +385,41 @@ export function Doc(props: {
     },
     move_card(id, after_id) {
       set_cards((all) => {
-        const moving = all.find((card) => card.id === id);
-        if (moving === undefined || moving.kind !== "route")
+        const blocks = to_blocks(all.filter((card) => card.kind === "route"));
+        const block_of = (route_id: string): RouteBlock | undefined =>
+          blocks.find(({ routes }) =>
+            routes.some((card) => card.id === route_id)
+          );
+        const moving = block_of(id);
+        const after = after_id === null ? null : block_of(after_id);
+        if (moving === undefined || after === undefined || after === moving)
           return all;
-        const rest = all.filter((card) => card.id !== id);
-        if (after_id === null) {
-          const at = rest.findIndex((card) => card.kind === "route");
-          const cut = at === -1 ? rest.length : at;
-          return [...rest.slice(0, cut), moving, ...rest.slice(cut)];
-        }
-        const at = rest.findIndex((card) => card.id === after_id);
-        if (at === -1)
-          return all;
-        return [...rest.slice(0, at + 1), moving, ...rest.slice(at + 1)];
+        const rest = blocks.filter((block) => block !== moving);
+        rest.splice(after === null ? 0 : rest.indexOf(after) + 1, 0, moving);
+        return [
+          ...all.filter((card) => card.kind === "trip"),
+          ...rest.flatMap(({ routes }) => routes),
+        ];
+      });
+    },
+    set_choices(routes) {
+      set_cards((all) => [
+        ...all.filter((card) => card.kind === "trip"),
+        ...routes.flatMap(({ id, choice }) => {
+          const card = all.find((other) => other.id === id);
+          return card?.kind === "route" ? [{ ...card, choice }] : [];
+        }),
+      ]);
+      set_tracks((all) => {
+        const changed = routes.filter(({ id, picked }) =>
+          all[id] !== undefined && all[id].picked !== picked
+        );
+        return changed.length === 0 ? all : {
+          ...all,
+          ...Object.fromEntries(changed.map(({ id, picked }) =>
+            [id, { ...all[id]!, picked }]
+          )),
+        };
       });
     },
   }), []);
@@ -396,8 +455,10 @@ export function Doc(props: {
   );
 
   const routes = cards.filter((card) => card.kind === "route");
-  const route_ids = routes.map((card) => card.id);
-  const shown = routes.filter((card) => !tracks[card.id]!.hidden);
+  const blocks = to_blocks(routes);
+  const block_ids = blocks.map(({ id }) => id);
+  const picked = routes.filter((card) => tracks[card.id]!.picked);
+  const shown = picked.filter((card) => !tracks[card.id]!.hidden);
   const opened = props.layout === "side"
     ? undefined
     : routes.find((card) => card.id === selected);
@@ -432,7 +493,7 @@ export function Doc(props: {
     shown.reduce((sum, card) => sum + (card.stats?.dist_m ?? 0), 0);
   const summary = routes.length === 0 ? "" : t("doc.summary", {
     shown: shown.length,
-    total: routes.length,
+    total: picked.length,
     dist: dist_str(total_m),
   });
 
@@ -453,21 +514,85 @@ export function Doc(props: {
 
   /* Reorder on drop, then translate the sortable's new neighbour list back
    * into the backend's after_id contract: the id the card now trails, or
-   * null when it leads the routes.
+   * null when it leads the routes. Any route of a choice stands for all.
    */
   function on_drag_end(event: DragEndEvent): void {
     const { active, over } = event;
     if (over === null || active.id === over.id)
       return;
-    const from = route_ids.indexOf(String(active.id));
-    const to = route_ids.indexOf(String(over.id));
+    const from = block_ids.indexOf(String(active.id));
+    const to = block_ids.indexOf(String(over.id));
     if (from === -1 || to === -1)
       return;
-    const ordered = arrayMove(route_ids, from, to);
-    const at = ordered.indexOf(String(active.id));
-    const after_id = at === 0 ? null : ordered[at - 1]!;
-    doc.move_card(String(active.id), after_id);
-    void api.move_route(String(active.id), after_id);
+    const id = blocks[from]!.routes[0]!.id;
+    const ordered = arrayMove(blocks, from, to);
+    const after_id = to === 0 ? null : ordered[to - 1]!.routes.at(-1)!.id;
+    doc.move_card(id, after_id);
+    void api.move_route(id, after_id);
+  }
+
+  function alternative_menu(card: RouteCardView): ReactNode {
+    const others = blocks.filter(({ routes }) => !routes.includes(card));
+    return (
+      <AlternativeMenu
+        targets={others.map(({ routes }) =>
+          routes.find(({ id }) => tracks[id]!.picked) ?? routes[0]!
+        )}
+        in_choice={card.choice !== null}
+        on_change={(other_id) => api.set_alternative(card.id, other_id)}
+      />
+    );
+  }
+
+  function route_row(card: RouteCardView, lead: ReactNode): ReactNode {
+    return (
+      <RouteRow
+        id={card.id}
+        title={card.title}
+        notes={card.notes}
+        stats={card.stats}
+        track={tracks[card.id]!}
+        selected={card.id === selected}
+        inline_details={props.layout === "side"}
+        route_loading={card.route_loading}
+        lead={lead}
+        actions={alternative_menu(card)}
+        on_select={() => set_selected(card.id === selected ? null : card.id)}
+        on_hide={() => toggle_hidden(card.id)}
+        on_change={(title, notes) => change_route(card.id, title, notes)}
+        on_remove={() => doc.remove_card(card.id)}
+        on_hover={(point) => map.current?.set_hover(point)}
+        profile_ref={profile}
+      />
+    );
+  }
+
+  /* The backend answers a pick, since it can change the later choices too. */
+  function choice_box(block: RouteBlock, grip: ReactNode): ReactNode {
+    return (
+      <div
+        className="doc-choice"
+        role="radiogroup"
+        aria-label={t("doc.choice")}
+      >
+        <div className="doc-choice-head">{grip}{t("doc.choice")}</div>
+        {block.routes.map((card) => (
+          <div key={card.id} id={card.id}>
+            {route_row(card, (
+              <Radio
+                name={block.id}
+                checked={tracks[card.id]!.picked}
+                title={t("route_row.pick")}
+                aria-label={`${t("route_row.pick")}: ${
+                  card.title.trim() || t("route_row.untitled")
+                }`}
+                onChange={() => api.pick_route(card.id)}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    );
   }
 
   return (
@@ -495,33 +620,15 @@ export function Doc(props: {
             onDragEnd={on_drag_end}
           >
             <SortableContext
-              items={route_ids}
+              items={block_ids}
               strategy={verticalListSortingStrategy}
             >
               <ul className="doc-routes" aria-label={t("doc.routes")}>
-                {routes.map((card) => (
-                  <SortableItem key={card.id} id={card.id}>
-                    {(grip) => (
-                      <RouteRow
-                        id={card.id}
-                        title={card.title}
-                        notes={card.notes}
-                        stats={card.stats}
-                        track={tracks[card.id]!}
-                        selected={card.id === selected}
-                        inline_details={props.layout === "side"}
-                        route_loading={card.route_loading}
-                        lead={grip}
-                        on_select={() =>
-                          set_selected(card.id === selected ? null : card.id)}
-                        on_hide={() => toggle_hidden(card.id)}
-                        on_change={(title, notes) =>
-                          change_route(card.id, title, notes)}
-                        on_remove={() => doc.remove_card(card.id)}
-                        on_hover={(point) => map.current?.set_hover(point)}
-                        profile_ref={profile}
-                      />
-                    )}
+                {blocks.map((block) => (
+                  <SortableItem key={block.id} id={block.id}>
+                    {(grip) => block.routes.length > 1
+                      ? choice_box(block, grip)
+                      : route_row(block.routes[0]!, grip)}
                   </SortableItem>
                 ))}
               </ul>
@@ -545,6 +652,7 @@ export function Doc(props: {
             notes={opened.notes}
             stats={opened.stats}
             track={tracks[opened.id]!}
+            actions={alternative_menu(opened)}
             on_back={props.layout === "single"
               ? () => set_selected(null)
               : null}

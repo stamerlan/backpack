@@ -79,6 +79,8 @@ class Backpack:
             "set_route_info": self.set_route_info,
             "remove_route": self.remove_route,
             "move_route": self.move_route,
+            "set_alternative": self.set_alternative,
+            "pick_route": self.pick_route,
             "add_chat": self.add_chat,
             "del_chat": self.del_chat,
             "ask_assist": sched_ask_assist,
@@ -269,6 +271,7 @@ class Backpack:
                 r.id, r.title, r.notes, r.track,
                 route.RouteStats.from_track(r.track) if r.track else None,
             )
+        self.ui.set_choices(doc.routes())
         self.ui.assist.clear()
         for chat in doc.chats():
             self.ui.assist.new_chat(chat.id, chat.title)
@@ -700,6 +703,21 @@ class Backpack:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.MoveRoute(card_id, after_id))
 
+    async def set_alternative(
+        self, card_id: str, other_id: str | None = None
+    ) -> None:
+        """Make a route an alternative to another one, or to none."""
+        with self.doc.edit(self.frontend) as ed:
+            ed.apply(model.SetAlternative(card_id, other_id))
+
+    async def pick_route(self, card_id: str) -> None:
+        """Take a route instead of its alternatives, and those that follow."""
+        with self.doc.edit(self.frontend) as ed:
+            if self.doc.route(card_id) is not None:
+                ed.apply(model.PickRoutes(
+                    route.follow_pick(self.doc.routes(), card_id)
+                ))
+
     async def load_route_details(
         self, route_id: str, track: tuple[model.TrackPoint, ...]
     ) -> None:
@@ -776,6 +794,11 @@ class Backpack:
             }
             if origin is not self.frontend:
                 self.ui.remove_card(change.route_id)
+            self.ui.set_choices(self.doc.routes())
+        elif isinstance(change, (model.SetAlternative, model.PickRoutes)):
+            # One edit can change several routes, so the frontend waits for
+            # the outcome instead of working it out
+            self.ui.set_choices(self.doc.routes())
         elif isinstance(change, model.MoveRoute):
             if origin is not self.frontend:
                 self.ui.move_card(change.route_id, change.after_id)

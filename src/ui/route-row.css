@@ -112,6 +112,11 @@
   padding: 4px 12px 8px;
 }
 
+.route-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
 @media (pointer: coarse) {
   .route-row-text .route-title-field {
     height: 44px;

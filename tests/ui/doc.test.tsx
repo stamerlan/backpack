@@ -473,6 +473,146 @@ describe("document view", () => {
     await waitFor(() => expect(route_order()).toEqual(["R1", "R2"]));
   });
 
+  describe("alternatives", () => {
+    /* Day 1, then a choice of two routes, then the last day. */
+    function mount_choice(layout: Layout = "side") {
+      const view = mount_host(undefined, layout);
+      act_bridge(() => {
+        window.doc!.add_trip_card("trip-1", "Alps hike", "");
+        for (const id of ["day-1", "ridge", "lake", "last"])
+          window.doc!.add_route_card(id, id, "", [], sample_stats);
+      });
+      push_choice("ridge");
+      return view;
+    }
+
+    function push_choice(picked: string): void {
+      act_bridge(() => window.doc!.set_choices([
+        { id: "day-1", choice: null, picked: true },
+        { id: "ridge", choice: "choice-1", picked: picked === "ridge" },
+        { id: "lake", choice: "choice-1", picked: picked === "lake" },
+        { id: "last", choice: null, picked: true },
+      ]));
+    }
+
+    function radio(title: string): HTMLElement {
+      return screen.getByRole("radio", {
+        name: `${t("route_row.pick")}: ${title}`,
+      });
+    }
+
+    function summary(shown: number): string {
+      return t("doc.summary", {
+        shown, total: 3, dist: dist_str(shown * sample_stats.dist_m),
+      });
+    }
+
+    it("shows them as one choice with the picked route", () => {
+      mount_choice();
+      const box = screen.getByRole("radiogroup", { name: t("doc.choice") });
+      expect(within(box).getAllByRole("radio")).toHaveLength(2);
+      expect(radio("ridge")).toBeChecked();
+      expect(radio("lake")).not.toBeChecked();
+      expect(screen.getAllByLabelText(t("route_row.reorder")))
+        .toHaveLength(3);
+    });
+
+    it("asks the backend for a pick and shows its answer", async () => {
+      const user = userEvent.setup();
+      mount_choice();
+      await user.click(radio("lake"));
+      expect(dispatch).toHaveBeenLastCalledWith("pick_route", "lake");
+      push_choice("lake");
+      expect(radio("lake")).toBeChecked();
+      expect(radio("ridge")).not.toBeChecked();
+    });
+
+    it("counts only the picked routes that are not hidden", async () => {
+      const user = userEvent.setup();
+      mount_choice();
+      expect(screen.getByText(summary(3))).toBeInTheDocument();
+      const [, ridge] = screen.getAllByLabelText(t("route_row.hide"));
+      const [, , lake] = screen.getAllByLabelText(t("route_row.hide"));
+      await user.click(lake!);
+      expect(screen.getByText(summary(3))).toBeInTheDocument();
+      await user.click(ridge!);
+      expect(screen.getByText(summary(2))).toBeInTheDocument();
+    });
+
+    it("moves them together", () => {
+      mount_choice();
+      act_bridge(() => window.doc!.move_card("lake", null));
+      expect(route_order_of_all()).toEqual(["ridge", "lake", "day-1", "last"]);
+      act_bridge(() => window.doc!.move_card("last", "ridge"));
+      expect(route_order_of_all()).toEqual(["ridge", "lake", "last", "day-1"]);
+      act_bridge(() => window.doc!.move_card("ridge", "lake"));
+      expect(route_order_of_all()).toEqual(["ridge", "lake", "last", "day-1"]);
+    });
+
+    function route_order_of_all(): string[] {
+      return [...document.querySelectorAll(".route-row-title")]
+        .map((title) => title.textContent);
+    }
+
+    it("puts a new alternative where the backend says", () => {
+      mount_choice();
+      act_bridge(() => window.doc!.set_choices([
+        { id: "ridge", choice: "choice-1", picked: true },
+        { id: "lake", choice: "choice-1", picked: false },
+        { id: "day-1", choice: "choice-1", picked: false },
+        { id: "last", choice: null, picked: true },
+        { id: "gone", choice: null, picked: true },
+      ]));
+      expect(route_order_of_all()).toEqual(["ridge", "lake", "day-1", "last"]);
+      expect(screen.getAllByRole("radio")).toHaveLength(3);
+      expect(screen.getByDisplayValue("Alps hike")).toBeInTheDocument();
+    });
+
+    it.each<Layout>(["side", "columns"])(
+      "makes a route an alternative in the %s layout", async (layout) => {
+        const user = userEvent.setup();
+        mount_choice(layout);
+        await user.click(await route_button("day-1"));
+        await user.click(screen.getByRole("button", {
+          name: t("alternative.label"),
+        }));
+        /* The choice is offered once, as the route picked in it. */
+        expect(screen.getAllByRole("menuitem").map((el) => el.textContent))
+          .toEqual(["ridge", "last"]);
+        await user.click(screen.getByRole("menuitem", { name: "ridge" }));
+        expect(dispatch).toHaveBeenLastCalledWith(
+          "set_alternative", "day-1", "ridge",
+        );
+      },
+    );
+
+    it("takes a route out of its choice", async () => {
+      const user = userEvent.setup();
+      mount_choice();
+      await user.click(await route_button("lake"));
+      await user.click(screen.getByRole("button", {
+        name: t("alternative.label"),
+      }));
+      await user.click(screen.getByRole("menuitem", {
+        name: t("alternative.leave"),
+      }));
+      expect(dispatch).toHaveBeenLastCalledWith(
+        "set_alternative", "lake", null,
+      );
+    });
+
+    it("offers no alternatives to the only route", async () => {
+      const user = userEvent.setup();
+      mount_host();
+      act_bridge(() =>
+        window.doc!.add_route_card("route-1", "Day 1", "", [], null),
+      );
+      await user.click(await route_button("Day 1"));
+      expect(screen.queryByRole("button", { name: t("alternative.label") }))
+        .not.toBeInTheDocument();
+    });
+  });
+
   it("shows the selected route in place of the list", async () => {
     const user = userEvent.setup();
     mount_host(undefined, "single");

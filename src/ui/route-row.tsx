@@ -13,7 +13,9 @@
  *   - inline_details: Whether a selected row shows the details and makes the
  *     title editable. In a sheet they are shown apart from the list.
  *   - route_loading: Shows a spinner while details load.
- *   - lead: What the row starts with, such as the grip it is dragged by.
+ *   - lead: What the row starts with: the grip it is dragged by, or the radio
+ *     button that picks it among its alternatives.
+ *   - actions: Buttons to show next to the delete action.
  *   - on_select: Selects the route, or closes it when it is selected already.
  *   - on_hide: Hides the route from the map and the trip total, or shows it
  *     again.
@@ -78,7 +80,7 @@ const useStyles = makeStyles({
     textOverflow: "ellipsis",
   },
   remove: {
-    alignSelf: "flex-end",
+    marginLeft: "auto",
     color: tokens.colorPaletteRedForeground1,
   },
 });
@@ -169,7 +171,7 @@ export function RouteText(props: {
   );
 }
 
-/* The handle a row is dragged by. It takes what dnd-kit
+/* The handle a row or a whole choice is dragged by. It takes what dnd-kit
  * needs to start a drag from it with a pointer, a finger or the keyboard.
  */
 export function Grip(props: ComponentProps<"button">) {
@@ -194,6 +196,7 @@ export function RouteDetails(props: {
   id: string;
   notes: string;
   track: RouteTrack;
+  actions: ReactNode;
   on_change: (notes: string) => void;
   on_remove: () => void;
   on_hover: (point: Coord | null) => void;
@@ -231,15 +234,18 @@ export function RouteDetails(props: {
         min_height={60}
         on_change={props.on_change}
       />
-      <Button
-        className={styles.remove}
-        appearance="subtle"
-        size="small"
-        icon={icon("trash", 16)}
-        onClick={() => void remove()}
-      >
-        {t("route_row.delete")}
-      </Button>
+      <div className="route-row-actions">
+        {props.actions}
+        <Button
+          className={styles.remove}
+          appearance="subtle"
+          size="small"
+          icon={icon("trash", 16)}
+          onClick={() => void remove()}
+        >
+          {t("route_row.delete")}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -254,6 +260,7 @@ export function RouteRow(props: {
   inline_details: boolean;
   route_loading: boolean;
   lead: ReactNode;
+  actions: ReactNode;
   on_select: () => void;
   on_hide: () => void;
   on_change: (title: string, notes: string) => void;
@@ -314,6 +321,7 @@ export function RouteRow(props: {
           id={props.id}
           notes={props.notes}
           track={track}
+          actions={props.actions}
           on_change={(notes) => props.on_change(props.title, notes)}
           on_remove={props.on_remove}
           on_hover={props.on_hover}

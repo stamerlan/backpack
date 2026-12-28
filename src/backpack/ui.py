@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal
 if TYPE_CHECKING:
     from concurrent.futures import Future
     from .ai import AiModel
-    from .model.data import ChatCard, Poi, TrackPoint
+    from .model.data import ChatCard, Poi, RouteData, TrackPoint
     from .route import RouteStats
 
 logger = logging.getLogger(__name__)
@@ -207,6 +207,13 @@ class UI:
         return self._exec_script(
             "doc.add_route_card", (card_id, title, notes, list(track), stats)
         )
+
+    def set_choices(self, routes: "Iterable[RouteData]") -> "Future[Any]":
+        """Set which routes are alternatives, which are picked and the order."""
+        return self._exec_script("doc.set_choices", ([
+            {"id": r.id, "choice": r.choice, "picked": r.picked}
+            for r in routes
+        ],))
 
     def remove_card(self, card_id: str) -> "Future[Any]":
         return self._exec_script("doc.remove_card", (card_id,))

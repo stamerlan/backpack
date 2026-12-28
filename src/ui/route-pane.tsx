@@ -8,6 +8,7 @@
  *   - notes: Route notes as markdown, owned by the document view.
  *   - stats: Distance, duration and elevation totals, null while unknown.
  *   - track: The route as the map draws it.
+ *   - actions: Buttons to show next to the delete action.
  *   - on_back: Returns to the list, null while the list is shown too.
  *   - on_change: Reports the edited title and notes on every keystroke.
  *   - on_remove: Drops the route once the backend has been told.
@@ -15,7 +16,7 @@
  *     cursor has left.
  *   - profile_ref: Receives the handle of the elevation profile.
  */
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { Button } from "@fluentui/react-components";
 import { useTranslation } from "react-i18next";
 import { icon } from "./icon";
@@ -30,6 +31,7 @@ export function RoutePane(props: {
   notes: string;
   stats: RouteStats | null;
   track: RouteTrack;
+  actions: ReactNode;
   on_back: (() => void) | null;
   on_change: (title: string, notes: string) => void;
   on_remove: () => void;
@@ -66,6 +68,7 @@ export function RoutePane(props: {
         id={props.id}
         notes={props.notes}
         track={props.track}
+        actions={props.actions}
         on_change={(notes) => props.on_change(props.title, notes)}
         on_remove={props.on_remove}
         on_hover={props.on_hover}

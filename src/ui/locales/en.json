@@ -87,6 +87,7 @@
   "doc": {
     "add_route": "Add GPX",
     "routes": "Routes",
+    "choice": "Choose one route",
     "summary": "{{shown}} of {{total}} routes shown, {{dist}}"
   },
   "empty_trip": {
@@ -115,7 +116,12 @@
     "notes": "Notes",
     "notes_placeholder": "Add trip notes..."
   },
+  "alternative": {
+    "label": "Alternative to",
+    "leave": "Take out of this choice"
+  },
   "route_row": {
+    "pick": "Take this route",
     "reorder": "Drag to reorder",
     "show": "Show on the map",
     "hide": "Hide from the map",

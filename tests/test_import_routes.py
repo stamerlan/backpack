@@ -75,6 +75,29 @@ def test_adds_routes_in_the_order_they_were_dropped(tmp_path: Path) -> None:
     assert all(len(r.track) == 2 for r in app.doc.routes())
 
 
+def test_the_frontend_gets_the_choices_after_a_pick(tmp_path: Path) -> None:
+    app, host = import_routes(tmp_path, [
+        {"name": f"{name}.gpx", "text": GPX.format(name="")}
+        for name in ("one", "two")
+    ])
+    one, two = app.doc.route_ids()
+
+    async def run() -> None:
+        await app.dispatch("set_alternative", (two, one))
+        await app.dispatch("pick_route", (two,))
+        await app.dispatch("pick_route", ("gone",))
+        await app.dispatch("remove_route", (two,))
+
+    asyncio.run(run())
+    pushed = [args[0] for func, args in host.calls
+              if func == "doc.set_choices"]
+    assert [[r["picked"] for r in routes] for routes in pushed] == [
+        [True, False], [False, True], [True],
+    ]
+    assert pushed[1][0]["choice"] == pushed[1][1]["choice"] is not None
+    assert pushed[2] == [{"id": one, "choice": None, "picked": True}]
+
+
 def test_reports_a_broken_file_and_adds_the_rest(tmp_path: Path) -> None:
     app, host = import_routes(tmp_path, [
         {"name": "broken.gpx", "text": "not a gpx"},
