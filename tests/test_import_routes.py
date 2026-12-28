@@ -88,6 +88,8 @@ def test_the_frontend_gets_the_choices_after_a_pick(tmp_path: Path) -> None:
         await app.dispatch("set_choice_title", (choice, "Pass"))
         await app.dispatch("pick_route", (two,))
         await app.dispatch("pick_route", ("gone",))
+        await app.dispatch("move_alternative", (two, one))
+        assert app.doc.route_ids() == (two, one)
         await app.dispatch("remove_route", (two,))
 
     asyncio.run(run())

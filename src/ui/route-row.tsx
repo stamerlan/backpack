@@ -13,7 +13,7 @@
  *   - inline_details: Whether a selected row shows the details and makes the
  *     title editable. In a sheet they are shown apart from the list.
  *   - route_loading: Shows a spinner while details load.
- *   - lead: What the row starts with: the grip it is dragged by, or the radio
+ *   - lead: What the row starts with: the grip it is dragged by, and the radio
  *     button that picks it among its alternatives.
  *   - actions: Buttons to show next to the delete action.
  *   - on_select: Selects the route, or closes it when it is selected already.

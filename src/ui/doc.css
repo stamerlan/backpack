@@ -77,6 +77,10 @@
   background: var(--colorNeutralBackground3);
 }
 
+.doc-choice .doc-routes {
+  gap: 4px;
+}
+
 .doc-choice-head {
   display: flex;
   align-items: center;

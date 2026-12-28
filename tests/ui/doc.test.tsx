@@ -514,7 +514,7 @@ describe("document view", () => {
       expect(radio("ridge")).toBeChecked();
       expect(radio("lake")).not.toBeChecked();
       expect(screen.getAllByLabelText(t("route_row.reorder")))
-        .toHaveLength(3);
+        .toHaveLength(5);
     });
 
     it("names the choice after its title", async () => {
@@ -562,6 +562,70 @@ describe("document view", () => {
       expect(route_order_of_all()).toEqual(["ridge", "lake", "last", "day-1"]);
       act_bridge(() => window.doc!.move_card("ridge", "lake"));
       expect(route_order_of_all()).toEqual(["ridge", "lake", "last", "day-1"]);
+    });
+
+    /* Drag from the middle of one item to the middle of another. The rows are
+     * 50 px tall and have no gaps, since jsdom has no layout.
+     */
+    async function drag(from: HTMLElement, id: string, to: string) {
+      const tops: Record<string, [number, number]> = {
+        "day-1": [0, 50], "choice-1": [50, 150], "last": [150, 200],
+        "ridge": [50, 100], "lake": [100, 150],
+      };
+      const spy = vi.spyOn(Element.prototype, "getBoundingClientRect")
+        .mockImplementation(function (this: Element) {
+          const [top, bottom] = tops[this.id] ?? [0, 0];
+          return new DOMRect(0, top, 300, bottom - top);
+        });
+      const at = (target: string) => ({
+        clientX: 10,
+        clientY: (tops[target]![0] + tops[target]![1]) / 2,
+        isPrimary: true,
+        button: 0,
+      });
+      try {
+        fireEvent.pointerDown(from, at(id));
+        fireEvent.pointerMove(document, at(to));
+        await act(async () => {});
+        fireEvent.pointerMove(document, at(to));
+        await act(async () => {});
+        fireEvent.pointerUp(document, at(to));
+        await act(async () => {});
+      } finally {
+        spy.mockRestore();
+      }
+    }
+
+    function grip(id: string): HTMLElement {
+      return within(document.getElementById(id)!)
+        .getAllByLabelText(t("route_row.reorder"))[0]!;
+    }
+
+    it("reorders them by their own grips", async () => {
+      mount_choice();
+      await drag(grip("lake"), "lake", "ridge");
+      expect(dispatch).toHaveBeenLastCalledWith(
+        "move_alternative", "lake", "ridge",
+      );
+      expect(route_order_of_all()).toEqual(["day-1", "lake", "ridge", "last"]);
+    });
+
+    it("keeps an alternative in its choice wherever it is dropped", async () => {
+      mount_choice();
+      await drag(grip("ridge"), "ridge", "last");
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+        "move_alternative", "ridge", "lake",
+      );
+      expect(route_order_of_all()).toEqual(["day-1", "lake", "ridge", "last"]);
+    });
+
+    it("drags the whole choice by the grip in its heading", async () => {
+      mount_choice();
+      await drag(grip("choice-1"), "choice-1", "day-1");
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+        "move_route", "ridge", null,
+      );
+      expect(route_order_of_all()).toEqual(["ridge", "lake", "day-1", "last"]);
     });
 
     function route_order_of_all(): string[] {

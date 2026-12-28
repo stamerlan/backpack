@@ -33,7 +33,7 @@
  * keyboard sensors wraps a vertical SortableContext of the routes, so a drag
  * started from a route's grip works the same on a mouse or a finger and
  * auto-scrolls the panel when it reaches an edge. Alternatives are dragged
- * together, by the grip of their choice.
+ * together, by the grip of their choice, or among each other by their own.
  */
 import {
   useCallback,
@@ -563,6 +563,18 @@ export function Doc(props: {
     void api.move_route(id, after_id);
   }
 
+  /* Alternatives are next to each other, so their places in the whole list are
+   * as far apart as those in the choice.
+   */
+  function move_alternative(id: string, other_id: string): void {
+    set_cards((all) => arrayMove(
+      all,
+      all.findIndex((card) => card.id === id),
+      all.findIndex((card) => card.id === other_id),
+    ));
+    api.move_alternative(id, other_id);
+  }
+
   function alternative_menu(card: RouteCardView): ReactNode {
     const others = blocks.filter(({ routes }) => !routes.includes(card));
     return (
@@ -619,21 +631,30 @@ export function Doc(props: {
             }}
           />
         </div>
-        {block.routes.map((card) => (
-          <div key={card.id} id={card.id}>
-            {route_row(card, (
-              <Radio
-                name={block.id}
-                checked={tracks[card.id]!.picked}
-                title={t("route_row.pick")}
-                aria-label={`${t("route_row.pick")}: ${
-                  card.title.trim() || t("route_row.untitled")
-                }`}
-                onChange={() => api.pick_route(card.id)}
-              />
-            ))}
-          </div>
-        ))}
+        <SortableList
+          ids={block.routes.map(({ id }) => id)}
+          on_move={(from, to) =>
+            move_alternative(block.routes[from]!.id, block.routes[to]!.id)}
+        >
+          {block.routes.map((card) => (
+            <SortableItem key={card.id} id={card.id}>
+              {(own_grip) => route_row(card, (
+                <>
+                  {own_grip}
+                  <Radio
+                    name={block.id}
+                    checked={tracks[card.id]!.picked}
+                    title={t("route_row.pick")}
+                    aria-label={`${t("route_row.pick")}: ${
+                      card.title.trim() || t("route_row.untitled")
+                    }`}
+                    onChange={() => api.pick_route(card.id)}
+                  />
+                </>
+              ))}
+            </SortableItem>
+          ))}
+        </SortableList>
       </div>
     );
   }

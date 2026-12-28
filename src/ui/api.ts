@@ -50,6 +50,7 @@ interface Api {
   set_route_info(card_id: string, title: string, notes: string): void;
   remove_route(card_id: string): void;
   move_route(card_id: string, after_id: string | null): void;
+  move_alternative(card_id: string, other_id: string): void;
   set_alternative(card_id: string, other_id: string | null): void;
   pick_route(card_id: string): void;
   set_choice_title(choice: string, title: string): void;

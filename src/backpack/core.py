@@ -79,6 +79,7 @@ class Backpack:
             "set_route_info": self.set_route_info,
             "remove_route": self.remove_route,
             "move_route": self.move_route,
+            "move_alternative": self.move_alternative,
             "set_alternative": self.set_alternative,
             "pick_route": self.pick_route,
             "set_choice_title": self.set_choice_title,
@@ -704,6 +705,11 @@ class Backpack:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.MoveRoute(card_id, after_id))
 
+    async def move_alternative(self, card_id: str, other_id: str) -> None:
+        """Move a route to the place of another one in the same choice."""
+        with self.doc.edit(self.frontend) as ed:
+            ed.apply(model.MoveAlternative(card_id, other_id))
+
     async def set_alternative(
         self, card_id: str, other_id: str | None = None
     ) -> None:
@@ -807,6 +813,9 @@ class Backpack:
         elif isinstance(change, model.MoveRoute):
             if origin is not self.frontend:
                 self.ui.move_card(change.route_id, change.after_id)
+        elif isinstance(change, model.MoveAlternative):
+            if origin is not self.frontend:
+                self.ui.set_choices(self.doc.routes(), self.doc.choice_titles)
         elif isinstance(change, model.AddChat):
             self.ui.assist.new_chat(change.chat.id, change.chat.title)
         elif isinstance(change, model.RemoveChat):
