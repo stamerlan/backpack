@@ -5,7 +5,7 @@ from backpack.ai.assist_run import AssistRun
 
 
 def get_trip_info(ctx: RunContext[AssistRun]) -> dict[str, object]:
-    """Return the whole trip: title, notes and every route.
+    """Return the whole trip: title, notes, every route and marker.
 
     Call this first to learn what the trip contains and which routes exist.
     Never invent route ids - take them from each route's "id".
@@ -37,6 +37,15 @@ def get_trip_info(ctx: RunContext[AssistRun]) -> dict[str, object]:
                 elev_min_m, elev_max_m: lowest and highest point.
                 elev_net_m: end minus start elevation, signed.
                 elev_mean_m: elevation averaged over distance.
+        markers: list of the places the user marked on the map, each with:
+            name: what the user called it (may be empty).
+            kind: camp, food, water, meeting, warning or other.
+            notes: the user's own text about it (may be empty).
+            lat, long: where it is.
+            passes: where routes pass within 100 m of it, each with route_id,
+                dist_m from the start of that route, off_m from the marker and
+                elev_m. Empty if no route does. A route that goes out and back
+                can pass it twice.
     """
     with ctx.deps.doc.lock():
         return {
@@ -59,5 +68,16 @@ def get_trip_info(ctx: RunContext[AssistRun]) -> dict[str, object]:
                     ),
                 }
                 for r in ctx.deps.doc.routes()
+            ],
+            "markers": [
+                {
+                    "name": m.name,
+                    "kind": m.kind,
+                    "notes": m.notes,
+                    "lat": m.lat,
+                    "long": m.long,
+                    "passes": route.marker_passes(ctx.deps.doc.routes(), m),
+                }
+                for m in ctx.deps.doc.markers()
             ],
         }

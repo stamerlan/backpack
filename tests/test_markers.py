@@ -1,8 +1,11 @@
-"""Tests for markers: the trip file and where routes pass them."""
+"""Tests for markers: the trip file, where routes pass them and the assistant."""
 import json
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
+from backpack.ai.tools import get_trip_info
 from backpack.model import (
     Document, Marker, RemoveMarker, RemoveRoute, RouteData, SetMarker,
     TrackPoint,
@@ -109,3 +112,14 @@ def test_a_route_across_the_antimeridian_passes_a_marker() -> None:
     ))
     [found] = marker_passes([route], Marker("m", 0, 180))
     assert found.dist_m == pytest.approx(500)
+
+
+def test_the_assistant_sees_the_markers_and_where_they_are() -> None:
+    doc = Document()
+    with doc.edit(None) as ed:
+        ed.apply(SetMarker(marker(0, 0, kind="food", name="Lunch")))
+    ctx: Any = SimpleNamespace(deps=SimpleNamespace(doc=doc))
+    assert get_trip_info(ctx)["markers"] == [{
+        "name": "Lunch", "kind": "food", "notes": "", "lat": 0, "long": 0,
+        "passes": (),
+    }]

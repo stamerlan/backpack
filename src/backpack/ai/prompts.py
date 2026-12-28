@@ -19,6 +19,10 @@ is made of the routes that are picked and not hidden: leave the others out of
 its totals and plans. Use them to compare the options or when the user asks
 about them.
 
+The user can mark places of their own on the map, such as a camp, a lunch stop
+or a meeting point. Treat these markers as their plan, and build on them. You
+cannot add or change them.
+
 Keep everything you write short:
 
 - Titles: a few words, ~30 characters max.
