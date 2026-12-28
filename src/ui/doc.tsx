@@ -37,8 +37,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type ButtonHTMLAttributes,
-  type Ref,
+  type ReactNode,
 } from "react";
 import {
   Button,
@@ -76,15 +75,13 @@ import { PoiFilter } from "./poi-filter";
 import {
   ROUTE_COLORS,
   RouteMap,
-  type Coord,
   type RouteMapApi,
-  type RouteTrack,
   type RouteTracks,
   type TrackPoint,
 } from "./route-map";
 import { RoutePane } from "./route-pane";
 import type { RouteProfileApi } from "./route-profile";
-import { RouteRow, type RouteStats } from "./route-row";
+import { Grip, RouteRow, type RouteStats } from "./route-row";
 import { SidePanel } from "./side-panel";
 import { TripHeader } from "./trip-header";
 import "./doc.css";
@@ -219,22 +216,15 @@ const find_target: CollisionDetection = (args) => {
   return hits.length > 0 ? hits : closestCenter(args);
 };
 
-/* One route as a sortable list item. useSortable must run in a component of
- * its own since it is a hook, so this holds the drag wiring the document map
- * cannot: the grip becomes the drag activator, and the wrapper carries the
- * transform dnd-kit uses to slide siblings apart while a route is in flight.
+/* A route as a sortable list item. useSortable must run in a
+ * component of its own since it is a hook, so this holds the drag wiring the
+ * document map cannot: the grip becomes the drag activator, and the wrapper
+ * carries the transform dnd-kit uses to slide siblings apart while an item is
+ * in flight.
  */
-function SortableRoute(props: {
-  card: RouteCardView;
-  track: RouteTrack;
-  selected: boolean;
-  inline_details: boolean;
-  on_select: () => void;
-  on_hide: () => void;
-  on_hover: (point: Coord | null) => void;
-  profile_ref: Ref<RouteProfileApi>;
-  on_change: (title: string, notes: string) => void;
-  on_remove: () => void;
+function SortableItem(props: {
+  id: string;
+  children: (grip: ReactNode) => ReactNode;
 }) {
   const {
     attributes,
@@ -244,7 +234,7 @@ function SortableRoute(props: {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: props.card.id });
+  } = useSortable({ id: props.id });
   /* Translate only, never the scaleX/scaleY dnd-kit also packs into the
    * transform: the selected route is taller than the others, so scaling
    * would squash the lifted one to the size of whichever it hovers.
@@ -257,29 +247,13 @@ function SortableRoute(props: {
   return (
     <li
       ref={setNodeRef}
-      id={props.card.id}
+      id={props.id}
       style={style}
       className={mergeClasses("doc-route", isDragging && "dragging")}
     >
-      <RouteRow
-        id={props.card.id}
-        title={props.card.title}
-        notes={props.card.notes}
-        stats={props.card.stats}
-        track={props.track}
-        selected={props.selected}
-        inline_details={props.inline_details}
-        route_loading={props.card.route_loading}
-        on_select={props.on_select}
-        on_hide={props.on_hide}
-        on_change={props.on_change}
-        on_remove={props.on_remove}
-        on_hover={props.on_hover}
-        profile_ref={props.profile_ref}
-        grip_ref={setActivatorNodeRef}
-        grip_props={{ ...attributes, ...listeners } as
-          ButtonHTMLAttributes<HTMLButtonElement>}
-      />
+      {props.children(
+        <Grip ref={setActivatorNodeRef} {...attributes} {...listeners} />
+      )}
     </li>
   );
 }
@@ -526,21 +500,29 @@ export function Doc(props: {
             >
               <ul className="doc-routes" aria-label={t("doc.routes")}>
                 {routes.map((card) => (
-                  <SortableRoute
-                    key={card.id}
-                    card={card}
-                    track={tracks[card.id]!}
-                    selected={card.id === selected}
-                    inline_details={props.layout === "side"}
-                    on_select={() =>
-                      set_selected(card.id === selected ? null : card.id)}
-                    on_hide={() => toggle_hidden(card.id)}
-                    on_hover={(point) => map.current?.set_hover(point)}
-                    profile_ref={profile}
-                    on_change={(title, notes) =>
-                      change_route(card.id, title, notes)}
-                    on_remove={() => doc.remove_card(card.id)}
-                  />
+                  <SortableItem key={card.id} id={card.id}>
+                    {(grip) => (
+                      <RouteRow
+                        id={card.id}
+                        title={card.title}
+                        notes={card.notes}
+                        stats={card.stats}
+                        track={tracks[card.id]!}
+                        selected={card.id === selected}
+                        inline_details={props.layout === "side"}
+                        route_loading={card.route_loading}
+                        lead={grip}
+                        on_select={() =>
+                          set_selected(card.id === selected ? null : card.id)}
+                        on_hide={() => toggle_hidden(card.id)}
+                        on_change={(title, notes) =>
+                          change_route(card.id, title, notes)}
+                        on_remove={() => doc.remove_card(card.id)}
+                        on_hover={(point) => map.current?.set_hover(point)}
+                        profile_ref={profile}
+                      />
+                    )}
+                  </SortableItem>
                 ))}
               </ul>
             </SortableContext>

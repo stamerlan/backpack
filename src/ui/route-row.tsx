@@ -13,6 +13,7 @@
  *   - inline_details: Whether a selected row shows the details and makes the
  *     title editable. In a sheet they are shown apart from the list.
  *   - route_loading: Shows a spinner while details load.
+ *   - lead: What the row starts with, such as the grip it is dragged by.
  *   - on_select: Selects the route, or closes it when it is selected already.
  *   - on_hide: Hides the route from the map and the trip total, or shows it
  *     again.
@@ -21,11 +22,8 @@
  *   - on_hover: Reports the point under the profile cursor, null once the
  *     cursor has left.
  *   - profile_ref: Receives the handle of the elevation profile.
- *   - grip_ref: Registers the grip as the drag activator for the sortable.
- *   - grip_props: dnd-kit attributes and listeners spread onto the grip so
- *     pointer, touch and keyboard all start a drag from the handle.
  */
-import type { ButtonHTMLAttributes, Ref } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import {
   Button,
   Input,
@@ -171,6 +169,24 @@ export function RouteText(props: {
   );
 }
 
+/* The handle a row is dragged by. It takes what dnd-kit
+ * needs to start a drag from it with a pointer, a finger or the keyboard.
+ */
+export function Grip(props: ComponentProps<"button">) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      className="icon-btn route-row-grip"
+      title={t("route_row.reorder")}
+      aria-label={t("route_row.reorder")}
+      {...props}
+    >
+      {icon("grip", 12)}
+    </button>
+  );
+}
+
 /* What there is to a route besides the text above: the elevation profile, the
  * notes and the delete action.
  */
@@ -237,14 +253,13 @@ export function RouteRow(props: {
   selected: boolean;
   inline_details: boolean;
   route_loading: boolean;
+  lead: ReactNode;
   on_select: () => void;
   on_hide: () => void;
   on_change: (title: string, notes: string) => void;
   on_remove: () => void;
   on_hover: (point: Coord | null) => void;
   profile_ref: Ref<RouteProfileApi>;
-  grip_ref: (node: HTMLButtonElement | null) => void;
-  grip_props: ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
   const { t } = useTranslation();
   const { track, selected } = props;
@@ -255,16 +270,7 @@ export function RouteRow(props: {
   return (
     <div className={mergeClasses("route-row", selected && "selected")}>
       <div className="route-row-head">
-        <button
-          type="button"
-          ref={props.grip_ref}
-          className="icon-btn route-row-grip"
-          title={t("route_row.reorder")}
-          aria-label={t("route_row.reorder")}
-          {...props.grip_props}
-        >
-          {icon("grip", 12)}
-        </button>
+        {props.lead}
         {/* Clicks on the button and on the text over it both end up here. */}
         <div
           className={mergeClasses(
