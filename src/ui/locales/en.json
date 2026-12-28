@@ -211,6 +211,9 @@
     "hidden": "Hidden on the map",
     "show": "Show",
     "off_routes": "Not on a route",
+    "delete": "Delete",
+    "delete_confirm_title": "Delete marker?",
+    "delete_confirm_text": "This removes the marker and its note from the trip.",
     "kind": {
       "camp": "Camp",
       "food": "Food",

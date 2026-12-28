@@ -74,6 +74,13 @@
   column-gap: 16px;
 }
 
+/* In line with the text, which the padding of the buttons moves off it. */
+.poi-card-actions {
+  display: flex;
+  gap: 4px;
+  margin: 0 -8px -4px;
+}
+
 .poi-card .poi-card-links a {
   display: inline-flex;
   align-items: center;

@@ -164,6 +164,8 @@ def test_the_frontend_learns_where_the_routes_pass(tmp_path: Path) -> None:
             "import_routes", ([{"name": "a.gpx", "text": gpx}],)
         )
         assert pushed() == [("m1", 1)]
+        await app.dispatch("remove_marker", ("m1",))
+        assert app.doc.markers() == ()
 
     try:
         with patch.object(app, "load_route_details", AsyncMock()):

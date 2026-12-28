@@ -618,6 +618,12 @@ export function Doc(props: {
       }))
   ), [shown_markers, passes, selected, opened_key]);
 
+  function remove_marker(id: string): void {
+    set_markers((all) => all.filter((other) => other.id !== id));
+    set_opened_key(null);
+    api.remove_marker(id);
+  }
+
   function change_hidden(groups: string[]): void {
     set_hidden_poi(groups);
     api.set_hidden_poi(groups);
@@ -647,6 +653,7 @@ export function Doc(props: {
         marker={marker}
         place={place_str(near, route_title, t, i18n.language)}
         pass={near[0]}
+        on_remove={() => remove_marker(marker.id)}
         on_close={() => set_opened_key(null)}
       />
     );

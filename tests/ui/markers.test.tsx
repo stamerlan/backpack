@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
+import { DialogHost } from "../../src/ui/dialog-host";
 import { Doc, type Layout } from "../../src/ui/doc";
 import type { Marker, MarkerPass } from "../../src/ui/markers";
 import type { TrackPoint } from "../../src/ui/route-map";
@@ -64,6 +65,7 @@ describe("markers", () => {
           on_title_change={() => {}}
           on_show_panel={() => {}}
         />
+        <DialogHost />
       </FluentProvider>,
     );
     act(() => lay_out());
@@ -85,6 +87,36 @@ describe("markers", () => {
     return within(screen.getByRole("region", { name: t("marker.list") }))
       .queryAllByRole("listitem").map((row) => row.textContent!);
   }
+
+  function calls(): unknown[][] {
+    return dispatch.mock.calls.filter(([name]) => name.includes("marker"));
+  }
+
+  it("deletes one only after a confirmation", async () => {
+    mount("side", lunch);
+    fireEvent.click(on_map("Lunch")!);
+    const remove = screen.getByRole("button", { name: t("marker.delete") });
+    /* The first dialog takes most of the default second to open. */
+    const find_dialog = () =>
+      screen.findByRole("dialog", {}, { timeout: 4000 });
+    await userEvent.click(remove);
+    let dialog = await find_dialog();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: t("dialog.cancel") }),
+    );
+    expect(on_map("Lunch")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await userEvent.click(remove);
+    dialog = await find_dialog();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: t("dialog.delete") }),
+    );
+    await waitFor(() => expect(on_map("Lunch")).toBeNull());
+    await waitFor(() =>
+      expect(calls()).toEqual([["remove_marker", "m1"]]));
+  });
 
   it("lists them along the routes, those on none at the end", () => {
     mount("side", car, lunch, { ...lunch, id: "m3", name: "Packs" });

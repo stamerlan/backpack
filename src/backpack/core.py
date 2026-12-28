@@ -74,6 +74,7 @@ class Backpack:
             "set_locale": self.set_locale,
             "set_trip_info": self.set_trip_info,
             "set_hidden_poi": self.set_hidden_poi,
+            "remove_marker": self.remove_marker,
             "add_route": self.add_route,
             "import_routes": self.import_routes,
             "set_route_info": self.set_route_info,
@@ -643,6 +644,10 @@ class Backpack:
     async def set_hidden_poi(self, groups: list[str]) -> None:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.SetHiddenPoi(tuple(groups)))
+
+    async def remove_marker(self, marker_id: str) -> None:
+        with self.doc.edit(self.frontend) as ed:
+            ed.apply(model.RemoveMarker(marker_id))
 
     async def add_route(self) -> None:
         files = await asyncio.wrap_future(self.app.show_open_dialog(
