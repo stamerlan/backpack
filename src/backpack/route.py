@@ -1,7 +1,7 @@
 import math
 from bisect import bisect_left
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Iterable, Sequence
 
 import gpxpy
 from geopy.distance import geodesic
@@ -9,6 +9,10 @@ from geopy.distance import geodesic
 from backpack import model
 from backpack.poi_tiles import M_PER_DEG_LAT
 
+
+# How far apart one route can end and the next one start. They may be recorded
+# on different days, from a hut and from the parking lot below it.
+JOIN_M = 500.0
 
 # Shortest stretch to measure a slope over. Recorded elevation jitters by a
 # meter or more, which over a few meters between points looks like a cliff.
@@ -120,6 +124,54 @@ def parse_gpx(text: str) -> GpxRoute:
     return GpxRoute(
         name=name.strip(), description=description.strip(), track=tuple(track)
     )
+
+
+def follow_pick(
+    routes: Sequence[model.RouteData], route_id: str
+) -> tuple[str, ...]:
+    """The routes to pick so that the trip goes on from where route_id ends.
+
+    Walks the trip from there: in each later choice the route to take is one
+    that starts where the one before ended. The picked route stays if it does,
+    or else it is the first that does. Stops at a choice with no such route,
+    which is left alone. A route that is no alternative and starts elsewhere is
+    passed over, such as a side trip from a place the trip no longer visits.
+
+    :param routes: All routes in trip order.
+    :param route_id: The route the user picks.
+    :returns: Ids of the routes to pick, route_id first. Those in between that
+        are picked already are left out.
+    """
+    at = next(i for i, r in enumerate(routes) if r.id == route_id)
+    chosen = routes[at]
+    picks = [route_id]
+    if not chosen.track:
+        return tuple(picks)
+
+    end = chosen.track[-1]
+    seen = {chosen.choice}
+    for r in routes[at + 1:]:
+        if r.choice is None:
+            options = [r]
+        elif r.choice in seen:
+            continue
+        else:
+            seen.add(r.choice)
+            options = [o for o in routes if o.choice == r.choice]
+        fitting = [
+            o for o in options if o.track and geodesic(
+                (end.lat, end.long), (o.track[0].lat, o.track[0].long)
+            ).meters <= JOIN_M
+        ]
+        if not fitting:
+            if r.choice is None:
+                continue
+            break
+        taken = next((o for o in fitting if o.picked), fitting[0])
+        if not taken.picked:
+            picks.append(taken.id)
+        end = taken.track[-1]
+    return tuple(picks)
 
 
 def sample(
