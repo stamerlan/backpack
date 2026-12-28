@@ -1,4 +1,5 @@
 """Tests for alternative routes: the choices and the picks that follow."""
+from dataclasses import replace
 from typing import Any
 
 from backpack.model import (
@@ -221,6 +222,18 @@ def test_a_pick_carries_on_through_the_whole_trip() -> None:
         way("a-end", A, END, "3*"), way("c-end", C, END, "3"),
     ]
     assert follow_pick(routes, "to-b") == ("to-b", "from-b", "c-end")
+
+
+def test_a_pick_does_not_carry_on_from_a_hidden_side_trip() -> None:
+    side = way("side", C, B)
+    routes = [
+        way("to-a", START, A, "1*"), way("to-c", START, C, "1"), side,
+        way("from-a", A, END, "2*"), way("from-b", B, END, "2"),
+        way("from-c", C, END, "2"),
+    ]
+    assert follow_pick(routes, "to-c") == ("to-c", "from-b")
+    routes[2] = replace(side, hidden=True)
+    assert follow_pick(routes, "to-c") == ("to-c", "from-c")
 
 
 def test_a_choice_that_does_not_fit_is_left_alone() -> None:

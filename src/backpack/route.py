@@ -134,8 +134,9 @@ def follow_pick(
     Walks the trip from there: in each later choice the route to take is one
     that starts where the one before ended. The picked route stays if it does,
     or else it is the first that does. Stops at a choice with no such route,
-    which is left alone. A route that is no alternative and starts elsewhere is
-    passed over, such as a side trip from a place the trip no longer visits.
+    which is left alone. A route that is no alternative is passed over if it is
+    hidden or starts elsewhere, such as a side trip from a place the trip no
+    longer visits.
 
     :param routes: All routes in trip order.
     :param route_id: The route the user picks.
@@ -152,7 +153,7 @@ def follow_pick(
     seen = {chosen.choice}
     for r in routes[at + 1:]:
         if r.choice is None:
-            options = [r]
+            options = [] if r.hidden else [r]
         elif r.choice in seen:
             continue
         else:
