@@ -2,8 +2,8 @@
 from typing import Any
 
 from backpack.model import (
-    Document, MoveRoute, PickRoutes, RemoveRoute, RouteData, SetAlternative,
-    SetChoiceTitle, TrackPoint,
+    Document, MoveAlternative, MoveRoute, PickRoutes, RemoveRoute, RouteData,
+    SetAlternative, SetChoiceTitle, TrackPoint,
 )
 from backpack.model.change import Change
 from backpack.route import follow_pick
@@ -120,6 +120,27 @@ def test_alternatives_move_together() -> None:
     assert order(doc) == "a d e f b c"
     edit(doc, MoveRoute("b", "c"))
     assert order(doc) == "a d e f b c"
+
+
+def test_an_alternative_takes_the_place_of_another() -> None:
+    doc = make_doc("a", "b:x", "c:x*", "d:x", "e")
+    edit(doc, MoveAlternative("b", "d"))
+    assert order(doc) == "a c d b e"
+    edit(doc, MoveAlternative("b", "c"))
+    assert order(doc) == "a b c d e"
+    edit(doc, MoveAlternative("d", "c"))
+    assert order(doc) == "a b d c e"
+    assert picked(doc) == "a c e"
+
+
+def test_an_alternative_moves_only_within_its_choice() -> None:
+    doc = make_doc("a", "b:x*", "c:x", "d:y*", "e:y")
+    before = doc.routes()
+    for route_id, other_id in (
+        ("b", "a"), ("a", "b"), ("b", "d"), ("b", "b"), ("b", "z"), ("z", "b")
+    ):
+        edit(doc, MoveAlternative(route_id, other_id))
+        assert doc.routes() == before
 
 
 def test_a_choice_keeps_its_title_until_it_is_dissolved() -> None:

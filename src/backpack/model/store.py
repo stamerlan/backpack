@@ -27,6 +27,7 @@ class State(Protocol):
     def put_route(self, route: RouteData) -> None: ...
     def del_route(self, route_id: str) -> None: ...
     def move_route(self, route_id: str, after_id: str | None) -> None: ...
+    def move_alternative(self, route_id: str, other_id: str) -> None: ...
     def tidy_choices(self) -> None: ...
 
     def chat(self, chat_id: str) -> ChatData | None: ...
@@ -88,6 +89,22 @@ class Store:
         self._routes = {
             rid: self._routes[rid] for rid in rest[:at] + moving + rest[at:]
         }
+
+    def move_alternative(self, route_id: str, other_id: str) -> None:
+        """Reorder route_id to the place of other_id in the same choice.
+
+        The alternatives between the two places shift by one. Ignored if the
+        routes are not alternatives to each other, as a stale drag may ask.
+        """
+        if route_id not in self._routes:
+            return
+        if other_id not in self._alternatives(route_id):
+            return
+        ids = list(self._routes)
+        to = ids.index(other_id)
+        ids.remove(route_id)
+        ids.insert(to, route_id)
+        self._routes = {rid: self._routes[rid] for rid in ids}
 
     def _alternatives(self, route_id: str) -> list[str]:
         """The ids of the routes in the same choice, or just route_id."""

@@ -68,6 +68,17 @@ class MoveRoute:
 
 
 @dataclass(frozen=True, slots=True)
+class MoveAlternative:
+    """Move a route to the place of another one in the same choice."""
+
+    route_id: str
+    other_id: str
+
+    def apply(self, state: State) -> None:
+        state.move_alternative(self.route_id, self.other_id)
+
+
+@dataclass(frozen=True, slots=True)
 class SetRouteInfo:
     route_id: str
     title: str | None = None
