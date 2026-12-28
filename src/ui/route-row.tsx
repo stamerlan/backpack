@@ -140,6 +140,7 @@ export function TitleField(props: {
       onChange={(_event, data) => props.on_change(data.value)}
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
+      onTouchStart={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         /* Enter finishes the edit by leaving the field. */
         if (event.key === "Enter")

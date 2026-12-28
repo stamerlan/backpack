@@ -564,6 +564,10 @@ describe("document view", () => {
       expect(route_order_of_all()).toEqual(["ridge", "lake", "last", "day-1"]);
     });
 
+    function pass(ms: number): Promise<void> {
+      return act(() => new Promise<void>((done) => { setTimeout(done, ms); }));
+    }
+
     /* Drag from the middle of one item to the middle of another. The rows are
      * 50 px tall and have no gaps, since jsdom has no layout.
      */
@@ -593,7 +597,8 @@ describe("document view", () => {
         fireEvent.pointerMove(document, at(to));
         await act(async () => {});
         fireEvent.pointerUp(document, at(to));
-        await act(async () => {});
+        /* Clicks are ignored for 50 ms after a drop. */
+        await pass(60);
       } finally {
         spy.mockRestore();
       }
@@ -622,12 +627,35 @@ describe("document view", () => {
       ]);
     });
 
-    it("drags with a finger by the grip only", async () => {
+    it("drags at once with a finger by the grip only", async () => {
       mount_choice();
       await drag(screen.getByText("lake"), "lake", "ridge", "touch");
       expect(dispatch).not.toHaveBeenCalled();
       await drag(grip("lake"), "lake", "ridge", "touch");
       expect(dispatch).toHaveBeenCalledOnce();
+    });
+
+    it("lifts a route when a finger holds its heading", async () => {
+      const user = userEvent.setup();
+      mount_choice();
+      await user.click(await route_button("last"));
+      const hold = async (target: HTMLElement, moved: number) => {
+        const at = (clientY: number) => (
+          { touches: [{ clientX: 0, clientY }] }
+        );
+        fireEvent.touchStart(target, at(0));
+        fireEvent.touchMove(target, at(moved));
+        await pass(300);
+        const lifted = [...document.querySelectorAll(".dragging")]
+          .map((item) => item.id);
+        fireEvent.touchEnd(target);
+        await pass(60);
+        return lifted;
+      };
+      /* A finger that moves away early is scrolling. */
+      expect(await hold(screen.getByText("lake"), 20)).toEqual([]);
+      expect(await hold(screen.getByDisplayValue("last"), 0)).toEqual([]);
+      expect(await hold(screen.getByText("lake"), 0)).toEqual(["lake"]);
     });
 
     it("leaves a drag in the title field to its text", async () => {

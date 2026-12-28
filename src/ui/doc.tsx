@@ -32,9 +32,10 @@
  * Reordering runs through dnd-kit: a DndContext with pointer, touch and
  * keyboard sensors wraps a vertical SortableContext of the routes, so a drag
  * started from a route's grip works the same on a mouse or a finger and
- * auto-scrolls the panel when it reaches an edge. A mouse or a pen can also
- * drag by the rest of the row's heading. Alternatives are dragged together, by
- * the grip of their choice, or among each other by their own rows.
+ * auto-scrolls the panel when it reaches an edge. The rest of the row's heading
+ * starts a drag too, at once with a mouse or a pen and after a short hold with
+ * a finger. Alternatives are dragged together, by the grip of their choice, or
+ * among each other by their own rows.
  */
 import {
   useCallback,
@@ -56,6 +57,7 @@ import {
   DndContext,
   KeyboardSensor,
   PointerSensor,
+  TouchSensor,
   closestCenter,
   pointerWithin,
   useSensor,
@@ -257,7 +259,9 @@ const find_target: CollisionDetection = (args) => {
   return hits.length > 0 ? hits : closestCenter(args);
 };
 
-/* A finger on a heading scrolls the list, so it drags only by the grip. */
+/* A finger on a heading may be about to scroll the list, so it drags at once
+ * only by the grip. The touch sensor takes the rest.
+ */
 class HeadingSensor extends PointerSensor {
   static override activators = [{
     eventName: "onPointerDown" as const,
@@ -332,10 +336,14 @@ function SortableList(props: {
 }) {
   /* A small distance gate lets a plain tap on the heading fall through as a
    * click, so a drag only starts once the pointer or finger actually moves.
+   * A finger outside the grip has to hold still first, or it scrolls the list.
    * The keyboard sensor makes the grip reorder with the arrow keys too.
    */
   const sensors = useSensors(
     useSensor(HeadingSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 5 },
+    }),
     useSensor(KeyboardSensor, {
       coordinateGetter: step_by_key,
     }),
