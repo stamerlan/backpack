@@ -1,15 +1,29 @@
-.marker-list h2 {
-  margin: 0;
+.marker-list-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
   padding: 0 4px;
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+}
+
+.marker-list h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--colorNeutralForeground1);
   font-size: var(--fontSizeBase300);
   font-weight: var(--fontWeightSemibold);
-  line-height: 32px;
 }
 
 .marker-list ul {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.marker-list ul.hidden-markers {
+  opacity: 0.65;
 }
 
 .marker-row {

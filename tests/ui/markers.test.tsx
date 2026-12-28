@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -34,9 +35,11 @@ const track: TrackPoint[] = [[53, 18], [53.1, 18.1]].map(([lat, long]) => ({
 }));
 
 describe("markers", () => {
+  const dispatch = vi.spyOn(window.pywebview!.api, "dispatch");
   let lay_out: () => void = () => {};
 
   beforeEach(() => {
+    dispatch.mockClear();
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
     vi.stubGlobal("ResizeObserver", class {
@@ -111,6 +114,28 @@ describe("markers", () => {
     expect(card).toHaveTextContent(
       "Food1.00 km into Grey Peak70 m off the route"
     );
+  });
+
+  it("hides them with the filter and shows them from the list", async () => {
+    mount("side", lunch);
+    await userEvent.click(
+      screen.getByRole("button", { name: t("poi.filter") }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: t("marker.filter") }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(on_map("Lunch")).toBeNull();
+    expect(rows()).toHaveLength(1);
+    await waitFor(() => expect(dispatch)
+      .toHaveBeenLastCalledWith("set_hidden_poi", ["markers"]));
+
+    await userEvent.click(
+      screen.getByRole("button", { name: t("marker.show") }),
+    );
+    expect(on_map("Lunch")).toBeInTheDocument();
+    await waitFor(() => expect(dispatch)
+      .toHaveBeenLastCalledWith("set_hidden_poi", []));
   });
 
   it("opens in the sheet of a small window", async () => {

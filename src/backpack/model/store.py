@@ -46,7 +46,8 @@ class Store:
         self.doc_id = f"doc-{uuid4().hex}"
         self.title = ""
         self.notes = ""
-        # Groups of points of interest the map does not show
+        # Groups of points of interest the map does not show, and "markers" if
+        # it does not show those of the user
         self.hidden_poi: tuple[str, ...] = ()
         # What the user called a choice, by its id. Replaced, never mutated
         self.choice_titles: Mapping[str, str] = {}

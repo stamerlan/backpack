@@ -42,6 +42,11 @@ export const MARKER_KINDS = [
   { id: "other", icon: "marker-other" },
 ];
 
+/* The entry of the map filter that hides the markers, next to the groups of
+ * points of interest. Saved in trip files too.
+ */
+export const MARKERS_GROUP = "markers";
+
 /* A file may come from a newer version with other kinds. */
 export function kind_of(marker: Marker): (typeof MARKER_KINDS)[number] {
   return MARKER_KINDS.find(({ id }) => id === marker.kind)

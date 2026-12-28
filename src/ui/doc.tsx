@@ -23,8 +23,8 @@
  *   - markers: The places the user marked on the map.
  *   - passes: Where the routes pass each marker, by its id. The backend works
  *     it out.
- *   - hidden_poi: Groups of points of interest the map does not show. Saved in
- *     the trip file.
+ *   - hidden_poi: Groups of points of interest the map does not show, and the
+ *     one of the markers if it does not show them. Saved in the trip file.
  *   - opened_key: Key of the point of interest or id of the marker whose
  *     details are open, or null. They are over the map, or in the sheet in the
  *     single layout.
@@ -86,6 +86,7 @@ import { dist_str } from "./i18n";
 import { MarkerCard } from "./marker-card";
 import { MarkerList } from "./marker-list";
 import {
+  MARKERS_GROUP,
   first_passes,
   marker_title,
   place_str,
@@ -586,7 +587,11 @@ export function Doc(props: {
   }).sort((a, b) =>
     a.route_index - b.route_index || a.dist_m - b.dist_m
   ), [markers, passes, cards, tracks, dist_str, t]);
-  const marker = marker_views.find(({ id }) => id === opened_key);
+  const markers_hidden = hidden_poi.includes(MARKERS_GROUP);
+  const shown_markers = useMemo(
+    () => markers_hidden ? [] : marker_views, [markers_hidden, marker_views],
+  );
+  const marker = shown_markers.find(({ id }) => id === opened_key);
   const marker_place = useMemo(
     () => marker && { key: marker.id, lat: marker.lat, long: marker.long },
     [marker],
@@ -598,6 +603,16 @@ export function Doc(props: {
     if (!has_details)
       set_opened_key(null);
   }, [has_details]);
+
+  function change_hidden(groups: string[]): void {
+    set_hidden_poi(groups);
+    api.set_hidden_poi(groups);
+  }
+
+  function show_markers(): void {
+    if (markers_hidden)
+      change_hidden(hidden_poi.filter((id) => id !== MARKERS_GROUP));
+  }
 
   function details_card(): ReactNode {
     if (poi !== undefined)
@@ -813,8 +828,13 @@ export function Doc(props: {
           {markers.length > 0 && (
             <MarkerList
               markers={marker_views}
+              hidden={markers_hidden}
               opened={opened_key}
-              on_open={set_opened_key}
+              on_open={(id) => {
+                show_markers();
+                set_opened_key(id);
+              }}
+              on_show={show_markers}
             />
           )}
         </div>
@@ -843,21 +863,13 @@ export function Doc(props: {
         tracks={tracks}
         selected={selected}
         pois={pois}
-        markers={marker_views}
+        markers={shown_markers}
         opened={poi ?? marker_place}
         ref={map}
         on_select={set_selected}
         on_hover={hover_profile}
         on_open={set_opened_key}
-        filter={
-          <PoiFilter
-            hidden={hidden_poi}
-            on_change={(groups) => {
-              set_hidden_poi(groups);
-              api.set_hidden_poi(groups);
-            }}
-          />
-        }
+        filter={<PoiFilter hidden={hidden_poi} on_change={change_hidden} />}
       >
         {!details_in_sheet && details_card()}
       </RouteMap>

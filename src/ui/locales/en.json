@@ -166,8 +166,8 @@
     "close": "Close details",
     "unnamed": "Unnamed",
     "group": "Points of interest: {{n}}",
-    "filter": "Filter points of interest",
-    "filter_active": "Filter points of interest (some are hidden)",
+    "filter": "Filter the map",
+    "filter_active": "Filter the map (some places are hidden)",
     "groups": {
       "water": "Water",
       "sleep": "Huts and campsites",
@@ -207,6 +207,9 @@
   "marker": {
     "label": "Marker",
     "list": "Markers",
+    "filter": "Your markers",
+    "hidden": "Hidden on the map",
+    "show": "Show",
     "off_routes": "Not on a route",
     "kind": {
       "camp": "Camp",
