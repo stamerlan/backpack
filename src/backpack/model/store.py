@@ -7,6 +7,7 @@ chats and the document level title, notes and map filter. It holds immutable
 value objects and is only ever mutated by the document, under the lock, via
 changes.
 """
+from dataclasses import replace
 from typing import Iterable, Protocol
 from uuid import uuid4
 from .data import RouteData, ChatData
@@ -25,6 +26,7 @@ class State(Protocol):
     def put_route(self, route: RouteData) -> None: ...
     def del_route(self, route_id: str) -> None: ...
     def move_route(self, route_id: str, after_id: str | None) -> None: ...
+    def tidy_choices(self) -> None: ...
 
     def chat(self, chat_id: str) -> ChatData | None: ...
     def chats(self) -> Iterable[ChatData]: ...
@@ -64,22 +66,50 @@ class Store:
     def move_route(self, route_id: str, after_id: str | None) -> None:
         """Reorder route_id to sit just after after_id.
 
-        after_id None moves it to the front. Unknown ids or a no-op move are
-        ignored rather than raising, so a stale drag cannot abort a transaction
-        mid-commit.
+        after_id None moves it to the front. Alternatives stay together: they
+        all move with route_id, and nothing lands between those of after_id.
+        Unknown ids or a no-op move are ignored rather than raising, so a stale
+        drag cannot abort a transaction mid-commit.
         """
-        if route_id not in self._routes or route_id == after_id:
+        if route_id not in self._routes:
             return
         if after_id is not None and after_id not in self._routes:
             return
-        route = self._routes.pop(route_id)
+        moving = self._alternatives(route_id)
+        if after_id in moving:
+            return
+        rest = [rid for rid in self._routes if rid not in moving]
+        at = 0
+        if after_id is not None:
+            at = rest.index(self._alternatives(after_id)[-1]) + 1
+        self._routes = {
+            rid: self._routes[rid] for rid in rest[:at] + moving + rest[at:]
+        }
+
+    def _alternatives(self, route_id: str) -> list[str]:
+        """The ids of the routes in the same choice, or just route_id."""
+        choice = self._routes[route_id].choice
+        if choice is None:
+            return [route_id]
+        return [r.id for r in self._routes.values() if r.choice == choice]
+
+    def tidy_choices(self) -> None:
+        """Restore what RouteData promises about choices.
+
+        The alternatives go where the first of them is. A choice left with a
+        single route is dissolved, and one with no route picked gets its first.
+        """
         new: dict[str, RouteData] = {}
-        if after_id is None:          # nothing precedes: goes first
-            new[route_id] = route
-        for rid, r in self._routes.items():
-            new[rid] = r
-            if rid == after_id:       # insert moved route after after_id
-                new[route_id] = route
+        for rid in self._routes:
+            if rid in new:
+                continue
+            group = [self._routes[i] for i in self._alternatives(rid)]
+            if len(group) == 1:
+                new[rid] = replace(group[0], choice=None, picked=True)
+                continue
+            picked = next((r for r in group if r.picked), group[0])
+            for r in group:
+                new[r.id] = replace(r, picked=r is picked)
         self._routes = new
 
     def chat(self, chat_id: str) -> ChatData | None:

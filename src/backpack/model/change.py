@@ -10,6 +10,7 @@ Document._apply just calls change.apply.
 
 from dataclasses import dataclass, replace
 from typing import Protocol
+from uuid import uuid4
 from .data import ChatData, ChatTurn, RouteData, TrackPoint
 from .store import State
 
@@ -54,6 +55,7 @@ class RemoveRoute:
 
     def apply(self, state: State) -> None:
         state.del_route(self.route_id)
+        state.tidy_choices()
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +92,55 @@ class SetRouteTrack:
         r = state.route(self.route_id)
         if r is not None:
             state.put_route(replace(r, track=self.track))
+
+
+@dataclass(frozen=True, slots=True)
+class SetAlternative:
+    """Make a route an alternative to another one, or to none with None.
+
+    It joins the choice the other route is in, if any, as its last route. The
+    pick stays as it is.
+    """
+
+    route_id: str
+    other_id: str | None
+
+    def apply(self, state: State) -> None:
+        r = state.route(self.route_id)
+        if r is None:
+            return
+        if self.other_id is None:
+            state.put_route(replace(r, choice=None, picked=True))
+            state.tidy_choices()
+            return
+        other = state.route(self.other_id)
+        if other is None or other.id == r.id or (
+            r.choice is not None and r.choice == other.choice
+        ):
+            return
+        # Leave the old choice first, or its other routes would move along
+        state.put_route(replace(r, choice=None))
+        state.tidy_choices()
+        state.move_route(r.id, other.id)
+        choice = other.choice or f"choice-{uuid4().hex}"
+        state.put_route(replace(other, choice=choice))
+        state.put_route(replace(r, choice=choice, picked=False))
+
+
+@dataclass(frozen=True, slots=True)
+class PickRoutes:
+    """Pick these routes, each instead of its alternatives."""
+
+    route_ids: tuple[str, ...]
+
+    def apply(self, state: State) -> None:
+        for route_id in self.route_ids:
+            picked = state.route(route_id)
+            if picked is None or picked.choice is None:
+                continue
+            for r in state.routes():
+                if r.choice == picked.choice:
+                    state.put_route(replace(r, picked=r.id == route_id))
 
 
 @dataclass(frozen=True, slots=True)

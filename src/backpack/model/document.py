@@ -44,7 +44,10 @@ class Document:
                 title=r.get("title", ""),
                 notes=r.get("notes", ""),
                 track=track,
+                choice=r.get("choice"),
+                picked=r.get("picked", True),
             ))
+        s.tidy_choices()
         for c in d.get("chats", []):
             turns = list[ChatTurn]()
             for t in c.get("turns", []):
@@ -89,6 +92,8 @@ class Document:
                     "id":    r.id,
                     "title": r.title,
                     "notes": r.notes,
+                    "choice": r.choice,
+                    "picked": r.picked,
                     "track": [asdict(p) for p in r.track],
                 }
                 for r in self._store.routes()

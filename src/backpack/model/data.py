@@ -55,6 +55,10 @@ class RouteData:
 
     POIs are derived from the track and are not persisted on the route; the
     controller keeps them in a transient map keyed by route id (Backpack.poi).
+
+    Routes with the same choice are alternatives to each other: they are next to
+    each other in the trip, and exactly one of them is picked. A route that is
+    no alternative has no choice and is always picked.
     """
 
     @staticmethod
@@ -64,6 +68,8 @@ class RouteData:
     title: str = ""
     notes: str = ""
     track: tuple[TrackPoint, ...] = ()
+    choice: str | None = None
+    picked: bool = True
 
 
 @dataclass(frozen=True, slots=True)
