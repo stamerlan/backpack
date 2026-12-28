@@ -1,7 +1,8 @@
 """Document model: the single source of truth for a document and its chats.
 
-This subpackage owns all persistent state of a document (its routes) together
-with the assistant chats, and it is the only place allowed to change that state.
+This subpackage owns all persistent state of a document (its routes and markers)
+together with the assistant chats, and it is the only place allowed to change
+that state.
 Everything outside (the controller, the views and the import and assistant
 services) either reads immutable snapshots from here or asks the document to
 apply a change. The model itself knows nothing about the UI, the network or the
@@ -10,15 +11,15 @@ assistant.
 Modules
 -------
 data.py
-    Frozen value objects: TrackPoint, RouteData, the chat reply items
+    Frozen value objects: TrackPoint, RouteData, Marker, the chat reply items
     (ChatThinking, ChatReply, ChatCard with ChatCardAction, united by the
     ChatItem alias), ChatTurn (a prompt plus its reply items) and ChatData.
     These carry state only, never behavior, and are immutable, so they can
     be shared freely without defensive copies.
 store.py
     The State protocol (the narrow mutation surface a Change may touch) and
-    Store, the ordered container of RouteData plus the chats and the document
-    level title, notes and map filter.
+    Store, the ordered container of RouteData plus the markers, the chats and
+    the document level title, notes and map filter.
 change.py
     The Change protocol and the concrete changes (AddRoute, SetRouteInfo,
     SetRouteTrack, AppendChatTurn, ...). A Change knows only how to apply
@@ -94,7 +95,7 @@ from .document import Document
 from .editor import Editor, Origin
 from .data import (
     ChatCard, ChatCardAction, ChatData, ChatItem, ChatReply, ChatThinking,
-    ChatTurn, Poi, RouteData, TrackPoint,
+    ChatTurn, Marker, Poi, RouteData, TrackPoint,
 )
 from .change import (
     AddChat,
@@ -106,12 +107,14 @@ from .change import (
     PickRoutes,
     RemoveChat,
     RemoveChatTurn,
+    RemoveMarker,
     RemoveRoute,
     SetAlternative,
     SetChatTitle,
     SetChoiceTitle,
     SetDocInfo,
     SetHiddenPoi,
+    SetMarker,
     SetRouteHidden,
     SetRouteInfo,
     SetRouteTrack,
@@ -131,6 +134,7 @@ __all__ = [
     "ChatTurn",
     "Document",
     "Editor",
+    "Marker",
     "MoveAlternative",
     "MoveRoute",
     "Origin",
@@ -138,6 +142,7 @@ __all__ = [
     "Poi",
     "RemoveChat",
     "RemoveChatTurn",
+    "RemoveMarker",
     "RemoveRoute",
     "RouteData",
     "SetAlternative",
@@ -145,6 +150,7 @@ __all__ = [
     "SetChoiceTitle",
     "SetDocInfo",
     "SetHiddenPoi",
+    "SetMarker",
     "SetRouteHidden",
     "SetRouteInfo",
     "SetRouteTrack",

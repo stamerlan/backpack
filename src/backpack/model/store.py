@@ -2,15 +2,15 @@
 
 State is the narrow surface a Change is allowed to touch, so changes stay
 decoupled from how the data is actually stored (and can be tested against a
-fake). Store is the concrete implementation: an ordered map of routes, a map of
-chats and the document level title, notes, map filter and titles of choices. It
-holds immutable value objects and is only ever mutated by the document, under
-the lock, via changes.
+fake). Store is the concrete implementation: an ordered map of routes, maps of
+markers and chats and the document level title, notes, map filter and titles of
+choices. It holds immutable value objects and is only ever mutated by the
+document, under the lock, via changes.
 """
 from dataclasses import replace
 from typing import Iterable, Mapping, Protocol
 from uuid import uuid4
-from .data import RouteData, ChatData
+from .data import ChatData, Marker, RouteData
 
 
 class State(Protocol):
@@ -30,6 +30,9 @@ class State(Protocol):
     def move_alternative(self, route_id: str, other_id: str) -> None: ...
     def tidy_choices(self) -> None: ...
 
+    def put_marker(self, marker: Marker) -> None: ...
+    def del_marker(self, marker_id: str) -> None: ...
+
     def chat(self, chat_id: str) -> ChatData | None: ...
     def chats(self) -> Iterable[ChatData]: ...
     def put_chat(self, chat: ChatData) -> None: ...
@@ -48,6 +51,7 @@ class Store:
         # What the user called a choice, by its id. Replaced, never mutated
         self.choice_titles: Mapping[str, str] = {}
         self._routes: dict[str, RouteData] = {}
+        self._markers: dict[str, Marker] = {}
         self._chats: dict[str, ChatData] = {}
 
     def route(self, route_id: str) -> RouteData | None:
@@ -137,6 +141,15 @@ class Store:
             choice: title for choice, title in self.choice_titles.items()
             if title and choice in choices
         }
+
+    def markers(self) -> Iterable[Marker]:
+        return tuple(self._markers.values())
+
+    def put_marker(self, marker: Marker) -> None:
+        self._markers[marker.id] = marker
+
+    def del_marker(self, marker_id: str) -> None:
+        self._markers.pop(marker_id, None)
 
     def chat(self, chat_id: str) -> ChatData | None:
         return self._chats.get(chat_id)

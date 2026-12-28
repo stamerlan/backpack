@@ -77,6 +77,22 @@ class RouteData:
 
 
 @dataclass(frozen=True, slots=True)
+class Marker:
+    """A place the user marked on the map, such as a camp or a lunch stop.
+
+    It belongs to the trip and not to a route, so it stays when a route is
+    deleted or another alternative is picked.
+    """
+
+    id: str
+    lat: float
+    long: float
+    kind: str = "other"     # camp, food, water, meeting, warning or other
+    name: str = ""
+    notes: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class ChatCardAction:
     """A button rendered inside a ChatCard."""
 

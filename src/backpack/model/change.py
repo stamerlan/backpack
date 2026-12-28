@@ -11,7 +11,7 @@ Document._apply just calls change.apply.
 from dataclasses import dataclass, replace
 from typing import Protocol
 from uuid import uuid4
-from .data import ChatData, ChatTurn, RouteData, TrackPoint
+from .data import ChatData, ChatTurn, Marker, RouteData, TrackPoint
 from .store import State
 
 
@@ -39,6 +39,24 @@ class SetHiddenPoi:
 
     def apply(self, state: State) -> None:
         state.hidden_poi = self.groups
+
+
+@dataclass(frozen=True, slots=True)
+class SetMarker:
+    """Add a marker, or replace the one with the same id."""
+
+    marker: Marker
+
+    def apply(self, state: State) -> None:
+        state.put_marker(self.marker)
+
+
+@dataclass(frozen=True, slots=True)
+class RemoveMarker:
+    marker_id: str
+
+    def apply(self, state: State) -> None:
+        state.del_marker(self.marker_id)
 
 
 @dataclass(frozen=True, slots=True)

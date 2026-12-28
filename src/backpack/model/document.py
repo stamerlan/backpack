@@ -12,7 +12,7 @@ from typing import Any, Callable, Generator, Mapping
 from .change import Change
 from .data import (
     ChatCard, ChatCardAction, ChatData, ChatItem, ChatReply, ChatThinking,
-    ChatTurn, RouteData, TrackPoint,
+    ChatTurn, Marker, RouteData, TrackPoint,
 )
 from .editor import Editor, Origin
 from .store import Store
@@ -50,6 +50,8 @@ class Document:
                 hidden=r.get("hidden", False),
             ))
         s.tidy_choices()
+        for m in d.get("markers", []):
+            s.put_marker(Marker(**m))
         for c in d.get("chats", []):
             turns = list[ChatTurn]()
             for t in c.get("turns", []):
@@ -122,6 +124,7 @@ class Document:
                 "hidden_poi": list(self._store.hidden_poi),
                 "choice_titles": dict(self._store.choice_titles),
                 "routes": routes,
+                "markers": [asdict(m) for m in self._store.markers()],
                 "chats": chats,
             }
 
@@ -166,6 +169,10 @@ class Document:
     def route_ids(self) -> tuple[str, ...]:
         with self._lock:
             return tuple(r.id for r in self._store.routes())
+
+    def markers(self) -> tuple[Marker, ...]:
+        with self._lock:
+            return tuple(self._store.markers())
 
     def chat(self, chat_id: str) -> ChatData | None:
         with self._lock:
