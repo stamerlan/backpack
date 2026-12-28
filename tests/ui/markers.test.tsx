@@ -8,6 +8,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { flushSync } from "react-dom";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { DialogHost } from "../../src/ui/dialog-host";
@@ -91,6 +92,71 @@ describe("markers", () => {
   function calls(): unknown[][] {
     return dispatch.mock.calls.filter(([name]) => name.includes("marker"));
   }
+
+  async function edit_lunch() {
+    fireEvent.click(on_map("Lunch")!);
+    await userEvent.click(
+      screen.getByRole("button", { name: t("marker.edit") }),
+    );
+    return screen.getByRole("form", { name: t("marker.edit_title") });
+  }
+
+  it("restores what it was before the edit on cancel", async () => {
+    mount("side", lunch);
+    const form = await edit_lunch();
+    await userEvent.type(within(form).getByLabelText(t("marker.name")), "!");
+    await userEvent.type(within(form).getByLabelText(t("marker.note")), "?");
+    await userEvent.click(within(form).getByLabelText(t("marker.kind.water")));
+    expect(on_map("Lunch!")).toBeInTheDocument();
+    await waitFor(() => expect(calls().at(-1)).toEqual(["set_marker", {
+      ...lunch, name: "Lunch!", notes: "Flat rocks?", kind: "water",
+    }]));
+
+    await userEvent.click(
+      within(form).getByRole("button", { name: t("dialog.cancel") }),
+    );
+    expect(screen.getByRole("region", { name: t("marker.label") }))
+      .toHaveTextContent("Flat rocks");
+    expect(on_map("Lunch")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(calls().at(-1)).toEqual(["set_marker", lunch]));
+  });
+
+  /* A browser lets React update before the click has bubbled up to the map,
+   * which then sees it come from a button that is no longer in the popup.
+   */
+  it("keeps the details open when a click there replaces them", () => {
+    mount("side", lunch);
+    fireEvent.click(on_map("Lunch")!);
+    const click = (name: string): void => {
+      const button = screen.getByRole("button", { name });
+      button.closest(".leaflet-popup-content")!
+        .addEventListener("click", () => flushSync(() => {}));
+      fireEvent.click(button);
+    };
+    click(t("marker.edit"));
+    expect(screen.getByRole("form", { name: t("marker.edit_title") }))
+      .toBeInTheDocument();
+    click(t("dialog.cancel"));
+    expect(screen.getByRole("region", { name: t("marker.label") }))
+      .toBeInTheDocument();
+  });
+
+  it("cancels only what was done since the form opened", async () => {
+    mount("side", lunch);
+    const form = await edit_lunch();
+    await userEvent.type(within(form).getByLabelText(t("marker.name")), "!");
+    await userEvent.click(
+      within(form).getByRole("button", { name: t("marker.done") }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("marker.edit") }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: t("dialog.cancel") }),
+    );
+    expect(on_map("Lunch!")).toBeInTheDocument();
+  });
 
   it("deletes one only after a confirmation", async () => {
     mount("side", lunch);

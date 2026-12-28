@@ -4,6 +4,7 @@
  *   - marker: The marker to describe.
  *   - place: Where it is along a route.
  *   - pass: Where that route passes it first, if any does.
+ *   - on_edit: Opens the form.
  *   - on_remove: Deletes the marker, once the user has confirmed it.
  *   - on_close: Closes the card.
  */
@@ -26,6 +27,7 @@ export function MarkerCard(props: {
   marker: MarkerView;
   place: string;
   pass: MarkerPass | undefined;
+  on_edit: () => void;
   on_remove: () => void;
   on_close: () => void;
 }) {
@@ -61,6 +63,14 @@ export function MarkerCard(props: {
         <div className="marker-card-note">{marker.notes}</div>
       )}
       <div className="poi-card-actions">
+        <Button
+          appearance="subtle"
+          size="small"
+          icon={icon("edit", 16)}
+          onClick={props.on_edit}
+        >
+          {t("marker.edit")}
+        </Button>
         <Button
           className={styles.remove}
           appearance="subtle"

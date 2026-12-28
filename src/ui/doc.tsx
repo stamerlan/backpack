@@ -28,6 +28,8 @@
  *   - opened_key: Key of the point of interest or id of the marker whose
  *     details are open, or null. They are over the map, or in the sheet in the
  *     single layout.
+ *   - editing: What the marker was before its form was opened, or null while it
+ *     is closed.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *   - profile: Handle of the selected route's elevation profile, for echoing
  *     the point under the mouse on the map. Null while the profile is closed.
@@ -84,6 +86,7 @@ import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
 import { MarkerCard } from "./marker-card";
+import { MarkerForm } from "./marker-form";
 import { MarkerList } from "./marker-list";
 import {
   MARKERS_GROUP,
@@ -403,6 +406,7 @@ export function Doc(props: {
   const [markers, set_markers] = useState<Marker[]>([]);
   const [passes, set_passes] = useState<Record<string, MarkerPass[]>>({});
   const [opened_key, set_opened_key] = useState<string | null>(null);
+  const [editing, set_editing] = useState<Marker | null>(null);
   const map = useRef<RouteMapApi>(null);
   const profile = useRef<RouteProfileApi>(null);
 
@@ -419,6 +423,7 @@ export function Doc(props: {
       set_markers([]);
       set_passes({});
       set_opened_key(null);
+      set_editing(null);
     },
     add_trip_card(id, title, notes) {
       set_cards((all) => [...all, { id, kind: "trip", title, notes }]);
@@ -544,6 +549,12 @@ export function Doc(props: {
       document.getElementById(selected)?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
+  /* The map keeps this between renders too. */
+  const open_details = useCallback((key: string | null): void => {
+    set_opened_key(key);
+    set_editing(null);
+  }, []);
+
   /* Kept between renders, since the map redraws the routes for a new one. */
   const hover_profile = useCallback(
     (index: number | null) => profile.current?.set_cursor(index), [],
@@ -602,7 +613,7 @@ export function Doc(props: {
   const has_details = poi !== undefined || marker !== undefined;
   useEffect(() => {
     if (!has_details)
-      set_opened_key(null);
+      open_details(null);
   }, [has_details]);
 
   const flags = useMemo(() => shown_markers.flatMap((view) =>
@@ -614,13 +625,22 @@ export function Doc(props: {
         label: view.title,
         opened: view.id === opened_key,
         on_click: () =>
-          set_opened_key(view.id === opened_key ? null : view.id),
+          open_details(view.id === opened_key ? null : view.id),
       }))
   ), [shown_markers, passes, selected, opened_key]);
 
+  /* The marker may come with what only the view needs, which is left out. */
+  function set_marker({ id, lat, long, kind, name, notes }: Marker): void {
+    const stored = { id, lat, long, kind, name, notes };
+    set_markers((all) => all.some((other) => other.id === id)
+      ? all.map((other) => other.id === id ? stored : other)
+      : [...all, stored]);
+    api.set_marker(stored);
+  }
+
   function remove_marker(id: string): void {
     set_markers((all) => all.filter((other) => other.id !== id));
-    set_opened_key(null);
+    open_details(null);
     api.remove_marker(id);
   }
 
@@ -640,11 +660,24 @@ export function Doc(props: {
         <PoiCard
           poi={poi}
           route_title={route_title(poi.route_id)}
-          on_close={() => set_opened_key(null)}
+          on_close={() => open_details(null)}
         />
       );
     if (marker === undefined)
       return null;
+    if (editing !== null)
+      return (
+        <MarkerForm
+          key={marker.id}
+          marker={marker}
+          on_change={set_marker}
+          on_done={() => set_editing(null)}
+          on_cancel={() => {
+            set_marker(editing);
+            set_editing(null);
+          }}
+        />
+      );
     const near = first_passes(
       passes[marker.id] ?? [], [selected ?? "", ...place_on],
     );
@@ -653,8 +686,9 @@ export function Doc(props: {
         marker={marker}
         place={place_str(near, route_title, t, i18n.language)}
         pass={near[0]}
+        on_edit={() => set_editing(marker)}
         on_remove={() => remove_marker(marker.id)}
-        on_close={() => set_opened_key(null)}
+        on_close={() => open_details(null)}
       />
     );
   }
@@ -854,7 +888,7 @@ export function Doc(props: {
               opened={opened_key}
               on_open={(id) => {
                 show_markers();
-                set_opened_key(id);
+                open_details(id);
               }}
               on_show={show_markers}
             />
@@ -891,7 +925,7 @@ export function Doc(props: {
         ref={map}
         on_select={set_selected}
         on_hover={hover_profile}
-        on_open={set_opened_key}
+        on_open={open_details}
         filter={<PoiFilter hidden={hidden_poi} on_change={change_hidden} />}
       >
         {!details_in_sheet && details_card()}

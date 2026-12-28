@@ -1,0 +1,71 @@
+.marker-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.marker-form h2 {
+  margin: 0;
+  font-size: var(--fontSizeBase400);
+  line-height: 20px;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.marker-form-kinds {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.marker-form-kinds label {
+  flex: 1 1 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  cursor: pointer;
+}
+
+.marker-form-kinds label:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.marker-form-kinds label.checked {
+  border-color: var(--colorBrandStroke1);
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+}
+
+.marker-form-kinds label:focus-within {
+  outline: 2px solid var(--colorStrokeFocus2);
+}
+
+/* Lies under the icon, which stands for it. */
+.marker-form-kinds input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.marker-form-hint {
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+
+.marker-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (pointer: coarse) {
+  .marker-form-kinds label {
+    height: 44px;
+  }
+}

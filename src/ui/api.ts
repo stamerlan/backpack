@@ -4,6 +4,8 @@
  * native hosts publish the bridge under that name, a shim over the message
  * channel of the web view.
  */
+import type { Marker } from "./markers";
+
 interface PyWebView {
   api: { dispatch(name: string, ...args: unknown[]): Promise<unknown> };
 }
@@ -45,6 +47,7 @@ interface Api {
   set_locale(locale: string, units: string): void;
   set_trip_info(card_id: string, title: string, notes: string): void;
   set_hidden_poi(groups: string[]): void;
+  set_marker(marker: Marker): void;
   remove_marker(id: string): void;
   add_route(): void;
   import_routes(files: { name: string; text: string }[]): void;

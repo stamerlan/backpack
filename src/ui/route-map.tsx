@@ -475,7 +475,14 @@ export function RouteMap(props: {
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
-  const [card] = useState(() => document.createElement("div"));
+  const [card] = useState(() => {
+    const el = document.createElement("div");
+    /* A click that replaces the details takes its target out of the popup, and
+     * Leaflet would take it for a click on the map, which closes them.
+     */
+    leaflet.DomEvent.on(el, "click", leaflet.DomEvent.stopPropagation);
+    return el;
+  });
   const [tiles_failed, set_tiles_failed] = useState(false);
 
   /* Leaflet cannot frame anything in a host without a size, so the map waits

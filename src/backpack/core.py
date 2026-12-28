@@ -74,6 +74,7 @@ class Backpack:
             "set_locale": self.set_locale,
             "set_trip_info": self.set_trip_info,
             "set_hidden_poi": self.set_hidden_poi,
+            "set_marker": self.set_marker,
             "remove_marker": self.remove_marker,
             "add_route": self.add_route,
             "import_routes": self.import_routes,
@@ -645,6 +646,11 @@ class Backpack:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.SetHiddenPoi(tuple(groups)))
 
+    async def set_marker(self, marker: dict[str, Any]) -> None:
+        """Add a marker, or replace the one with the same id."""
+        with self.doc.edit(self.frontend) as ed:
+            ed.apply(model.SetMarker(model.Marker(**marker)))
+
     async def remove_marker(self, marker_id: str) -> None:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.RemoveMarker(marker_id))
@@ -811,6 +817,8 @@ class Backpack:
                 change.route.hidden,
             )
             self._push_marker_passes(self.doc.markers())
+        elif isinstance(change, model.SetMarker):
+            self._push_marker_passes([change.marker])
         elif isinstance(change, model.SetDocInfo):
             if origin is not self.frontend:
                 self.ui.set_trip_card(self.doc.title, self.doc.notes)
