@@ -85,7 +85,12 @@ describe("details of a point of interest", () => {
   function show(osm_tags: Poi["osm_tags"]) {
     const [item] = list_pois(tracks([poi(42, osm_tags)]), null, []);
     return render_ui(
-      <PoiCard poi={item!} route_title="To the lake" on_close={() => {}} />
+      <PoiCard
+        poi={item!}
+        route_title="To the lake"
+        on_mark={() => {}}
+        on_close={() => {}}
+      />
     );
   }
 

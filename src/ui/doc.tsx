@@ -97,7 +97,7 @@ import {
   type Marker,
   type MarkerPass,
 } from "./markers";
-import { list_pois, type Poi } from "./poi";
+import { list_pois, poi_name, type Poi } from "./poi";
 import { PoiCard } from "./poi-card";
 import { PoiFilter } from "./poi-filter";
 import {
@@ -656,11 +656,9 @@ export function Doc(props: {
       change_hidden(hidden_poi.filter((id) => id !== MARKERS_GROUP));
   }
 
-  function add_marker(at: Coord): void {
+  function add_marker(at: Coord, kind = "other", name = ""): void {
     const id = `marker-${crypto.randomUUID()}`;
-    set_marker({
-      id, lat: at.lat, long: at.long, kind: "other", name: "", notes: "",
-    });
+    set_marker({ id, lat: at.lat, long: at.long, kind, name, notes: "" });
     show_markers();
     set_opened_key(id);
     set_editing({ before: null });
@@ -688,6 +686,11 @@ export function Doc(props: {
         <PoiCard
           poi={poi}
           route_title={route_title(poi.route_id)}
+          on_mark={() => add_marker(
+            poi,
+            { sleep: "camp", water: "water" }[poi.kind.group as string],
+            poi_name(poi, t),
+          )}
           on_close={() => open_details(null)}
         />
       );

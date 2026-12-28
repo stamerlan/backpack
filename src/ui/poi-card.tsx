@@ -4,8 +4,10 @@
  * Properties:
  *   - poi: The point to describe.
  *   - route_title: Title of the route the distances are for.
+ *   - on_mark: Adds a marker of the user at the same place.
  *   - on_close: Closes the card.
  */
+import { Button } from "@fluentui/react-components";
 import { useTranslation } from "react-i18next";
 import { dist_str, elev_str } from "./i18n";
 import { icon } from "./icon";
@@ -76,6 +78,7 @@ export function CardPlace(props: { place: string; off_m: number | null }) {
 export function PoiCard(props: {
   poi: MapPoi;
   route_title: string;
+  on_mark: () => void;
   on_close: () => void;
 }) {
   const { t } = useTranslation();
@@ -130,6 +133,16 @@ export function PoiCard(props: {
             {label}{icon("external", 12)}
           </a>
         ))}
+      </div>
+      <div className="poi-card-actions">
+        <Button
+          appearance="subtle"
+          size="small"
+          icon={icon("pin", 16)}
+          onClick={props.on_mark}
+        >
+          {t("marker.add")}
+        </Button>
       </div>
     </section>
   );

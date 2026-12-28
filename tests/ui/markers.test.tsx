@@ -243,6 +243,25 @@ describe("markers", () => {
       expect(calls()).toEqual([["remove_marker", "m1"]]));
   });
 
+  it("copies a point of interest", async () => {
+    mount();
+    act_bridge(() => window.doc!.set_route_poi("r1", [{
+      osm_type: "n", osm_id: 7, lat: 53.02, long: 18.02,
+      osm_tags: { tourism: "alpine_hut", name: "Heron Hut" },
+      dist_m: 7000, off_m: 70,
+    }]));
+    fireEvent.click(on_map("Heron Hut")!);
+    await userEvent.click(
+      screen.getByRole("button", { name: t("marker.add") }),
+    );
+    await waitFor(() => expect(calls()).toEqual([["set_marker", {
+      id: expect.any(String), lat: 53.02, long: 18.02, kind: "camp",
+      name: "Heron Hut", notes: "",
+    }]]));
+    expect(screen.getByRole("form", { name: t("marker.new_title") }))
+      .toBeInTheDocument();
+  });
+
   it("lists them along the routes, those on none at the end", () => {
     mount("side", car, lunch, { ...lunch, id: "m3", name: "Packs" });
     act_bridge(() => {

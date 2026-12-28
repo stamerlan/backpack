@@ -207,6 +207,7 @@
   "marker": {
     "label": "Marker",
     "list": "Markers",
+    "add": "Add marker",
     "add_here": "Add marker here",
     "empty": "Right-click or long-press the map to add a camp, a lunch stop or any other place.",
     "filter": "Your markers",
