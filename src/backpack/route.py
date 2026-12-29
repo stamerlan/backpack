@@ -149,6 +149,25 @@ def make_track(
     return tuple(track)
 
 
+def fill_gaps(
+    line: Sequence[tuple[float, float]], step_m: float, max_steps: int
+) -> list[tuple[float, float]]:
+    """Add points to a line so that they are no more than step_m apart.
+
+    All the given (lat, long) points stay. A segment gets no more than max_steps
+    steps, so the points of a very long one are farther apart.
+    """
+    points = list(line[:1])
+    for a, b in zip(line, line[1:]):
+        steps = math.ceil(geodesic(a, b).meters / step_m)
+        steps = min(max(steps, 1), max_steps)
+        points += [(
+            a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps
+        ) for i in range(1, steps)]
+        points.append(b)
+    return points
+
+
 def follow_pick(
     routes: Sequence[model.RouteData], route_id: str
 ) -> tuple[str, ...]:
