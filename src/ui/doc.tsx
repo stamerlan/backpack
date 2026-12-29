@@ -579,6 +579,20 @@ export function Doc(props: {
       document.getElementById(selected)?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
+  /* What is typed in a field until the user leaves it is one step to undo. The
+   * form of a marker is one in whole.
+   */
+  useEffect(() => {
+    const on_focus = ({ target }: FocusEvent): void => {
+      if (target instanceof Element
+        && target.matches(".side-panel :is(input, textarea)")
+        && target.closest(".marker-form") === null)
+        api.end_step();
+    };
+    window.addEventListener("focusin", on_focus);
+    return () => window.removeEventListener("focusin", on_focus);
+  }, []);
+
   /* The map keeps this between renders too. */
   const open_details = useCallback((key: string | null): void => {
     set_opened_key(key);
@@ -743,8 +757,14 @@ export function Doc(props: {
         marker={marker}
         place={place_str(near, route_title, t, i18n.language)}
         pass={near[0]}
-        on_edit={() => set_editing({ before: marker })}
-        on_remove={() => remove_marker(marker.id)}
+        on_edit={() => {
+          api.end_step();
+          set_editing({ before: marker });
+        }}
+        on_remove={() => {
+          api.end_step();
+          remove_marker(marker.id);
+        }}
         on_close={() => open_details(null)}
       />
     );

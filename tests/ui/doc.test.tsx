@@ -210,7 +210,8 @@ describe("document view", () => {
     await user.click(await route_button("Day"));
     await user.click(screen.getByDisplayValue("Day"));
     await user.tab();
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(dispatch.mock.calls.filter(([name]) => name !== "end_step"))
+      .toEqual([]);
   });
 
   it("shows the details of the selected route only", async () => {

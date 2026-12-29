@@ -217,6 +217,17 @@ describe("markers", () => {
     enable.mockRestore();
   });
 
+  it("makes a step to undo of each edit in the form", async () => {
+    const user = userEvent.setup();
+    mount("side", lunch);
+    await edit_lunch();
+    await user.type(screen.getByLabelText(t("marker.name")), "!");
+    await user.type(screen.getByLabelText(t("marker.note")), "?");
+    await user.click(screen.getByText(t("marker.done")));
+    expect(dispatch.mock.calls.map(([name]) => name))
+      .toEqual(["end_step", "set_marker", "set_marker"]);
+  });
+
   it("closes the form when an undo changes the markers", async () => {
     mount("side", lunch);
     await edit_lunch();

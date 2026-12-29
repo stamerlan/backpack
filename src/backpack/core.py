@@ -74,6 +74,7 @@ class Backpack:
             "set_locale": self.set_locale,
             "undo": self.undo,
             "redo": self.redo,
+            "end_step": self.end_step,
             "set_trip_info": self.set_trip_info,
             "set_hidden_poi": self.set_hidden_poi,
             "set_marker": self.set_marker,
@@ -658,8 +659,12 @@ class Backpack:
     async def redo(self) -> None:
         self.doc.redo(self)
 
+    async def end_step(self) -> None:
+        """Undo what the user types from now on apart from what came before."""
+        self.doc.end_step()
+
     async def set_trip_info(self, card_id: str, title: str, notes: str) -> None:
-        with self.doc.edit(self.frontend) as ed:
+        with self.doc.edit(self.frontend, step=card_id) as ed:
             ed.apply(model.SetDocInfo(title=title, notes=notes))
 
     async def set_hidden_poi(self, groups: list[str]) -> None:
@@ -668,11 +673,11 @@ class Backpack:
 
     async def set_marker(self, marker: dict[str, Any]) -> None:
         """Add a marker, or replace the one with the same id."""
-        with self.doc.edit(self.frontend) as ed:
+        with self.doc.edit(self.frontend, step=marker["id"]) as ed:
             ed.apply(model.SetMarker(model.Marker(**marker)))
 
     async def remove_marker(self, marker_id: str) -> None:
-        with self.doc.edit(self.frontend) as ed:
+        with self.doc.edit(self.frontend, step=marker_id) as ed:
             ed.apply(model.RemoveMarker(marker_id))
 
     async def add_route(self) -> None:
@@ -733,7 +738,7 @@ class Backpack:
     async def set_route_info(
         self, card_id: str, title: str, notes: str
     ) -> None:
-        with self.doc.edit(self.frontend) as ed:
+        with self.doc.edit(self.frontend, step=card_id) as ed:
             ed.apply(model.SetRouteInfo(card_id, title=title, notes=notes))
 
     async def set_route_hidden(self, card_id: str, hidden: bool) -> None:
@@ -771,7 +776,7 @@ class Backpack:
                 ))
 
     async def set_choice_title(self, choice: str, title: str) -> None:
-        with self.doc.edit(self.frontend) as ed:
+        with self.doc.edit(self.frontend, step=choice) as ed:
             ed.apply(model.SetChoiceTitle(choice, title))
 
     async def load_route_details(
