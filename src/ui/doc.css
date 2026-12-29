@@ -109,3 +109,8 @@
   opacity: 0.5;
   z-index: 1;
 }
+
+/* Out of reach while a route is drawn. */
+.doc-stack [inert] {
+  opacity: 0.5;
+}

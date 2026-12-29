@@ -28,7 +28,8 @@
  *   - opened_key: Key of the point of interest or id of the marker whose
  *     details are open, or null. They are over the map, or in the sheet in the
  *     single layout.
- *   - drawing: The route being drawn, null while there is none.
+ *   - drawing: The route being drawn, null while there is none. The rest of the
+ *     list is out of reach until it is done.
  *   - straight: Whether its next points are connected by straight lines.
  *   - editing: Set while the form is open for the marker, which can be moved
  *     then. Holds what the marker was before, or null if it is new.
@@ -875,26 +876,28 @@ export function Doc(props: {
     listeners: DraggableSyntheticListeners,
   ): ReactNode {
     return (
-      <RouteRow
-        id={card.id}
-        title={card.title}
-        notes={card.notes}
-        stats={card.stats}
-        track={tracks[card.id]!}
-        selected={card.id === selected}
-        inline_details={props.layout === "side"}
-        route_loading={card.route_loading}
-        lead={lead}
-        flags={flags}
-        drag_listeners={listeners}
-        actions={alternative_menu(card)}
-        on_select={() => set_selected(card.id === selected ? null : card.id)}
-        on_hide={() => toggle_hidden(card.id)}
-        on_change={(title, notes) => change_route(card.id, title, notes)}
-        on_remove={() => doc.remove_card(card.id)}
-        on_hover={(point) => map.current?.set_hover(point)}
-        profile_ref={profile}
-      />
+      <div inert={is_drawing}>
+        <RouteRow
+          id={card.id}
+          title={card.title}
+          notes={card.notes}
+          stats={card.stats}
+          track={tracks[card.id]!}
+          selected={card.id === selected}
+          inline_details={props.layout === "side"}
+          route_loading={card.route_loading}
+          lead={lead}
+          flags={flags}
+          drag_listeners={listeners}
+          actions={alternative_menu(card)}
+          on_select={() => set_selected(card.id === selected ? null : card.id)}
+          on_hide={() => toggle_hidden(card.id)}
+          on_change={(title, notes) => change_route(card.id, title, notes)}
+          on_remove={() => doc.remove_card(card.id)}
+          on_hover={(point) => map.current?.set_hover(point)}
+          profile_ref={profile}
+        />
+      </div>
     );
   }
 
@@ -911,7 +914,7 @@ export function Doc(props: {
         role="radiogroup"
         aria-label={title.trim() || t("doc.choice")}
       >
-        <div className="doc-choice-head" {...listeners}>
+        <div className="doc-choice-head" inert={is_drawing} {...listeners}>
           {grip}
           <TitleField
             title={title}
@@ -992,16 +995,18 @@ export function Doc(props: {
             </Button>
           )}
           {(routes.length > 0 || markers.length > 0) && (
-            <MarkerList
-              markers={marker_views}
-              hidden={markers_hidden}
-              opened={opened_key}
-              on_open={(id) => {
-                show_markers();
-                open_details(id);
-              }}
-              on_show={show_markers}
-            />
+            <div inert={is_drawing}>
+              <MarkerList
+                markers={marker_views}
+                hidden={markers_hidden}
+                opened={opened_key}
+                on_open={(id) => {
+                  show_markers();
+                  open_details(id);
+                }}
+                on_show={show_markers}
+              />
+            </div>
           )}
         </div>
         {details_in_sheet && <div className="doc-poi">{details_card()}</div>}

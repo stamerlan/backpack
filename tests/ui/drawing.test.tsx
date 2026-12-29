@@ -72,6 +72,10 @@ describe("drawing a route", () => {
     return view;
   }
 
+  function add_route(id: string, title: string): void {
+    act_bridge(() => window.doc!.add_route_card(id, title, "", track, stats));
+  }
+
   function draw(drawing: Drawing | null): void {
     act_bridge(() => window.doc!.set_drawing(drawing));
   }
@@ -108,5 +112,17 @@ describe("drawing a route", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(t("draw.failed"));
     await user.click(button("draw.retry"));
     expect(dispatch).toHaveBeenLastCalledWith("retry_drawing");
+  });
+
+  it("keeps the other routes out of reach until it is over", () => {
+    mount();
+    add_route("r1", "Day 1");
+    draw(start);
+    const other = screen.getByText("Day 1");
+    expect(other.closest("[inert]")).not.toBeNull();
+    expect(screen.queryByText(`+ ${t("doc.add_route")}`))
+      .not.toBeInTheDocument();
+    draw(null);
+    expect(other.closest("[inert]")).toBeNull();
   });
 });
