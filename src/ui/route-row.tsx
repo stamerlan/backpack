@@ -216,7 +216,7 @@ export function Grip(props: ComponentProps<"button">) {
 }
 
 /* What there is to a route besides the text above: the elevation profile, the
- * notes and the delete action.
+ * notes and what can be done with the route.
  */
 export function RouteDetails(props: {
   id: string;

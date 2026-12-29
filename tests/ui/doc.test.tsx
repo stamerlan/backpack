@@ -14,6 +14,7 @@ import type { Poi } from "../../src/ui/poi";
 import { DialogHost } from "../../src/ui/dialog-host";
 import type { RouteStats } from "../../src/ui/route-row";
 import { dist_str, elev_str } from "../../src/ui/i18n";
+import { ROUTE_COLORS } from "../../src/ui/route-map";
 import { act_bridge, t } from "./test-utils";
 
 function mount_host(
@@ -344,6 +345,33 @@ describe("document view", () => {
       window.doc!.add_route_card("route-4", "R4", "", [], null),
     );
     expect(route_color("route-4")).toBe(first);
+  });
+
+  it("draws a route in the color the user picks", async () => {
+    const user = userEvent.setup();
+    mount_host();
+    act_bridge(() => {
+      window.doc!.add_route_card("route-1", "R1", "", [], null);
+      window.doc!.add_route_card(
+        "route-2", "R2", "", [], null, false, ROUTE_COLORS.pink,
+      );
+    });
+    await user.click(await route_button("R1"));
+    const [auto, saved] = ["route-1", "route-2"].map(route_color);
+    expect(auto).not.toBe(saved);
+
+    await user.click(screen.getByRole("button", { name: t("color.label") }));
+    await user.click(screen.getByRole("radio", { name: t("color.pink") }));
+    expect(route_color("route-1")).toBe(saved);
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "set_route_color", "route-1", ROUTE_COLORS.pink,
+    );
+    expect(screen.queryByRole("radio", { name: t("color.pink") }))
+      .not.toBeInTheDocument();
+
+    /* Undo takes it back to the color it had without a choice. */
+    act_bridge(() => window.doc!.set_route_color("route-1", null));
+    expect(route_color("route-1")).toBe(auto);
   });
 
   it("adds a route card carrying its track from the backend", async () => {

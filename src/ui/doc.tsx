@@ -87,6 +87,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { AlternativeMenu } from "./alternative-menu";
 import api from "./api";
+import { ColorMenu } from "./color-menu";
 import { DrawBar, type Drawing } from "./draw-bar";
 import { DrawRow } from "./draw-row";
 import { EmptyTrip } from "./empty-trip";
@@ -955,6 +956,13 @@ export function Doc(props: {
     return (
       <>
         {alternative_menu(card)}
+        <ColorMenu
+          color={tracks[card.id]!.color}
+          on_change={(color) => {
+            doc.set_route_color(card.id, color);
+            api.set_route_color(card.id, color);
+          }}
+        />
         {tracks[card.id]!.points.length > 0 && (
           <>
             <Button

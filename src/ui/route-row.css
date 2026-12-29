@@ -128,3 +128,10 @@
     height: 44px;
   }
 }
+
+.color-menu-current {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--borderRadiusSmall);
+  outline: 1px solid var(--colorNeutralStroke1);
+}

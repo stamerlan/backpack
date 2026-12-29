@@ -122,6 +122,19 @@
     "label": "Alternative to",
     "leave": "Take out of this choice"
   },
+  "color": {
+    "label": "Color",
+    "blue": "Blue",
+    "red": "Red",
+    "purple": "Purple",
+    "brown": "Brown",
+    "teal": "Teal",
+    "gray": "Gray",
+    "pink": "Pink",
+    "green": "Green",
+    "orange": "Orange",
+    "sky": "Sky blue"
+  },
   "route_row": {
     "pick": "Take this route",
     "reorder": "Drag to reorder",
