@@ -14,6 +14,10 @@ import pytest
 
 from backpack.core import Backpack
 from backpack.drawing import STEP_M, DrawingState
+from backpack.model import (
+    AddRoute, Marker, RemoveRoute, RouteData, SetMarker
+)
+from backpack.route import make_track
 from backpack.storage import Storage
 from backpack.valhalla import Coord, Valhalla
 
@@ -115,7 +119,7 @@ def test_a_drawn_route_joins_the_trip(draw_app: DrawApp) -> None:
         await app.dispatch("import_routes", (
             [{"name": "a.gpx", "text": GPX.format(name="")}],
         ))
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         await add(app, (48, 24))
         await settle(app)
         assert host.drawing is not None and host.drawing.track == ()
@@ -146,7 +150,7 @@ def test_quick_clicks_are_added_in_order(draw_app: DrawApp) -> None:
     app, server, host = draw_app
 
     async def steps() -> None:
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         server.gate.clear()
         await add(app, (48, 24), (48, 24.01), (48, 24.02), (48, 24.03))
         await asyncio.sleep(0.02)
@@ -168,7 +172,7 @@ def test_a_point_taken_back_while_it_loads_stays_away(
     app, server, host = draw_app
 
     async def steps() -> None:
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         await add(app, (48, 24))
         await settle(app)
         server.gate.clear()
@@ -187,7 +191,7 @@ def test_a_place_without_a_trail_is_not_added(draw_app: DrawApp) -> None:
     app, _, host = draw_app
 
     async def steps() -> None:
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         # The one after it was meant to go on from there
         await add(app, (48, 24), (51, 24), (48, 24.1))
         await settle(app)
@@ -210,7 +214,7 @@ def test_a_failed_stretch_waits_for_a_retry(
     app, server, host = draw_app
 
     async def steps() -> None:
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         await add(app, (48, 24), (48, 24.01))
         await settle(app)
         server.online = False
@@ -233,7 +237,7 @@ def test_undo_after_a_failure_leaves_the_line(draw_app: DrawApp) -> None:
     app, server, host = draw_app
 
     async def steps() -> None:
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         await add(app, (48, 24), (48, 24.01))
         await settle(app)
         server.online = False
@@ -246,17 +250,68 @@ def test_undo_after_a_failure_leaves_the_line(draw_app: DrawApp) -> None:
     assert host.drawing.can_finish and not host.drawing.failed
 
 
+def test_extending_goes_on_from_the_end(draw_app: DrawApp) -> None:
+    app, _, host = draw_app
+    old = make_track([(47, 11, 1500.0), (47.001, 11, 1510.0)])
+
+    async def steps() -> None:
+        with app.doc.edit(None) as ed:
+            ed.apply(AddRoute(RouteData(id="r", title="Day 1", track=old)))
+            ed.apply(SetMarker(Marker("m", 47.002, 11)))
+        await app.dispatch("start_drawing", ("r",))
+        assert ends(host.drawing) == [(47.001, 11)]
+        # There is nothing to take back but the new points
+        await app.dispatch("undo", ())
+        assert ends(host.drawing) == [(47.001, 11)]
+        assert host.drawing is not None and not host.drawing.can_finish
+        await add(app, (47.002, 11))
+        await settle(app)
+        await app.dispatch("finish_drawing", ())
+
+    play(app, steps)
+    [r] = app.doc.routes()
+    assert (r.id, r.title) == ("r", "Day 1")
+    assert [(p.lat, p.long, p.elev_m) for p in r.track[:2]] == [
+        (47, 11, 1500.0), (47.001, 11, 1510.0),
+    ]
+    assert r.track[-1].lat == 47.002
+    assert host.last("doc.set_route_track")[:2] == ("r", list(r.track))
+    [marker_pass] = host.last("doc.set_marker_passes")[1]
+    assert marker_pass.dist_m == pytest.approx(r.track[-1].dist_m)
+    assert host.last("doc.open_route") == ("r", False)
+
+
+def test_the_line_outlives_the_route_it_extends(draw_app: DrawApp) -> None:
+    app, _, host = draw_app
+    old = make_track([(47, 11, 1500.0), (47.001, 11, 1510.0)])
+
+    async def steps() -> None:
+        with app.doc.edit(None) as ed:
+            ed.apply(AddRoute(RouteData(id="r", track=old)))
+        await app.dispatch("start_drawing", ("r",))
+        await add(app, (47.002, 11))
+        await settle(app)
+        with app.doc.edit(None) as ed:
+            ed.apply(RemoveRoute("r"))
+        await app.dispatch("finish_drawing", ())
+
+    play(app, steps)
+    [r] = app.doc.routes()
+    assert r.id != "r" and r.track[-1].lat == 47.002
+    assert host.last("doc.open_route") == (r.id, True)
+
+
 def test_canceling_asks_only_if_there_is_a_line(draw_app: DrawApp) -> None:
     app, _, host = draw_app
 
     async def steps() -> None:
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         await add(app, (48, 24))
         await settle(app)
         await app.dispatch("cancel_drawing", ())
         assert host.drawing is None and host.count("show_dialog") == 0
 
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         await add(app, (48, 24), (48, 24.01))
         await settle(app)
         # Closed with Escape, and then kept with the button
@@ -277,7 +332,7 @@ def test_a_new_trip_drops_the_line_once_confirmed(draw_app: DrawApp) -> None:
     app, _, host = draw_app
 
     async def steps() -> None:
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         await add(app, (48, 24), (48, 24.01))
         await settle(app)
         doc = app.doc
@@ -301,7 +356,7 @@ def test_undo_takes_back_points_and_then_the_route(draw_app: DrawApp) -> None:
 
     async def steps() -> None:
         await app.dispatch("set_trip_info", ("trip", "Alps", ""))
-        await app.dispatch("start_drawing", ())
+        await app.dispatch("start_drawing", (None,))
         assert undo_state() == (False, False)
         await add(app, (48, 24), (48, 24.01))
         await settle(app)

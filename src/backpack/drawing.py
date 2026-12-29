@@ -37,6 +37,7 @@ class _Stretch:
 class DrawingState:
     """What the frontend shows of a drawing."""
 
+    route_id: str | None    # the route being extended, None for a new one
     track: tuple[model.TrackPoint, ...]
     stats: route.RouteStats | None
     points: tuple[model.Coord, ...]     # the ends of the stretches so far
@@ -47,7 +48,7 @@ class DrawingState:
 
 
 class Drawing:
-    """A line that goes from place to place.
+    """A line that starts anywhere, or at the end of the route it extends.
 
     Runs on the mainloop; only the loading of a stretch is off it.
     """
@@ -55,18 +56,28 @@ class Drawing:
     def __init__(
         self,
         valhalla: Valhalla,
+        base: model.RouteData | None,
         on_update: Callable[[], None],
     ) -> None:
+        self.route_id = base.id if base else None
         self._valhalla = valhalla
         self._on_update = on_update
         self._loading = False
         self._failed = False
         self._rejected: Coord | None = None
+        self._base: _Stretch | None = None
+        if base is not None:
+            end = base.track[-1]
+            self._base = _Stretch(
+                (end.lat, end.long), False, True,
+                tuple((p.lat, p.long, p.elev_m) for p in base.track),
+                base.track,
+            )
         self._stretches = list[_Stretch]()
 
     @property
     def track(self) -> tuple[model.TrackPoint, ...]:
-        """The line so far."""
+        """The line so far, with that of the extended route."""
         done = self._line()
         return done[-1].track if done else ()
 
@@ -78,7 +89,7 @@ class Drawing:
     @property
     def has_line(self) -> bool:
         """Whether something would be lost without this drawing."""
-        return len(self._stretches) > 1
+        return len(self._stretches) > (0 if self._base else 1)
 
     @property
     def can_finish(self) -> bool:
@@ -87,6 +98,7 @@ class Drawing:
     def state(self) -> DrawingState:
         track = self.track
         return DrawingState(
+            route_id=self.route_id,
             track=track,
             stats=route.RouteStats.from_track(track) if track else None,
             points=tuple(model.Coord(*s.at) for s in self._line()),
@@ -155,7 +167,8 @@ class Drawing:
 
     def _line(self) -> list[_Stretch]:
         """The loaded stretches, which are the first ones."""
-        return [s for s in self._stretches if s.loaded]
+        base = [self._base] if self._base else []
+        return base + [s for s in self._stretches if s.loaded]
 
     def _load(self, stretch: _Stretch, before: _Stretch | None) -> _Stretch:
         """Return the stretch loaded. Runs on a worker thread."""

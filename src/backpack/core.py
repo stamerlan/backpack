@@ -762,11 +762,12 @@ class Backpack:
             self.ui.set_busy(False)
         logger.info(f"added {added} of {len(files)} routes")
 
-    async def start_drawing(self) -> None:
-        """Let the user draw a new route."""
-        if self.drawing is not None:
+    async def start_drawing(self, card_id: str | None = None) -> None:
+        """Let the user draw a new route, or extend one from its end."""
+        base = self.doc.route(card_id) if card_id else None
+        if self.drawing is not None or (card_id and not (base and base.track)):
             return
-        self.drawing = Drawing(self._valhalla, self._push_drawing)
+        self.drawing = Drawing(self._valhalla, base, self._push_drawing)
         self._push_drawing()
 
     async def add_drawing_point(
@@ -785,15 +786,23 @@ class Backpack:
             self._push_drawing()
 
     async def finish_drawing(self) -> None:
-        """Make the line a route."""
+        """Make the line a route, or the new track of the extended one."""
         drawing = self.drawing
         if drawing is None or not drawing.can_finish:
             return
         self.drawing = None
+        # The assistant may have deleted the route meanwhile. The line is a new
+        # one then.
+        extended = drawing.route_id
+        if extended and self.doc.route(extended) is None:
+            extended = None
         r = model.RouteData(track=drawing.track)
         with self.doc.edit(self) as ed:
-            ed.apply(model.AddRoute(r))
-        self.ui.open_route(r.id, rename=True)
+            ed.apply(
+                model.SetRouteTrack(extended, r.track) if extended
+                else model.AddRoute(r)
+            )
+        self.ui.open_route(extended or r.id, rename=not extended)
         self._push_drawing()
 
     def _push_drawing(self) -> None:
@@ -806,6 +815,11 @@ class Backpack:
             return True
         title = i18n.gettext("Discard this route?")
         text = i18n.gettext("The line you drew will be lost.")
+        if self.drawing.route_id is not None:
+            title = i18n.gettext("Discard the new part?")
+            text = i18n.gettext(
+                "The route goes back to where it ended before."
+            )
         return bool(await asyncio.wrap_future(self.ui.show_dialog(
             title, text,
             actions=(
