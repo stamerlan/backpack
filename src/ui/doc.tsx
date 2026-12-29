@@ -155,6 +155,7 @@ export interface DocApi {
     stats: RouteStats | null,
     hidden?: boolean,
   ): void;
+  set_route_hidden(id: string, hidden: boolean): void;
   /* Replace the line of a route, which keeps its color. */
   set_route_track(
     id: string, track: TrackPoint[], stats: RouteStats | null,
@@ -462,6 +463,13 @@ export function Doc(props: {
         },
       }));
     },
+    set_route_hidden(id, hidden) {
+      set_tracks((all) => {
+        const track = all[id];
+        return track === undefined
+          ? all : { ...all, [id]: { ...track, hidden } };
+      });
+    },
     set_route_track(id, points, stats) {
       set_cards((all) => all.map((card) =>
         card.id === id && card.kind === "route" ? { ...card, stats } : card
@@ -761,7 +769,7 @@ export function Doc(props: {
 
   function toggle_hidden(id: string): void {
     const hidden = !tracks[id]!.hidden;
-    set_tracks((all) => ({ ...all, [id]: { ...all[id]!, hidden } }));
+    doc.set_route_hidden(id, hidden);
     api.set_route_hidden(id, hidden);
   }
 

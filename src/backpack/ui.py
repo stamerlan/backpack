@@ -201,6 +201,9 @@ class UI:
             "doc.set_route_card", (route_id, title, notes)
         )
 
+    def set_route_hidden(self, route_id: str, hidden: bool) -> "Future[Any]":
+        return self._exec_script("doc.set_route_hidden", (route_id, hidden))
+
     def set_route_track(
         self, route_id: str, track: "Iterable[TrackPoint]",
         stats: "RouteStats | None",
