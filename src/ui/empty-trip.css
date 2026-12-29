@@ -24,3 +24,7 @@
   margin: 0 0 16px;
   color: var(--colorNeutralForeground2);
 }
+
+.empty-trip-draw {
+  margin-top: 8px;
+}

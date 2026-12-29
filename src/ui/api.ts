@@ -55,6 +55,7 @@ interface Api {
   remove_marker(id: string): void;
   add_route(): void;
   import_routes(files: { name: string; text: string }[]): void;
+  start_drawing(): void;
   add_drawing_point(at: Coord, straight: boolean): void;
   retry_drawing(): void;
   cancel_drawing(): void;

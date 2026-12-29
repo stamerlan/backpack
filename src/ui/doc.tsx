@@ -90,6 +90,7 @@ import { DrawRow } from "./draw-row";
 import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
+import { icon } from "./icon";
 import { MarkerCard } from "./marker-card";
 import { MarkerForm } from "./marker-form";
 import { MarkerList } from "./marker-list";
@@ -228,6 +229,10 @@ const useStyles = makeStyles({
   /* Centered under the routes rather than stretched across the column. */
   add_route: {
     alignSelf: "center",
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: "8px",
   },
 });
 
@@ -718,6 +723,15 @@ export function Doc(props: {
     set_editing({ before: null });
   }
 
+  function start_drawing(): void {
+    open_details(null);
+    set_selected(null);
+    set_straight(false);
+    if (props.layout !== "side")
+      props.on_show_panel();
+    api.start_drawing();
+  }
+
   const add_point = useCallback(
     (at: Coord) => api.add_drawing_point(at, straight), [straight],
   );
@@ -986,13 +1000,19 @@ export function Doc(props: {
               </SortableItem>
             ))}
           </SortableList>
-          {is_drawing ? draw_row() : routes.length === 0 ? <EmptyTrip /> : (
-            <Button
-              className={styles.add_route}
-              onClick={() => { void api.add_route(); }}
-            >
-              + {t("doc.add_route")}
-            </Button>
+          {is_drawing ? (
+            draw_row()
+          ) : routes.length === 0 ? (
+            <EmptyTrip on_draw={start_drawing} />
+          ) : (
+            <div className={styles.add_route}>
+              <Button onClick={() => { void api.add_route(); }}>
+                + {t("doc.add_route")}
+              </Button>
+              <Button icon={icon("draw")} onClick={start_drawing}>
+                {t("draw.start")}
+              </Button>
+            </div>
           )}
           {(routes.length > 0 || markers.length > 0) && (
             <div inert={is_drawing}>

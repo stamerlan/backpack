@@ -2,7 +2,7 @@
  * where routes come from and how to add them.
  *
  * Properties:
- *   - (none)
+ *   - on_draw: Starts drawing a route.
  *
  * State:
  *   - (none)
@@ -13,7 +13,7 @@ import api from "./api";
 import { icon } from "./icon";
 import "./empty-trip.css";
 
-export function EmptyTrip() {
+export function EmptyTrip(props: { on_draw: () => void }) {
   const { t } = useTranslation();
 
   return (
@@ -27,6 +27,14 @@ export function EmptyTrip() {
         onClick={() => api.add_route()}
       >
         + {t("doc.add_route")}
+      </Button>
+      <Button
+        className="empty-trip-draw"
+        appearance="subtle"
+        icon={icon("draw")}
+        onClick={props.on_draw}
+      >
+        {t("draw.start")}
       </Button>
     </section>
   );

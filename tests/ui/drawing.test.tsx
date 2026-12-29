@@ -1,4 +1,4 @@
-/* Drawing a route: its controls and its row in the panel. */
+/* Drawing a route: how it starts and its controls. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -79,6 +79,17 @@ describe("drawing a route", () => {
   function draw(drawing: Drawing | null): void {
     act_bridge(() => window.doc!.set_drawing(drawing));
   }
+
+  it("starts from an empty trip and from the list", async () => {
+    const user = userEvent.setup();
+    mount("single");
+    await user.click(button("draw.start"));
+    expect(dispatch).toHaveBeenLastCalledWith("start_drawing");
+    expect(on_show_panel).toHaveBeenCalled();
+    add_route("r1", "Day 1");
+    await user.click(button("draw.start"));
+    expect(dispatch).toHaveBeenCalledTimes(2);
+  });
 
   it("shows how far the line is and what comes next", async () => {
     const user = userEvent.setup();
