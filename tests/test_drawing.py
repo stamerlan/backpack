@@ -50,7 +50,15 @@ class FakeServer(Valhalla):
 
 
 class DialogHost(Host):
-    """Keeps the last drawing the frontend got."""
+    """Answers dialogs, and keeps the last drawing the frontend got."""
+
+    answer: Any = None
+
+    def exec_script(self, func: str, args: tuple[Any, ...]) -> Any:
+        fut = super().exec_script(func, args)
+        if func == "show_dialog":
+            fut.set_result(self.answer)
+        return fut
 
     @property
     def drawing(self) -> DrawingState | None:
@@ -59,6 +67,9 @@ class DialogHost(Host):
 
     def last(self, name: str) -> tuple[Any, ...]:
         return [args for func, args in self.calls if func == name][-1]
+
+    def count(self, name: str) -> int:
+        return sum(func == name for func, _ in self.calls)
 
 
 @pytest.fixture
@@ -232,6 +243,52 @@ def test_undo_after_a_failure_leaves_the_line(draw_app: DrawApp) -> None:
     play(app, steps)
     assert host.drawing is not None
     assert host.drawing.can_finish and not host.drawing.failed
+
+
+def test_canceling_asks_only_if_there_is_a_line(draw_app: DrawApp) -> None:
+    app, _, host = draw_app
+
+    async def steps() -> None:
+        await app.dispatch("start_drawing", ())
+        await add(app, (48, 24))
+        await settle(app)
+        await app.dispatch("cancel_drawing", ())
+        assert host.drawing is None and host.count("show_dialog") == 0
+
+        await app.dispatch("start_drawing", ())
+        await add(app, (48, 24), (48, 24.01))
+        await settle(app)
+        # Closed with Escape, and then kept with the button
+        for answer in (None, False):
+            host.answer = answer
+            await app.dispatch("cancel_drawing", ())
+            assert host.drawing is not None
+        assert not await app.close()
+        host.answer = True
+        await app.dispatch("cancel_drawing", ())
+
+    play(app, steps)
+    assert host.drawing is None
+    assert app.doc.routes() == ()
+
+
+def test_a_new_trip_drops_the_line_once_confirmed(draw_app: DrawApp) -> None:
+    app, _, host = draw_app
+
+    async def steps() -> None:
+        await app.dispatch("start_drawing", ())
+        await add(app, (48, 24), (48, 24.01))
+        await settle(app)
+        doc = app.doc
+        host.answer = False
+        await app.dispatch("new_doc", ())
+        assert app.doc is doc and app.drawing is not None
+        host.answer = True
+        await app.dispatch("new_doc", ())
+        assert app.doc is not doc
+
+    play(app, steps)
+    assert app.drawing is None
 
 
 def test_undo_takes_back_points_and_then_the_route(draw_app: DrawApp) -> None:

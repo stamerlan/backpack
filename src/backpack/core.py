@@ -143,10 +143,10 @@ class Backpack:
     async def close(self) -> bool:
         """Close the app, asking to save pending edits first.
 
-        Returns False if the user canceled at the save prompt, in which case
-        the app keeps running.
+        Returns False if the user canceled at a prompt, in which case the app
+        keeps running.
         """
-        if not await self._show_save_dialog():
+        if not await self._confirm_leave():
             return False
         self.teardown()
         return True
@@ -208,7 +208,7 @@ class Backpack:
             logger.info("ready")
 
     async def new_doc(self) -> None:
-        if not await self._show_save_dialog():
+        if not await self._confirm_leave():
             return
 
         # cancel running agents and pending detail loads
@@ -229,7 +229,7 @@ class Backpack:
         self._push_doc_state()
 
     async def open_doc(self, filepath: str | None = None) -> bool:
-        if not await self._show_save_dialog():
+        if not await self._confirm_leave():
             return False
 
         if filepath is None:
@@ -353,11 +353,15 @@ class Backpack:
         logger.info(f"saved {filepath!r}")
         return True
 
-    async def _show_save_dialog(self) -> bool:
-        """Ask to save pending edits before replacing the document.
+    async def _confirm_leave(self) -> bool:
+        """Ask to save pending edits, and to discard a line being drawn, before
+        replacing the document.
 
         Returns True to proceed with the operation, False to cancel it.
         """
+        return await self._show_save_dialog() and await self._confirm_discard()
+
+    async def _show_save_dialog(self) -> bool:
         if not self.doc.has_edits:
             return True
         result = await asyncio.wrap_future(self.ui.show_dialog(
@@ -776,8 +780,9 @@ class Backpack:
             self.add_task(self.drawing.load())
 
     async def cancel_drawing(self) -> None:
-        self.drawing = None
-        self._push_drawing()
+        if await self._confirm_discard():
+            self.drawing = None
+            self._push_drawing()
 
     async def finish_drawing(self) -> None:
         """Make the line a route."""
@@ -794,6 +799,21 @@ class Backpack:
         self.ui.set_drawing(self.drawing.state() if self.drawing else None)
         self._push_doc_state()
 
+    async def _confirm_discard(self) -> bool:
+        """Ask before a line being drawn is lost. Return True to go on."""
+        if self.drawing is None or not self.drawing.has_line:
+            return True
+        title = i18n.gettext("Discard this route?")
+        text = i18n.gettext("The line you drew will be lost.")
+        return bool(await asyncio.wrap_future(self.ui.show_dialog(
+            title, text,
+            actions=(
+                DialogAction(i18n.gettext("Keep drawing"), result=False),
+                DialogAction(
+                    i18n.gettext("Discard"), result=True, appearance="primary"
+                )
+            )
+        )))
     async def set_route_info(
         self, card_id: str, title: str, notes: str
     ) -> None:
