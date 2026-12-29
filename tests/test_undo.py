@@ -155,6 +155,18 @@ def files(*names: str) -> tuple[list[dict[str, str]]]:
     ],)
 
 
+def test_files_added_together_are_one_step(tmp_path: Path) -> None:
+    async def steps(app: Backpack, host: Host) -> None:
+        await app.dispatch("import_routes", files("one", "two"))
+        await app.dispatch("import_routes", files("three"))
+        await app.dispatch("undo", ())
+        assert [r.title for r in app.doc.routes()] == ["one", "two"]
+        await app.dispatch("undo", ())
+        assert app.doc.routes() == ()
+
+    play(tmp_path, steps)
+
+
 def test_a_deleted_route_comes_back_to_its_place(tmp_path: Path) -> None:
     async def steps(app: Backpack, host: Host) -> None:
         await app.dispatch("import_routes", files("one", "two", "three"))

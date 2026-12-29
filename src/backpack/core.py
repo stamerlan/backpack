@@ -705,6 +705,7 @@ class Backpack:
         """
         self.ui.set_busy(True, i18n.gettext("Loading routes..."))
         added = 0
+        step = f"import-{uuid4().hex}"
         try:
             for name, read in files:
                 try:
@@ -715,7 +716,7 @@ class Backpack:
                         notes=gpx.description,
                         track=gpx.track,
                     )
-                    with self.doc.edit(self) as ed:
+                    with self.doc.edit(self, step=step) as ed:
                         ed.apply(model.AddRoute(r))
                     added += 1
                 except Exception as e:
