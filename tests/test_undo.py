@@ -25,8 +25,8 @@ def make_doc() -> Document:
     return doc
 
 
-def edit(doc: Document, *changes: Change) -> None:
-    with doc.edit(None) as ed:
+def edit(doc: Document, *changes: Change, step: str | None = None) -> None:
+    with doc.edit(None, step=step) as ed:
         for change in changes:
             ed.apply(change)
 
@@ -82,10 +82,39 @@ def test_a_new_edit_drops_what_could_be_redone() -> None:
     assert (doc.title, doc.notes) == ("Alps", "Two")
 
 
-def test_chats_and_the_map_filter_are_no_part_of_the_history() -> None:
+def test_typing_is_one_step_until_it_ends() -> None:
     doc = make_doc()
-    edit(doc, SetDocInfo(title="One"))
+    for title in ("L", "La", "Lake"):
+        edit(doc, SetRouteInfo("a", title=title), step="a")
+    doc.end_step()
+    for title in ("Lake 2", "Lake 23"):
+        edit(doc, SetRouteInfo("a", title=title), step="a")
+    # Chats come in at any time and are no part of the history
     edit(doc, AddChat(ChatData()), SetHiddenPoi(("water",)))
-    doc.undo(None)
-    assert doc.title == "Alps" and not doc.can_undo
+    edit(doc, SetRouteInfo("a", title="Lake 234"), step="a")
+    edit(doc, SetRouteInfo("b", title="Hut"), step="b")
+    titles = list[str]()
+    while doc.can_undo:
+        doc.undo(None)
+        titles.append(doc.routes()[0].title)
+    assert titles == ["Lake 234", "Lake", ""]
     assert len(doc.chats()) == 1 and doc.hidden_poi == ("water",)
+
+
+def test_an_edit_after_an_undo_does_not_join_the_step_before() -> None:
+    doc = make_doc()
+    edit(doc, SetDocInfo(title="A"), step="t")
+    doc.end_step()
+    edit(doc, SetDocInfo(title="AB"), step="t")
+    doc.undo(None)
+    edit(doc, SetDocInfo(title="AC"), step="t")
+    doc.undo(None)
+    assert doc.title == "A"
+
+
+def test_a_marker_canceled_before_it_was_done_leaves_no_step() -> None:
+    doc = make_doc()
+    edit(doc, SetMarker(Marker("n", 1, 1)), step="n")
+    edit(doc, SetMarker(Marker("n", 1, 1, name="Camp")), step="n")
+    edit(doc, RemoveMarker("n"), step="n")
+    assert not doc.can_undo

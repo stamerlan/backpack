@@ -33,6 +33,7 @@ class Document:
         self._undo: list[Trip] = []
         self._redo: list[Trip] = []
         self._before = self._store.trip()   # at the start of the edit block
+        self._step: str | None = None       # what the last step can take in
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Document":
@@ -205,7 +206,7 @@ class Document:
         with self._lock:
             yield
 
-    def edit(self, origin: Origin) -> Editor:
+    def edit(self, origin: Origin, step: str | None = None) -> Editor:
         """Open an editor - the only way to modify the document.
 
         Use it as a context manager and apply changes inside the block:
@@ -226,9 +227,16 @@ class Document:
         service passes its own instance. Do slow work (parsing, network, model
         calls) before opening the editor, not inside the block.
 
-        One block is one step to undo, unless it leaves the trip as it was.
+        One block is one step to undo. Blocks in a row with the same step make a
+        single one together, until end_step(): a title is saved with every
+        keystroke, but nobody wants to undo it letter by letter. Blocks that
+        lead back to where they started leave no step.
         """
-        return Editor(self, origin)
+        return Editor(self, origin, step)
+    def end_step(self) -> None:
+        """Let the next edit begin a new step in any case."""
+        with self._lock:
+            self._step = None
 
     def undo(self, origin: Origin) -> None:
         """Take back the last step, if there is any."""
@@ -248,6 +256,7 @@ class Document:
             change.apply(self._store)
             target.append(change.before)
             self._has_edits = True
+            self._step = None
         self._notify(change, origin)
 
     def subscribe(self, listener: Listener) -> None:
@@ -281,12 +290,12 @@ class Document:
         self._has_edits = True
         self._pending.append((change, origin))
 
-    def _end(self, aborted: bool) -> None:
+    def _end(self, step: str | None, aborted: bool) -> None:
         self._depth -= 1
         if self._depth > 0:
             self._lock.release()
             return
-        self._keep_step()
+        self._keep_step(step)
         pending = self._pending
         self._pending = []
         self._lock.release()
@@ -294,13 +303,18 @@ class Document:
             for change, origin in pending:
                 self._notify(change, origin)
 
-    def _keep_step(self) -> None:
+    def _keep_step(self, step: str | None) -> None:
         """Add the block that ends to the history, if the trip changed."""
         trip = self._store.trip()
         if trip == self._before:
             return
         self._redo.clear()
-        self._undo.append(self._before)
+        if step is None or step != self._step:
+            self._undo.append(self._before)
+        elif self._undo[-1] == trip:
+            self._undo.pop()
+            step = None
+        self._step = step
 
     def _notify(self, change: Change, origin: Origin) -> None:
         for fn in self._listeners:
