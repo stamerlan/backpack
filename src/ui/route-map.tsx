@@ -31,6 +31,8 @@
  *   - card: The element Leaflet places on the map, which the details are
  *     rendered into.
  *   - pointer: Where the mouse was last over the map while drawing.
+ *   - drew: Whether a route was being drawn at the last paint. A route that is
+ *     added then is the one that was drawn, which is in view already.
  *   - tiles_failed: Whether the message about missing tiles is shown.
  *   - menu: The place the user right-clicked or held a finger on, null while
  *     its menu is closed.
@@ -394,7 +396,7 @@ function nearest_point(line: leaflet.Point[], at: leaflet.Point): number {
  * alternatives that are not picked first and dashed. The view only
  * moves when a route is added: selecting, hiding or removing one must not
  * throw away the user's pan and zoom, and neither must getting back one that
- * was removed.
+ * was removed. With keep_view it does not move at all.
  */
 function paint(
   ctl: MapCtl,
@@ -402,6 +404,7 @@ function paint(
   selected: string | null,
   on_select: (id: string) => void,
   on_hover: (index: number | null) => void,
+  keep_view: boolean,
 ): void {
   const all = Object.keys(tracks);
   const ids = all
@@ -469,7 +472,7 @@ function paint(
     ctl.known.clear();
   for (const id of all)
     ctl.known.add(id);
-  if (added)
+  if (added && !keep_view)
     fit_trip(ctl.map, ctl.routes);
 }
 
@@ -556,6 +559,7 @@ export function RouteMap(props: {
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
   const pointer = useRef<Coord | null>(null);
+  const drew = useRef(false);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
   const [card] = useState(() => {
     const el = document.createElement("div");
@@ -628,8 +632,11 @@ export function RouteMap(props: {
 
   useEffect(() => {
     if (ctl !== null)
-      paint(ctl, tracks, selected, on_select, on_hover);
+      paint(
+        ctl, tracks, selected, on_select, on_hover, is_drawing || drew.current,
+      );
   }, [ctl, tracks, selected, on_select, on_hover]);
+  useEffect(() => { drew.current = is_drawing; }, [is_drawing]);
 
   useEffect(() => {
     if (ctl === null || drawing === null)
