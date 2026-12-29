@@ -4,12 +4,16 @@ A fake stands in for _request, so no request leaves the machine. The responses
 have the format of the public server.
 """
 import json
+import threading
+import time
 import urllib.error
 from typing import Any
 
 import pytest
 
 from backpack.valhalla import Valhalla
+
+TIMER_SLACK_S = 0.05
 
 # (47.421147, 10.985284), (47.420873, 10.985748) and (47.420708, 10.985866)
 SHAPE = "uljmyAgsn}SbP_\\hIkF"
@@ -80,6 +84,32 @@ def test_no_trail_is_told_apart_from_a_failure(code: int) -> None:
     for _ in range(2):
         with pytest.raises(urllib.error.HTTPError):
             client.follow((0, 0), (1, 1))
+
+
+def test_a_missing_elevation_is_an_error_and_not_zero() -> None:
+    client, _ = make_valhalla({"height": [12, 0.5]}, {"height": [12, None]})
+    assert client.elevations([(1, 1), (2, 2)]) == [12.0, 0.5]
+    with pytest.raises(ValueError):
+        client.elevations([(1, 1), (2, 2)])
+
+
+def test_requests_wait_for_their_turn() -> None:
+    client, _ = make_valhalla({"height": [1]}, {"height": [1]}, interval_s=0.2)
+    start = time.monotonic()
+    client.elevations([(1, 1)])
+    assert time.monotonic() - start < 0.2
+    client.elevations([(1, 1)])
+    assert time.monotonic() - start >= 0.2 - TIMER_SLACK_S
+
+
+def test_cancel_wakes_a_request_that_waits() -> None:
+    client, _ = make_valhalla({"height": [1]}, {"height": [1]}, interval_s=30)
+    client.elevations([(1, 1)])
+    threading.Timer(0.05, client.cancel).start()
+    start = time.monotonic()
+    with pytest.raises(Valhalla.Aborted):
+        client.elevations([(1, 1)])
+    assert time.monotonic() - start < 5
 
 
 def test_the_app_identifies_itself() -> None:

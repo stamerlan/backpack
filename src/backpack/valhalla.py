@@ -3,6 +3,7 @@ import logging
 import threading
 import time
 import urllib.error
+from collections.abc import Sequence
 from typing import Any
 
 from backpack.app_info import APP_NAME
@@ -14,7 +15,7 @@ Coord = tuple[float, float]     # latitude and longitude
 
 
 class Valhalla(HttpsClient):
-    """Valhalla API client: ways along trails.
+    """Valhalla API client: ways along trails, and elevations.
 
     The public server is free to use fairly, which it takes to be a request per
     second for each user, so requests wait for their turn. One instance is meant
@@ -77,6 +78,19 @@ class Valhalla(HttpsClient):
             "directions_type": "none", **self.WALKING,
         })["trip"]
         return _decode_line(trip["legs"][0]["shape"])
+
+    def elevations(self, places: Sequence[Coord]) -> list[float]:
+        """Return the elevation of each place in meters.
+
+        :raises ValueError: If the server does not know one of them.
+        """
+        found = self._post("/height", {
+            "shape": [{"lat": lat, "lon": long} for lat, long in places],
+            "height_precision": 1,
+        })["height"]
+        if len(found) != len(places) or None in found:
+            raise ValueError("no elevation data")
+        return [float(elev) for elev in found]
 
     def _location(self, at: Coord) -> dict[str, float]:
         return {"lat": at[0], "lon": at[1], "search_cutoff": self.SNAP_M}
