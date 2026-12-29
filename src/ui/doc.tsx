@@ -784,6 +784,8 @@ export function Doc(props: {
    * it is drawn.
    */
   const drawing_color = pick_color(tracks);
+  const draw_in_sheet =
+    is_drawing && props.layout !== "side" && props.panel_open;
   const draw_bar = drawing && (
     <DrawBar drawing={drawing} straight={straight} on_mode={set_straight} />
   );
@@ -794,7 +796,9 @@ export function Doc(props: {
         color={drawing_color}
         drawing={drawing!}
         on_hover={(point) => map.current?.set_hover(point)}
-      />
+      >
+        {draw_in_sheet && draw_bar}
+      </DrawRow>
     );
   }
 
@@ -1017,7 +1021,7 @@ export function Doc(props: {
         <div
           className="doc-stack"
           hidden={
-            details_in_sheet
+            details_in_sheet || draw_in_sheet
               || (props.layout === "single" && opened !== undefined)
           }
         >
@@ -1045,7 +1049,7 @@ export function Doc(props: {
             ))}
           </SortableList>
           {is_drawing ? (
-            draw_row()
+            !draw_in_sheet && draw_row()
           ) : routes.length === 0 ? (
             <EmptyTrip on_draw={start_drawing} />
           ) : (
@@ -1074,7 +1078,8 @@ export function Doc(props: {
           )}
         </div>
         {details_in_sheet && <div className="doc-poi">{details_card()}</div>}
-        {opened && !details_in_sheet && (
+        {draw_in_sheet && draw_row()}
+        {opened && !details_in_sheet && !draw_in_sheet && (
           <RoutePane
             key={opened.id}
             id={opened.id}
@@ -1103,7 +1108,7 @@ export function Doc(props: {
         opened={poi ?? marker_place}
         drawing={drawing}
         drawing_color={drawing_color}
-        toolbar={draw_bar}
+        toolbar={!draw_in_sheet && draw_bar}
         ref={map}
         on_select={set_selected}
         on_hover={hover_profile}

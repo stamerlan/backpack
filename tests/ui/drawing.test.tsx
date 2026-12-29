@@ -157,4 +157,16 @@ describe("drawing a route", () => {
     draw(null);
     expect(screen.getByPlaceholderText(t("route_row.untitled"))).toHaveFocus();
   });
+
+  it("has its controls in the sheet, or over the map without one", () => {
+    const view = mount("single");
+    draw(line);
+    const bar = (): HTMLElement =>
+      screen.getByRole("group", { name: t("draw.label") });
+    expect(bar().closest(".side-panel")).not.toBeNull();
+    view.unmount();
+    mount("single", false);
+    draw(line);
+    expect(bar().closest(".route-map")).not.toBeNull();
+  });
 });

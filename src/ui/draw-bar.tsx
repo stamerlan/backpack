@@ -1,5 +1,5 @@
 /* The controls of a route being drawn, with a line under them that says what
- * to do next or what went wrong.
+ * to do next or what went wrong. They are over the map, or in the sheet.
  *
  * Properties:
  *   - drawing: The route being drawn.

@@ -86,10 +86,28 @@
   padding: 4px 10px;
 }
 
-.route-map-message .draw-bar-note.warning {
+.route-map-message .draw-bar-note.warning,
+.sheet .draw-bar-note.warning {
   padding: 4px 6px 4px 10px;
   border-radius: var(--borderRadiusMedium);
   background: var(--colorStatusWarningBackground1);
+}
+
+/* In the sheet the controls take the whole width, for a thumb to hit. */
+.side-panel .draw-bar {
+  align-items: stretch;
+}
+
+.side-panel .draw-bar-controls {
+  flex-direction: column;
+}
+
+.side-panel .draw-bar-modes label {
+  flex: 1 1 0;
+}
+
+.side-panel .draw-bar-actions > :last-child {
+  flex: 1 1 auto;
 }
 
 @media (pointer: coarse) {

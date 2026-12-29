@@ -23,3 +23,13 @@
   color: var(--colorNeutralForeground2);
   text-align: center;
 }
+
+/* The sheet is its box already. */
+.sheet .draw-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 0;
+  border: none;
+  box-shadow: none;
+  overflow-y: auto;
+}

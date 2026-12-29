@@ -6,8 +6,9 @@
  *   - drawing: The route being drawn.
  *   - on_hover: Reports the point under the profile cursor, null once the
  *     cursor has left.
+ *   - children: The controls, if they go here.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Drawing } from "./draw-bar";
 import type { Coord } from "./route-map";
@@ -22,6 +23,7 @@ export function DrawRow(props: {
   color: string;
   drawing: Drawing;
   on_hover: (point: Coord | null) => void;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { track, stats } = props.drawing;
@@ -50,6 +52,8 @@ export function DrawRow(props: {
           on_change={() => {}}
         />
       </div>
+      {/* Over the profile, to be in view in a low sheet too. */}
+      {props.children}
       {track.length > 0 ? (
         <RouteProfile
           track={track}
