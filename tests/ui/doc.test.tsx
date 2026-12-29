@@ -944,6 +944,18 @@ describe("document view", () => {
     })).toBeInTheDocument();
   });
 
+  it("takes a new line for a route", async () => {
+    mount_host();
+    act_bridge(() => {
+      window.doc!.add_route_card("route-1", "Day", "", [], sample_stats);
+      window.doc!.set_route_track(
+        "route-1", [], { ...sample_stats, dist_m: 50000 },
+      );
+      window.doc!.set_route_track("gone", [], null);
+    });
+    expect(await screen.findByText(dist_str(50000))).toBeInTheDocument();
+  });
+
   it("drops the global handle once the view unmounts", () => {
     const view = mount_host();
     expect(window.doc).not.toBeNull();

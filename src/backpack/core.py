@@ -397,6 +397,14 @@ class Backpack:
         )
         self.add_task(self.load_route_details(r.id, r.track))
 
+    def _push_route_track(self, r: model.RouteData) -> None:
+        """Show the new track of a route and load what is along it."""
+        self.ui.set_route_track(
+            r.id, r.track,
+            route.RouteStats.from_track(r.track) if r.track else None,
+        )
+        self.add_task(self.load_route_details(r.id, r.track))
+
     def _push_marker_passes(self, markers: Iterable[model.Marker]) -> None:
         for m in markers:
             self.ui.set_marker_passes(
@@ -811,6 +819,11 @@ class Backpack:
         if isinstance(change, model.AddRoute):
             self._add_route_card(change.route)
             self._push_marker_passes(self.doc.markers())
+        elif isinstance(change, model.SetRouteTrack):
+            r = self.doc.route(change.route_id)
+            if r is not None:
+                self._push_route_track(r)
+                self._push_marker_passes(self.doc.markers())
         elif isinstance(change, model.SetMarker):
             self._push_marker_passes([change.marker])
         elif isinstance(change, model.SetDocInfo):
