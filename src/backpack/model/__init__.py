@@ -17,9 +17,10 @@ data.py
     These carry state only, never behavior, and are immutable, so they can
     be shared freely without defensive copies.
 store.py
-    The State protocol (the narrow mutation surface a Change may touch) and
+    The State protocol (the narrow mutation surface a Change may touch),
     Store, the ordered container of RouteData plus the markers, the chats and
-    the document level title, notes and map filter.
+    the document level title, notes and map filter, and Trip, a snapshot of the
+    part of it that edits can be undone in.
 change.py
     The Change protocol and the concrete changes (AddRoute, SetRouteInfo,
     SetRouteTrack, AppendChatTurn, ...). A Change knows only how to apply
@@ -29,9 +30,9 @@ editor.py
     an edit, holds the lock for its scope, buffers changes and flushes their
     notifications on commit.
 document.py
-    Document: owns the Store, the reentrant lock and the dirty flag, exposes
-    read only getters, the edit() factory and subscribe(), and handles
-    serialization to and from JSON.
+    Document: owns the Store, the reentrant lock, the dirty flag and the undo
+    history, exposes read only getters, the edit() factory, undo(), redo() and
+    subscribe(), and handles serialization to and from JSON.
 
 Why this design
 ---------------
@@ -73,6 +74,13 @@ The flow of a single edit:
 Do slow work (GPX parsing, network, model calls) outside the editor scope;
 compute the new value first, then open an editor only to commit it.
 
+Undoing an edit
+---------------
+The document keeps a Trip from before each step. The values in it are immutable
+and shared with the store, so it takes hardly any memory, and changes do not
+need to know how to revert themselves. Going back or forward is delivered to
+subscribers as a single RestoreTrip.
+
 Adding new data or a new modification
 -------------------------------------
 To add a modifiable field or a new kind of edit:
@@ -97,6 +105,7 @@ from .data import (
     ChatCard, ChatCardAction, ChatData, ChatItem, ChatReply, ChatThinking,
     ChatTurn, Marker, Poi, RouteData, TrackPoint,
 )
+from .store import Trip
 from .change import (
     AddChat,
     AddRoute,
@@ -109,6 +118,7 @@ from .change import (
     RemoveChatTurn,
     RemoveMarker,
     RemoveRoute,
+    RestoreTrip,
     SetAlternative,
     SetChatTitle,
     SetChoiceTitle,
@@ -144,6 +154,7 @@ __all__ = [
     "RemoveChatTurn",
     "RemoveMarker",
     "RemoveRoute",
+    "RestoreTrip",
     "RouteData",
     "SetAlternative",
     "SetChatTitle",
@@ -155,4 +166,5 @@ __all__ = [
     "SetRouteInfo",
     "SetRouteTrack",
     "TrackPoint",
+    "Trip",
 ]

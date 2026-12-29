@@ -7,10 +7,23 @@ markers and chats and the document level title, notes, map filter and titles of
 choices. It holds immutable value objects and is only ever mutated by the
 document, under the lock, via changes.
 """
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Iterable, Mapping, Protocol
 from uuid import uuid4
 from .data import ChatData, Marker, RouteData
+
+
+@dataclass(frozen=True, slots=True)
+class Trip:
+    """What the user can undo edits of: all of a document but its chats and the
+    map filter.
+    """
+
+    title: str
+    notes: str
+    choice_titles: Mapping[str, str]
+    routes: tuple[RouteData, ...]   # in trip order
+    markers: tuple[Marker, ...]
 
 
 class State(Protocol):
@@ -21,6 +34,8 @@ class State(Protocol):
     notes: str
     hidden_poi: tuple[str, ...]
     choice_titles: Mapping[str, str]
+
+    def set_trip(self, trip: Trip) -> None: ...
 
     def route(self, route_id: str) -> RouteData | None: ...
     def routes(self) -> Iterable[RouteData]: ...
@@ -54,6 +69,19 @@ class Store:
         self._routes: dict[str, RouteData] = {}
         self._markers: dict[str, Marker] = {}
         self._chats: dict[str, ChatData] = {}
+
+    def trip(self) -> Trip:
+        return Trip(
+            self.title, self.notes, self.choice_titles,
+            tuple(self._routes.values()), tuple(self._markers.values()),
+        )
+
+    def set_trip(self, trip: Trip) -> None:
+        self.title = trip.title
+        self.notes = trip.notes
+        self.choice_titles = trip.choice_titles
+        self._routes = {r.id: r for r in trip.routes}
+        self._markers = {m.id: m for m in trip.markers}
 
     def route(self, route_id: str) -> RouteData | None:
         return self._routes.get(route_id)

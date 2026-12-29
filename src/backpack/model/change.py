@@ -12,13 +12,24 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 from uuid import uuid4
 from .data import ChatData, ChatTurn, Marker, RouteData, TrackPoint
-from .store import State
+from .store import State, Trip
 
 
 class Change(Protocol):
     """A single, self-applying edit to the document state."""
 
     def apply(self, state: State) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class RestoreTrip:
+    """Go to another state of the trip, which is how an edit is undone."""
+
+    before: Trip
+    after: Trip
+
+    def apply(self, state: State) -> None:
+        state.set_trip(self.after)
 
 
 @dataclass(frozen=True, slots=True)

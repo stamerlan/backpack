@@ -1,21 +1,21 @@
 """Document: single source of truth for a document and its chats.
 
-Owns the mutable Store of immutable value objects, the reentrant lock and
-the dirty flag. Reads go through the getters (which return immutable
-snapshots); writes go through an Editor from edit(origin). See the package
-docstring for the full flow.
+Owns the mutable Store of immutable value objects, the reentrant lock, the
+dirty flag and the undo history. Reads go through the getters (which return
+immutable snapshots); writes go through an Editor from edit(origin). See the
+package docstring for the full flow.
 """
 import threading
 from contextlib import contextmanager
 from dataclasses import asdict
 from typing import Any, Callable, Generator, Mapping
-from .change import Change
+from .change import Change, RestoreTrip
 from .data import (
     ChatCard, ChatCardAction, ChatData, ChatItem, ChatReply, ChatThinking,
     ChatTurn, Marker, RouteData, TrackPoint,
 )
 from .editor import Editor, Origin
-from .store import Store
+from .store import Store, Trip
 
 
 Listener = Callable[[Change, Origin], None]
@@ -29,6 +29,10 @@ class Document:
         self._pending: list[tuple[Change, Origin]] = []
         self._listeners: list[Listener] = []
         self._has_edits = False
+        # The states to go back to and forward to, the nearest last
+        self._undo: list[Trip] = []
+        self._redo: list[Trip] = []
+        self._before = self._store.trip()   # at the start of the edit block
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Document":
@@ -138,6 +142,16 @@ class Document:
             return self._has_edits
 
     @property
+    def can_undo(self) -> bool:
+        with self._lock:
+            return bool(self._undo)
+
+    @property
+    def can_redo(self) -> bool:
+        with self._lock:
+            return bool(self._redo)
+
+    @property
     def title(self) -> str:
         with self._lock:
             return self._store.title
@@ -211,8 +225,30 @@ class Document:
         that caused it. Only its identity is used: a UI widget passes self, a
         service passes its own instance. Do slow work (parsing, network, model
         calls) before opening the editor, not inside the block.
+
+        One block is one step to undo, unless it leaves the trip as it was.
         """
         return Editor(self, origin)
+
+    def undo(self, origin: Origin) -> None:
+        """Take back the last step, if there is any."""
+        self._restore(self._undo, self._redo, origin)
+
+    def redo(self, origin: Origin) -> None:
+        """Do again the step that was taken back last, if there is any."""
+        self._restore(self._redo, self._undo, origin)
+
+    def _restore(
+        self, source: list[Trip], target: list[Trip], origin: Origin
+    ) -> None:
+        with self._lock:
+            if not source:
+                return
+            change = RestoreTrip(self._store.trip(), source.pop())
+            change.apply(self._store)
+            target.append(change.before)
+            self._has_edits = True
+        self._notify(change, origin)
 
     def subscribe(self, listener: Listener) -> None:
         """Register a listener notified after each committed change.
@@ -236,6 +272,8 @@ class Document:
 
     def _begin(self) -> None:
         self._lock.acquire()
+        if self._depth == 0:
+            self._before = self._store.trip()
         self._depth += 1
 
     def _apply(self, change: Change, origin: Origin) -> None:
@@ -248,12 +286,21 @@ class Document:
         if self._depth > 0:
             self._lock.release()
             return
+        self._keep_step()
         pending = self._pending
         self._pending = []
         self._lock.release()
         if not aborted:
             for change, origin in pending:
                 self._notify(change, origin)
+
+    def _keep_step(self) -> None:
+        """Add the block that ends to the history, if the trip changed."""
+        trip = self._store.trip()
+        if trip == self._before:
+            return
+        self._redo.clear()
+        self._undo.append(self._before)
 
     def _notify(self, change: Change, origin: Origin) -> None:
         for fn in self._listeners:
