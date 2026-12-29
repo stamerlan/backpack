@@ -71,6 +71,11 @@ class Drawing:
         return done[-1].track if done else ()
 
     @property
+    def has_points(self) -> bool:
+        """Whether there is a point to take back."""
+        return bool(self._stretches)
+
+    @property
     def has_line(self) -> bool:
         """Whether something would be lost without this drawing."""
         return len(self._stretches) > 1
@@ -97,6 +102,16 @@ class Drawing:
         """Go on to this place, once the places before it are loaded."""
         self._stretches.append(_Stretch(at, straight))
         await self.load()
+
+    def undo(self) -> None:
+        """Take back the last place, whether it is loaded or not."""
+        if self._stretches:
+            self._stretches.pop()
+        self._rejected = None
+        self._failed = self._failed and not all(
+            s.loaded for s in self._stretches
+        )
+        self._on_update()
 
     async def load(self) -> None:
         """Load the places that wait, again if that failed before.

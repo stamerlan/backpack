@@ -402,6 +402,8 @@ class Backpack:
         name = pathlib.Path(self.filepath).name if self.filepath else None
         dirty = self.doc.has_edits
         can_undo, can_redo = self.doc.can_undo, self.doc.can_redo
+        if self.drawing is not None:
+            can_undo, can_redo = self.drawing.has_points, False
         self.ui.set_doc_state(name, dirty, can_undo, can_redo)
         trip = self.doc.title.strip()
         label = trip or name or i18n.gettext("Untitled trip")
@@ -670,11 +672,15 @@ class Backpack:
         self._ai.stop(chat_id)
 
     async def undo(self) -> None:
-        """Take back the last edit."""
-        self.doc.undo(self)
+        """Take back the last edit, or the last point while drawing."""
+        if self.drawing is not None:
+            self.drawing.undo()
+        else:
+            self.doc.undo(self)
 
     async def redo(self) -> None:
-        self.doc.redo(self)
+        if self.drawing is None:
+            self.doc.redo(self)
 
     async def end_step(self) -> None:
         """Undo what the user types from now on apart from what came before."""

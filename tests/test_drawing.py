@@ -1,4 +1,4 @@
-"""Tests for drawing a route: the line and what becomes of it.
+"""Tests for drawing a route: the line, its queue and what becomes of it.
 
 A fake stands in for the routing server. Its trails run straight, and there are
 none north of the 50th parallel.
@@ -130,6 +130,47 @@ def test_a_drawn_route_joins_the_trip(draw_app: DrawApp) -> None:
     assert host.drawing is None
 
 
+def test_quick_clicks_are_added_in_order(draw_app: DrawApp) -> None:
+    app, server, host = draw_app
+
+    async def steps() -> None:
+        await app.dispatch("start_drawing", ())
+        server.gate.clear()
+        await add(app, (48, 24), (48, 24.01), (48, 24.02), (48, 24.03))
+        await asyncio.sleep(0.02)
+        assert host.drawing is not None and len(host.drawing.pending) == 4
+        assert not host.drawing.can_finish
+        # Only the last one is taken back
+        await app.dispatch("undo", ())
+        server.gate.set()
+        await settle(app)
+
+    play(app, steps)
+    assert ends(host.drawing) == [(48, 24), (48, 24.01), (48, 24.02)]
+    assert host.drawing is not None and host.drawing.pending == ()
+
+
+def test_a_point_taken_back_while_it_loads_stays_away(
+    draw_app: DrawApp
+) -> None:
+    app, server, host = draw_app
+
+    async def steps() -> None:
+        await app.dispatch("start_drawing", ())
+        await add(app, (48, 24))
+        await settle(app)
+        server.gate.clear()
+        await add(app, (48, 24.01))
+        await asyncio.sleep(0.02)
+        await app.dispatch("undo", ())
+        await add(app, (48.01, 24))
+        server.gate.set()
+        await settle(app)
+
+    play(app, steps)
+    assert ends(host.drawing) == [(48, 24), (48.01, 24)]
+
+
 def test_a_place_without_a_trail_is_not_added(draw_app: DrawApp) -> None:
     app, _, host = draw_app
 
@@ -174,3 +215,47 @@ def test_a_failed_stretch_waits_for_a_retry(
     play(app, steps)
     assert len(ends(host.drawing)) == 3
     assert host.drawing is not None and not host.drawing.failed
+
+
+def test_undo_after_a_failure_leaves_the_line(draw_app: DrawApp) -> None:
+    app, server, host = draw_app
+
+    async def steps() -> None:
+        await app.dispatch("start_drawing", ())
+        await add(app, (48, 24), (48, 24.01))
+        await settle(app)
+        server.online = False
+        await add(app, (48, 24.02))
+        await settle(app)
+        await app.dispatch("undo", ())
+
+    play(app, steps)
+    assert host.drawing is not None
+    assert host.drawing.can_finish and not host.drawing.failed
+
+
+def test_undo_takes_back_points_and_then_the_route(draw_app: DrawApp) -> None:
+    app, _, host = draw_app
+
+    def undo_state() -> tuple[bool, bool]:
+        _, _, can_undo, can_redo = host.last("set_doc_state")
+        return can_undo, can_redo
+
+    async def steps() -> None:
+        await app.dispatch("set_trip_info", ("trip", "Alps", ""))
+        await app.dispatch("start_drawing", ())
+        assert undo_state() == (False, False)
+        await add(app, (48, 24), (48, 24.01))
+        await settle(app)
+        assert undo_state() == (True, False)
+        await app.dispatch("undo", ())
+        await app.dispatch("redo", ())
+        assert app.doc.title == "Alps"
+        await add(app, (48, 24.01))
+        await settle(app)
+        await app.dispatch("finish_drawing", ())
+        await app.dispatch("undo", ())
+        assert app.doc.routes() == () and app.doc.title == "Alps"
+        assert undo_state() == (True, True)
+
+    play(app, steps)
