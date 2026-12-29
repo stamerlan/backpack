@@ -162,7 +162,7 @@ interface MapTile {
 interface MapCtl {
   map: leaflet.Map;
   routes: leaflet.FeatureGroup;   /* the trip's lines and end dots */
-  known: Set<string>;             /* ids of the routes at last paint */
+  known: Set<string>;             /* ids of the routes shown so far */
   pois: leaflet.LayerGroup;       /* the points of interest */
   markers: leaflet.LayerGroup;    /* the markers of the user */
   hover: leaflet.LayerGroup;      /* the dot at the hovered spot */
@@ -381,7 +381,8 @@ function nearest_point(line: leaflet.Point[], at: leaflet.Point): number {
 /* Draws the routes, the selected one last so it lies on top, and the
  * alternatives that are not picked first and dashed. The view only
  * moves when a route is added: selecting, hiding or removing one must not
- * throw away the user's pan and zoom.
+ * throw away the user's pan and zoom, and neither must getting back one that
+ * was removed.
  */
 function paint(
   ctl: MapCtl,
@@ -452,7 +453,10 @@ function paint(
   }
 
   const added = all.some((id) => !ctl.known.has(id));
-  ctl.known = new Set(all);
+  if (all.length === 0)
+    ctl.known.clear();
+  for (const id of all)
+    ctl.known.add(id);
   if (added)
     fit_trip(ctl.map, ctl.routes);
 }

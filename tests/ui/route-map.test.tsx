@@ -199,6 +199,16 @@ describe("route map", () => {
     expect(fit).toHaveBeenCalledTimes(2);
   });
 
+  it("stays where it is when a removed route is back", () => {
+    const { "route-1": first } = tracks;
+    const view = mount_map({ tracks });
+    view.rerender(map_view({ tracks: { "route-1": first! } }));
+    view.rerender(map_view({ tracks }));
+    expect(fit).toHaveBeenCalledTimes(1);
+    view.rerender(map_view({ tracks: { ...tracks, "route-4": first! } }));
+    expect(fit).toHaveBeenCalledTimes(2);
+  });
+
   it("hides a route and shows it again without moving the view", () => {
     const view = mount_map({ tracks });
     fit.mockClear();
