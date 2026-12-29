@@ -140,6 +140,16 @@ export function App() {
         e.preventDefault();
         if (e.shiftKey) api.save_doc(null, true);
         else api.save_doc();
+      } else if (key === "z" || (key === "y" && !e.shiftKey)) {
+        /* A text field undoes what was typed in it. */
+        const field = (e.target as Element).closest?.(
+          "textarea, [contenteditable], input:not([type=radio], " +
+          "[type=checkbox])",
+        );
+        if (field) return;
+        e.preventDefault();
+        if (key === "z" && !e.shiftKey) api.undo();
+        else api.redo();
       }
     };
     window.addEventListener("keydown", on_keydown);

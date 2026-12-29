@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../../src/ui/app";
 import { act_bridge, t } from "./test-utils";
@@ -130,5 +130,30 @@ describe("undo and redo", () => {
     expect(undo).toBeDisabled();
     await user.click(redo);
     expect(sent()).toEqual(["undo", "redo"]);
+  });
+
+  it("has the usual keys, also on a keyboard of another alphabet", async () => {
+    for (const init of [
+      { key: "z", code: "KeyZ", ctrlKey: true },
+      { key: "z", code: "KeyZ", metaKey: true },
+      { key: "\u044f", code: "KeyZ", ctrlKey: true },
+      { key: "Z", code: "KeyZ", ctrlKey: true, shiftKey: true },
+      { key: "y", code: "KeyY", ctrlKey: true },
+      /* On a German keyboard the two trade places. */
+      { key: "z", code: "KeyY", ctrlKey: true },
+      { key: "z", code: "KeyZ" },
+    ])
+      fireEvent.keyDown(document.body, init);
+    await vi.waitFor(() => expect(sent()).toEqual(
+      ["undo", "undo", "undo", "redo", "redo", "undo"],
+    ));
+  });
+
+  it("leaves the keys to a text field", async () => {
+    act_bridge(() => window.doc!.add_trip_card("trip", "Alps", ""));
+    const title = screen.getByDisplayValue("Alps");
+    expect(fireEvent.keyDown(title, { key: "z", ctrlKey: true })).toBe(true);
+    fireEvent.keyDown(document.body, { key: "y", ctrlKey: true });
+    await vi.waitFor(() => expect(sent()).toEqual(["redo"]));
   });
 });
