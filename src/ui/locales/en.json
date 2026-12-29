@@ -72,7 +72,9 @@
     "open_menu": "Open menu",
     "show_assistant": "Show assistant",
     "hide_assistant": "Hide assistant",
-    "unsaved": "Unsaved changes"
+    "unsaved": "Unsaved changes",
+    "undo": "Undo",
+    "redo": "Redo"
   },
   "menu": {
     "close_menu": "Close menu",

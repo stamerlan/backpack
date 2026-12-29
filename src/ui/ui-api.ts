@@ -34,7 +34,12 @@ declare global {
     set_ready(): void;
     set_theme_mode(mode: string): void;
     set_locale(tag: string, units: string): void;
-    set_doc_state(filename: string | null, dirty: boolean): void;
+    set_doc_state(
+      filename: string | null,
+      dirty: boolean,
+      can_undo: boolean,
+      can_redo: boolean,
+    ): void;
   }
 }
 

@@ -377,7 +377,8 @@ class Backpack:
         self._update_recent_items_view()
 
     def _push_doc_state(self) -> None:
-        """Reflect the open file and dirty flag in the app bar and title.
+        """Reflect the open file, the dirty flag and whether there is something
+        to undo in the app bar and title.
 
         The frontend draws the file name and a dirty dot from this, and the
         native window title mirrors both so the source and unsaved state show
@@ -385,7 +386,8 @@ class Backpack:
         """
         name = pathlib.Path(self.filepath).name if self.filepath else None
         dirty = self.doc.has_edits
-        self.ui.set_doc_state(name, dirty)
+        can_undo, can_redo = self.doc.can_undo, self.doc.can_redo
+        self.ui.set_doc_state(name, dirty, can_undo, can_redo)
         trip = self.doc.title.strip()
         label = trip or name or i18n.gettext("Untitled trip")
         prefix = "* " if dirty else ""

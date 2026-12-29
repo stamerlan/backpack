@@ -102,3 +102,33 @@ describe("side panel toggle", () => {
     expect(screen.getByDisplayValue("A to B")).toBeInTheDocument();
   });
 });
+
+describe("undo and redo", () => {
+  let dispatch = vi.spyOn(window.pywebview!.api, "dispatch");
+  const sent = (): unknown[] => dispatch.mock.calls
+    .map(([name]) => name)
+    .filter((name) => name === "undo" || name === "redo");
+
+  beforeEach(() => {
+    render(<App />);
+    act_bridge(() => window.set_ready());
+    /* The other suites here restore every mock. */
+    dispatch = vi.spyOn(window.pywebview!.api, "dispatch");
+    dispatch.mockClear();
+  });
+
+  it("can be used when there is something to undo", async () => {
+    const user = userEvent.setup();
+    const undo = screen.getByLabelText(t("app_bar.undo"));
+    const redo = screen.getByLabelText(t("app_bar.redo"));
+    expect(undo).toBeDisabled();
+    expect(redo).toBeDisabled();
+    act_bridge(() => window.set_doc_state(null, true, true, false));
+    expect(redo).toBeDisabled();
+    await user.click(undo);
+    act_bridge(() => window.set_doc_state(null, true, false, true));
+    expect(undo).toBeDisabled();
+    await user.click(redo);
+    expect(sent()).toEqual(["undo", "redo"]);
+  });
+});

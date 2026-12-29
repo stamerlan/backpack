@@ -138,14 +138,19 @@ class UI:
     def set_recent(self, items: Iterable[RecentItem]) -> "Future[Any]":
         return self._exec_script("menu.set_recent", (list(items),))
 
-    def set_doc_state(self, filename: str | None, dirty: bool) -> "Future[Any]":
-        """Tell the app bar which file is open and whether it has edits.
+    def set_doc_state(
+        self, filename: str | None, dirty: bool, can_undo: bool, can_redo: bool
+    ) -> "Future[Any]":
+        """Tell the app bar which file is open and what there is to save and
+        undo.
 
         :param filename: the open file's base name, or None for a trip that has
             not been saved to a file yet.
         :param dirty: whether the document has unsaved changes.
         """
-        return self._exec_script("set_doc_state", (filename, dirty))
+        return self._exec_script(
+            "set_doc_state", (filename, dirty, can_undo, can_redo)
+        )
 
     def notify(
         self,

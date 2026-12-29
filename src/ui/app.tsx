@@ -12,6 +12,8 @@
  *   - filename: Base name of the open file, or null for a trip not saved to
  *     a file yet. The backend pushes it through the bridge.
  *   - dirty: Whether the document has unsaved changes, pushed by the backend.
+ *   - can_undo, can_redo: Whether there is something to undo and to do again,
+ *     pushed by the backend.
  *   - panel_open: Whether the user wants the side panel shown. In a narrow
  *     window the open assistant takes its place until it is closed.
  *   - assist_open: Whether the assistant panel is slid out.
@@ -77,6 +79,8 @@ export function App() {
   const [title, set_title] = useState("");
   const [filename, set_filename] = useState<string | null>(null);
   const [dirty, set_dirty] = useState(false);
+  const [can_undo, set_can_undo] = useState(false);
+  const [can_redo, set_can_redo] = useState(false);
   const [panel_open, set_panel_open] = useState(true);
   const [assist_open, set_assist_open] = useState(false);
   const [sheet_size, set_sheet_size] = useState<SheetSize>("half");
@@ -103,9 +107,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    window.set_doc_state = (name, is_dirty) => {
+    window.set_doc_state = (name, is_dirty, undo, redo) => {
       set_filename(name);
       set_dirty(is_dirty);
+      set_can_undo(undo);
+      set_can_redo(redo);
     };
     return () => { window.set_doc_state = () => {}; };
   }, []);
@@ -190,6 +196,8 @@ export function App() {
           title={title}
           filename={filename}
           dirty={dirty}
+          can_undo={can_undo}
+          can_redo={can_redo}
           panel_open={panel_shown}
           assist_open={assist_open}
           on_menu_click={() => set_menu_open(true)}
