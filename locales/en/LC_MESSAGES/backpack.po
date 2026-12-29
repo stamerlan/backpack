@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  Backpack\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-08-13 23:24+0200\n"
+"POT-Creation-Date: 2026-12-29 03:42+0100\n"
 "PO-Revision-Date: 2026-08-12 14:59+0200\n"
 "Last-Translator: Backpack\n"
 "Language: en\n"
@@ -15,110 +15,143 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
-#: src/backpack/app.py:244 src/backpack/app.py:359
+#: src/backpack/core.py:240 src/backpack/core.py:328
 msgid "Json files"
 msgstr "Json files"
 
-#: src/backpack/app.py:245 src/backpack/app.py:360 src/backpack/app.py:715
+#: src/backpack/core.py:241 src/backpack/core.py:329 src/backpack/core.py:717
+#: src/backpack/core.py:779
 msgid "All files"
 msgstr "All files"
 
-#: src/backpack/app.py:263
+#: src/backpack/core.py:258
 msgid "Could not open trip"
 msgstr "Could not open trip"
 
-#: src/backpack/app.py:315 src/backpack/app.py:661
-msgid "Assistant unavailable"
-msgstr "Assistant unavailable"
-
-#: src/backpack/app.py:379
+#: src/backpack/core.py:347
 msgid "Could not save trip"
 msgstr "Could not save trip"
 
-#: src/backpack/app.py:398
+#: src/backpack/core.py:370
 msgid "Save changes?"
 msgstr "Save changes?"
 
-#: src/backpack/app.py:400
+#: src/backpack/core.py:372
 msgid "This trip has unsaved changes. Save them before continuing?"
 msgstr "This trip has unsaved changes. Save them before continuing?"
 
-#: src/backpack/app.py:403
+#: src/backpack/core.py:375
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/backpack/app.py:404
+#: src/backpack/core.py:376
 msgid "Don't save"
 msgstr "Don't save"
 
-#: src/backpack/app.py:406
+#: src/backpack/core.py:378
 msgid "Save"
 msgstr "Save"
 
-#: src/backpack/app.py:440
+#: src/backpack/core.py:415
 msgid "Untitled trip"
 msgstr ""
 
-#: src/backpack/app.py:448
+#: src/backpack/core.py:446
 msgid "no routes"
 msgstr "no routes"
 
-#: src/backpack/app.py:449
+#: src/backpack/core.py:447
 #, python-brace-format
 msgid "{n} route"
 msgid_plural "{n} routes"
 msgstr[0] "{n} route"
 msgstr[1] "{n} routes"
 
-#: src/backpack/app.py:556
+#: src/backpack/core.py:553
 msgid "Could not open settings"
 msgstr "Could not open settings"
 
-#: src/backpack/app.py:587
+#: src/backpack/core.py:584
 msgid "Could not open logs"
 msgstr "Could not open logs"
 
-#: src/backpack/app.py:714
+#: src/backpack/core.py:716 src/backpack/core.py:778
 msgid "GPX files"
 msgstr "GPX files"
 
-#: src/backpack/app.py:721
+#: src/backpack/core.py:740
 msgid "Loading routes..."
 msgstr "Loading routes..."
 
-#: src/backpack/app.py:745
+#: src/backpack/core.py:761
 msgid "Could not load route"
 msgstr "Could not load route"
 
-#: src/backpack/app.py:785
+#: src/backpack/core.py:774
+msgid "route"
+msgstr ""
+
+#: src/backpack/core.py:793
+msgid "Could not export route"
+msgstr ""
+
+#: src/backpack/core.py:849
+msgid "Discard this route?"
+msgstr ""
+
+#: src/backpack/core.py:850
+msgid "The line you drew will be lost."
+msgstr ""
+
+#: src/backpack/core.py:852
+msgid "Discard the new part?"
+msgstr ""
+
+#: src/backpack/core.py:854
+msgid "The route goes back to where it ended before."
+msgstr ""
+
+#: src/backpack/core.py:859
+msgid "Keep drawing"
+msgstr ""
+
+#: src/backpack/core.py:861
+msgid "Discard"
+msgstr ""
+
+#: src/backpack/core.py:931
 msgid "Could not load route details"
 msgstr "Could not load route details"
 
-#: src/backpack/ai/assist_run.py:146 src/backpack/app.py:787
+#: src/backpack/ai/agent.py:179 src/backpack/ai/errors.py:36
+#: src/backpack/core.py:933
 msgid "Retry"
 msgstr "Retry"
 
-#: src/backpack/ai/agent.py:70
+#: src/backpack/ai/agent.py:73
 msgid "No Gemini API key"
 msgstr "No Gemini API key"
 
-#: src/backpack/ai/errors.py:41
+#: src/backpack/ai/errors.py:47
 #, python-brace-format
 msgid "{details} (status: {status})"
 msgstr "{details} (status: {status})"
 
-#: src/backpack/ai/errors.py:46
+#: src/backpack/ai/errors.py:52
 #, python-brace-format
 msgid "{model}: status {status}"
 msgstr "{model}: status {status}"
 
-#: src/backpack/ai/errors.py:52
+#: src/backpack/ai/errors.py:58
 msgid "The reply was blocked by content filters."
 msgstr "The reply was blocked by content filters."
 
-#: src/backpack/ai/errors.py:56
+#: src/backpack/ai/errors.py:62
 msgid "The model ran out of tokens mid tool call."
 msgstr "The model ran out of tokens mid tool call."
+
+#~ msgid "Assistant unavailable"
+#~ msgstr "Assistant unavailable"
 

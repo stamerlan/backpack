@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  Backpack\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-08-13 23:24+0200\n"
+"POT-Creation-Date: 2026-12-29 03:42+0100\n"
 "PO-Revision-Date: 2026-08-12 14:59+0200\n"
 "Last-Translator: Backpack\n"
 "Language: ru\n"
@@ -16,57 +16,54 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
-#: src/backpack/app.py:244 src/backpack/app.py:359
+#: src/backpack/core.py:240 src/backpack/core.py:328
 msgid "Json files"
 msgstr "Файлы Json"
 
-#: src/backpack/app.py:245 src/backpack/app.py:360 src/backpack/app.py:715
+#: src/backpack/core.py:241 src/backpack/core.py:329 src/backpack/core.py:717
+#: src/backpack/core.py:779
 msgid "All files"
 msgstr "Все файлы"
 
-#: src/backpack/app.py:263
+#: src/backpack/core.py:258
 msgid "Could not open trip"
 msgstr "Не удалось открыть файл"
 
-#: src/backpack/app.py:315 src/backpack/app.py:661
-msgid "Assistant unavailable"
-msgstr "Помощник недоступен"
-
-#: src/backpack/app.py:379
+#: src/backpack/core.py:347
 msgid "Could not save trip"
 msgstr "Не удалось сохранить файл"
 
-#: src/backpack/app.py:398
+#: src/backpack/core.py:370
 msgid "Save changes?"
 msgstr "Сохранить изменения?"
 
-#: src/backpack/app.py:400
+#: src/backpack/core.py:372
 msgid "This trip has unsaved changes. Save them before continuing?"
 msgstr "Есть несохраненные изменения. Сохранить их, прежде чем продолжить?"
 
-#: src/backpack/app.py:403
+#: src/backpack/core.py:375
 msgid "Cancel"
 msgstr "Отмена"
 
-#: src/backpack/app.py:404
+#: src/backpack/core.py:376
 msgid "Don't save"
 msgstr "Не сохранять"
 
-#: src/backpack/app.py:406
+#: src/backpack/core.py:378
 msgid "Save"
 msgstr "Сохранить"
 
-#: src/backpack/app.py:440
+#: src/backpack/core.py:415
 msgid "Untitled trip"
 msgstr "Поход без названия"
 
-#: src/backpack/app.py:448
+#: src/backpack/core.py:446
 msgid "no routes"
 msgstr "нет маршрутов"
 
-#: src/backpack/app.py:449
+#: src/backpack/core.py:447
 #, python-brace-format
 msgid "{n} route"
 msgid_plural "{n} routes"
@@ -74,53 +71,89 @@ msgstr[0] "{n} маршрут"
 msgstr[1] "{n} маршрута"
 msgstr[2] "{n} маршрутов"
 
-#: src/backpack/app.py:556
+#: src/backpack/core.py:553
 msgid "Could not open settings"
 msgstr "Не удалось открыть настройки"
 
-#: src/backpack/app.py:587
+#: src/backpack/core.py:584
 msgid "Could not open logs"
 msgstr "Не удалось открыть журналы"
 
-#: src/backpack/app.py:714
+#: src/backpack/core.py:716 src/backpack/core.py:778
 msgid "GPX files"
 msgstr "Файлы GPX"
 
-#: src/backpack/app.py:721
+#: src/backpack/core.py:740
 msgid "Loading routes..."
 msgstr "Загрузка маршрутов..."
 
-#: src/backpack/app.py:745
+#: src/backpack/core.py:761
 msgid "Could not load route"
 msgstr "Не удалось загрузить маршрут"
 
-#: src/backpack/app.py:785
+#: src/backpack/core.py:774
+msgid "route"
+msgstr "маршрут"
+
+#: src/backpack/core.py:793
+msgid "Could not export route"
+msgstr "Не удалось экспортировать маршрут"
+
+#: src/backpack/core.py:849
+msgid "Discard this route?"
+msgstr "Удалить этот маршрут?"
+
+#: src/backpack/core.py:850
+msgid "The line you drew will be lost."
+msgstr "Нарисованная линия будет потеряна."
+
+#: src/backpack/core.py:852
+msgid "Discard the new part?"
+msgstr "Удалить новый участок?"
+
+#: src/backpack/core.py:854
+msgid "The route goes back to where it ended before."
+msgstr "Маршрут снова закончится там же, где раньше."
+
+#: src/backpack/core.py:859
+msgid "Keep drawing"
+msgstr "Продолжить рисование"
+
+#: src/backpack/core.py:861
+msgid "Discard"
+msgstr "Удалить"
+
+#: src/backpack/core.py:931
 msgid "Could not load route details"
 msgstr "Не удалось загрузить сведения о маршруте"
 
-#: src/backpack/ai/assist_run.py:146 src/backpack/app.py:787
+#: src/backpack/ai/agent.py:179 src/backpack/ai/errors.py:36
+#: src/backpack/core.py:933
 msgid "Retry"
 msgstr "Повторить"
 
-#: src/backpack/ai/agent.py:70
+#: src/backpack/ai/agent.py:73
 msgid "No Gemini API key"
 msgstr "Нет ключа API Gemini"
 
-#: src/backpack/ai/errors.py:41
+#: src/backpack/ai/errors.py:47
 #, python-brace-format
 msgid "{details} (status: {status})"
 msgstr "{details} (статус: {status})"
 
-#: src/backpack/ai/errors.py:46
+#: src/backpack/ai/errors.py:52
 #, python-brace-format
 msgid "{model}: status {status}"
 msgstr "{model}: статус {status}"
 
-#: src/backpack/ai/errors.py:52
+#: src/backpack/ai/errors.py:58
 msgid "The reply was blocked by content filters."
 msgstr "Ответ заблокирован фильтрами содержимого."
 
-#: src/backpack/ai/errors.py:56
+#: src/backpack/ai/errors.py:62
 msgid "The model ran out of tokens mid tool call."
 msgstr "У модели закончились токены во время вызова инструмента."
+
+#~ msgid "Assistant unavailable"
+#~ msgstr "Помощник недоступен"
 
