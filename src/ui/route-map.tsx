@@ -679,6 +679,12 @@ export function RouteMap(props: {
       map.off("click", add_point);
     };
   }, [ctl, is_drawing, on_draw]);
+  /* A route to extend may end out of view. */
+  useEffect(() => {
+    const end = drawing?.points.at(-1);
+    if (ctl !== null && end && !ctl.map.getBounds().contains(to_coords(end)))
+      ctl.map.panTo(to_coords(end));
+  }, [ctl, is_drawing]);
 
   const opened_key = opened?.key ?? null;
   useEffect(() => {

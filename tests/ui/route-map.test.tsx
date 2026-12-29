@@ -39,6 +39,7 @@ const tracks: RouteTracks = {
 };
 
 const drawing: Drawing = {
+  route_id: null,
   track: [point(53, 18), point(53.05, 18.05)],
   stats: null,
   points: [{ lat: 53, long: 18 }, { lat: 53.05, long: 18.05 }],

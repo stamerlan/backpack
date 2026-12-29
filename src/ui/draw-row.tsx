@@ -1,7 +1,8 @@
-/* The route being drawn as the panel shows it, after the others: the
- * color, title and stats, and the elevation profile so far.
+/* The route being drawn as the panel shows it, in place of its row or after
+ * the others: the color, title and stats, and the elevation profile so far.
  *
  * Properties:
+ *   - title: Title of the route being extended, empty for a new one.
  *   - color: The color the map draws it in.
  *   - drawing: The route being drawn.
  *   - on_hover: Reports the point under the profile cursor, null once the
@@ -20,13 +21,14 @@ import "./draw-row.css";
 const NO_FLAGS: ProfileFlag[] = [];
 
 export function DrawRow(props: {
+  title: string;
   color: string;
   drawing: Drawing;
   on_hover: (point: Coord | null) => void;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { track, stats } = props.drawing;
+  const { track, stats, route_id } = props.drawing;
   const row = useRef<HTMLElement>(null);
 
   /* Newer browsers return a promise here, which is no cleanup. */
@@ -46,7 +48,7 @@ export function DrawRow(props: {
           style={{ backgroundColor: props.color }}
         />
         <RouteText
-          title={t("draw.new_route")}
+          title={route_id === null ? t("draw.new_route") : props.title}
           stats={stats}
           editable={false}
           on_change={() => {}}

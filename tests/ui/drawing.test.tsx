@@ -1,6 +1,6 @@
 /* Drawing a route: how it starts, its controls and what comes after it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { Doc, type Layout } from "../../src/ui/doc";
@@ -25,7 +25,7 @@ const stats: RouteStats = {
   elev_min_m: 0, elev_max_m: 10, elev_net_m: 0, elev_mean_m: 5,
 };
 const start: Drawing = {
-  track: [], stats: null, points: [], pending: [],
+  route_id: null, track: [], stats: null, points: [], pending: [],
   rejected: null, failed: false, can_finish: false,
 };
 const line: Drawing = {
@@ -84,11 +84,35 @@ describe("drawing a route", () => {
     const user = userEvent.setup();
     mount("single");
     await user.click(button("draw.start"));
-    expect(dispatch).toHaveBeenLastCalledWith("start_drawing");
+    expect(dispatch).toHaveBeenLastCalledWith("start_drawing", null);
     expect(on_show_panel).toHaveBeenCalled();
     add_route("r1", "Day 1");
     await user.click(button("draw.start"));
     expect(dispatch).toHaveBeenCalledTimes(2);
+  });
+
+  it("extends the selected route", async () => {
+    const user = userEvent.setup();
+    mount();
+    add_route("r1", "Day 1");
+    await user.click(screen.getByRole("button", { name: "Day 1" }));
+    await user.click(button("route_row.extend"));
+    expect(dispatch).toHaveBeenLastCalledWith("start_drawing", "r1");
+
+    draw({ ...line, route_id: "r1", points: track.slice(1) });
+    /* Its row shows the drawing, with nothing to take back yet. */
+    const row = screen.getByRole("region", { name: t("draw.label") });
+    expect(within(row).getByText("Day 1")).toBeInTheDocument();
+    expect(button("draw.undo")).toBeDisabled();
+    expect(screen.queryByDisplayValue("Day 1")).not.toBeInTheDocument();
+  });
+
+  it("does not extend a route without a line", async () => {
+    const user = userEvent.setup();
+    mount();
+    act_bridge(() => window.doc!.add_route_card("r1", "Day", "", [], null));
+    await user.click(screen.getByRole("button", { name: "Day" }));
+    expect(screen.queryByText(t("route_row.extend"))).not.toBeInTheDocument();
   });
 
   it("shows how far the line is and what comes next", async () => {

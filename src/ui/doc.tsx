@@ -767,13 +767,14 @@ export function Doc(props: {
     set_editing({ before: null });
   }
 
-  function start_drawing(): void {
+  function start_drawing(id: string | null): void {
     open_details(null);
-    set_selected(null);
+    if (id === null)
+      set_selected(null);
     set_straight(false);
     if (props.layout !== "side")
       props.on_show_panel();
-    api.start_drawing();
+    api.start_drawing(id);
   }
 
   const add_point = useCallback(
@@ -783,7 +784,8 @@ export function Doc(props: {
   /* A new route gets this color once it is done, as no other is added while
    * it is drawn.
    */
-  const drawing_color = pick_color(tracks);
+  const drawing_color =
+    tracks[drawing?.route_id ?? ""]?.color ?? pick_color(tracks);
   const draw_in_sheet =
     is_drawing && props.layout !== "side" && props.panel_open;
   const draw_bar = drawing && (
@@ -793,6 +795,7 @@ export function Doc(props: {
   function draw_row(): ReactNode {
     return (
       <DrawRow
+        title={cards.find(({ id }) => id === drawing!.route_id)?.title ?? ""}
         color={drawing_color}
         drawing={drawing!}
         on_hover={(point) => map.current?.set_hover(point)}
@@ -932,11 +935,33 @@ export function Doc(props: {
     );
   }
 
+  function route_actions(card: RouteCardView): ReactNode {
+    return (
+      <>
+        {alternative_menu(card)}
+        {tracks[card.id]!.points.length > 0 && (
+          <>
+            <Button
+              appearance="subtle"
+              size="small"
+              icon={icon("extend", 16)}
+              onClick={() => start_drawing(card.id)}
+            >
+              {t("route_row.extend")}
+            </Button>
+          </>
+        )}
+      </>
+    );
+  }
+
   function route_row(
     card: RouteCardView,
     lead: ReactNode,
     listeners: DraggableSyntheticListeners,
   ): ReactNode {
+    if (drawing?.route_id === card.id && !draw_in_sheet)
+      return draw_row();
     return (
       <div inert={is_drawing}>
         <RouteRow
@@ -951,7 +976,7 @@ export function Doc(props: {
           lead={lead}
           flags={flags}
           drag_listeners={listeners}
-          actions={alternative_menu(card)}
+          actions={route_actions(card)}
           on_select={() => set_selected(card.id === selected ? null : card.id)}
           on_hide={() => toggle_hidden(card.id)}
           on_change={(title, notes) => change_route(card.id, title, notes)}
@@ -1049,15 +1074,15 @@ export function Doc(props: {
             ))}
           </SortableList>
           {is_drawing ? (
-            !draw_in_sheet && draw_row()
+            drawing.route_id === null && !draw_in_sheet && draw_row()
           ) : routes.length === 0 ? (
-            <EmptyTrip on_draw={start_drawing} />
+            <EmptyTrip on_draw={() => start_drawing(null)} />
           ) : (
             <div className={styles.add_route}>
               <Button onClick={() => { void api.add_route(); }}>
                 + {t("doc.add_route")}
               </Button>
-              <Button icon={icon("draw")} onClick={start_drawing}>
+              <Button icon={icon("draw")} onClick={() => start_drawing(null)}>
                 {t("draw.start")}
               </Button>
             </div>
@@ -1088,7 +1113,7 @@ export function Doc(props: {
             stats={opened.stats}
             track={tracks[opened.id]!}
             flags={flags}
-            actions={alternative_menu(opened)}
+            actions={route_actions(opened)}
             on_back={props.layout === "single"
               ? () => set_selected(null)
               : null}
@@ -1115,7 +1140,7 @@ export function Doc(props: {
         on_open={open_details}
         on_add={add_marker}
         on_start={(at) => {
-          start_drawing();
+          start_drawing(null);
           api.add_drawing_point(at, false);
         }}
         on_draw={add_point}

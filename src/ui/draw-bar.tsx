@@ -19,7 +19,8 @@ import "./draw-bar.css";
  * between the points.
  */
 export interface Drawing {
-  track: TrackPoint[];      /* the line so far */
+  route_id: string | null;  /* the route being extended, null for a new one */
+  track: TrackPoint[];      /* the line so far, with that of the route */
   stats: RouteStats | null;
   points: Coord[];          /* where the line starts and what it goes through */
   pending: Coord[];         /* added, but the line does not go there yet */
@@ -35,7 +36,8 @@ export function DrawBar(props: {
 }) {
   const { t } = useTranslation();
   const { points, pending, rejected, failed, can_finish } = props.drawing;
-  const has_points = points.length + pending.length > 0;
+  const own_points = points.length + pending.length
+    - (props.drawing.route_id === null ? 0 : 1);
 
   function message() {
     if (rejected !== null)
@@ -61,7 +63,8 @@ export function DrawBar(props: {
       );
     return (
       <div className="draw-bar-note">
-        {t(has_points ? "draw.pick_next" : "draw.pick_start")}
+        {t(own_points === 0 && props.drawing.route_id === null
+          ? "draw.pick_start" : "draw.pick_next")}
       </div>
     );
   }
@@ -98,7 +101,7 @@ export function DrawBar(props: {
           <Button
             appearance="subtle"
             icon={icon("undo", 16)}
-            disabled={!has_points}
+            disabled={own_points === 0}
             title={t("draw.undo")}
             aria-label={t("draw.undo")}
             onClick={() => api.undo()}
