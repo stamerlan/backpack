@@ -1,4 +1,3 @@
-import http.client
 import logging
 import re
 import threading
@@ -7,12 +6,12 @@ import urllib.parse
 
 import overpy
 
-from backpack.app_info import APP_NAME, APP_VERSION
+from backpack.https_client import HttpsClient
 
 logger = logging.getLogger(__name__)
 
 
-class Overpass:
+class Overpass(HttpsClient):
     """Overpass API client that respects the public server's slot budget.
 
     The public interpreter grants only a couple of concurrent slots and hands
@@ -27,40 +26,22 @@ class Overpass:
     """
 
     HOST = "overpass-api.de"
-    USER_AGENT = f"{APP_NAME}/{APP_VERSION} (trip planner)"
+    CONTENT_TYPE = "application/x-www-form-urlencoded"
     RETRY_DELAY_S = 1.0     # backoff before retrying a 5xx response
 
-    class Aborted(Exception):
-        """Raised from query()/status() when cancel() was called, e.g. during
-        shutdown. Not an error condition - a control signal.
-        """
-
     def __init__(self) -> None:
-        self._cancel = threading.Event()
+        super().__init__()
 
         self._cond = threading.Condition()   # guards _free_slots/_polling
         self._free_slots = 2                 # cached server availability
         self._polling = False                # a thread is in status() now
 
-        self._conn_lock = threading.Lock()
-        self._conns: set[http.client.HTTPSConnection] = set()
-
         # Used only to turn a response body into overpy objects; it never
-        # touches the network, our own transport below does.
+        # touches the network, the requests are our own.
         self._parser = overpy.Overpass()
 
     def cancel(self) -> None:
-        """Abort any pending or in-flight request. After this call both query()
-        and status() raise Overpass.Aborted. Safe to call from another thread.
-        """
-        self._cancel.set()
-        with self._conn_lock:
-            for conn in self._conns:
-                try:
-                    conn.close()
-                except OSError:
-                    pass
-            self._conns.clear()
+        super().cancel()
         with self._cond:
             self._cond.notify_all()      # release poller + waiters
 
@@ -148,49 +129,3 @@ class Overpass:
                 if free > 0:
                     self._free_slots += free - 1 # keep one for myself
                 self._cond.notify_all()          # wake waiters for the rest
-
-    def _request(
-        self, method: str, path: str, body: bytes | None = None,
-        timeout_s: float = 30,
-    ) -> str:
-        """Perform one cancelable HTTPS request. Return the response body.
-        Raise Overpass.Aborted if canceled while pending or in flight, or
-        HTTPError on a 4xx/5xx response."""
-        if self._cancel.is_set():
-            raise Overpass.Aborted(f"{self.HOST}: {method} {path}")
-
-        headers = {"User-Agent": self.USER_AGENT}
-        if body is not None:
-            headers["Content-Type"] = "application/x-www-form-urlencoded"
-
-        logger.debug(f"{self.HOST}: {method} {path}")
-
-        conn = http.client.HTTPSConnection(self.HOST, timeout=timeout_s)
-        with self._conn_lock:
-            if self._cancel.is_set():
-                conn.close()
-                raise Overpass.Aborted(f"{self.HOST}: {method} {path}")
-            self._conns.add(conn)
-
-        try:
-            conn.request(method, path, body=body, headers=headers)
-            resp = conn.getresponse()
-            status = resp.status
-            text = resp.read().decode("utf-8")
-        except OSError:
-            if self._cancel.is_set():
-                raise Overpass.Aborted(f"{self.HOST}: {method} {path}")
-            raise
-        finally:
-            with self._conn_lock:
-                self._conns.discard(conn)
-            conn.close()
-
-        logger.debug(f"{self.HOST}: {method} {path} status:{status}")
-        # Raised outside the try above so it is not caught by except OSError
-        # (HTTPError is an OSError subclass).
-        if status >= 400:
-            raise urllib.error.HTTPError(
-                path, status, text, None, None  # type: ignore[arg-type]
-            )
-        return text
