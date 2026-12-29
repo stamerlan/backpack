@@ -780,10 +780,13 @@ class Backpack:
 
         The fetch runs on the route-details pool but this coroutine runs on
         the mainloop, so self.poi is only ever rebound here, without a lock.
-        Route ids are unique across documents, so a completion that lands
-        after the document changed just adds an entry no current route reads;
-        it is dropped on the next new or open.
+        What is loaded for a track the route no longer has, or for a route that
+        is gone, is ignored.
         """
+        def is_current() -> bool:
+            r = self.doc.route(route_id)
+            return r is not None and r.track is track
+
         async def retry_poi(route_id: str, error: Exception) -> bool:
             """Prompt to retry a failed POI load; return True to retry."""
             route = self.doc.route(route_id)
@@ -810,10 +813,14 @@ class Backpack:
                 self.ui.set_route_loading(route_id, False)
                 return
             except Exception as e:
-                self.ui.set_route_loading(route_id, False)
                 logger.exception(f"route_id:{route_id} POI load failed")
-                if await retry_poi(route_id, e):
+                if not is_current():
+                    return
+                self.ui.set_route_loading(route_id, False)
+                if await retry_poi(route_id, e) and is_current():
                     continue
+                return
+            if not is_current():
                 return
             self.poi = {**self.poi, route_id: poi}
             self.ui.set_route_poi(route_id, poi)

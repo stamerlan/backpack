@@ -205,3 +205,41 @@ def test_the_frontend_gets_what_an_undo_changes(tmp_path: Path) -> None:
         assert dict(host.calls)["doc.set_marker_passes"][0] == "m"
 
     play(tmp_path, steps)
+
+
+def test_late_points_of_interest_of_an_old_track_are_ignored(
+    tmp_path: Path
+) -> None:
+    host = Host(tmp_path)
+    app = Backpack(host, Storage(tmp_path, tmp_path))
+    old, new = (TrackPoint(1, 1, 0, 0, 0, 0),), (TrackPoint(2, 2, 0, 0, 0, 0),)
+
+    async def run() -> None:
+        waiting = dict[Any, asyncio.Future[Any]]()
+
+        async def load_poi(track: Any) -> Any:
+            waiting[track] = asyncio.get_running_loop().create_future()
+            return await waiting[track]
+
+        app.doc.subscribe(app.on_change)
+        with patch.object(app._route_details, "load_poi", load_poi):
+            with app.doc.edit(app) as ed:
+                ed.apply(AddRoute(RouteData("r", track=old)))
+            await asyncio.sleep(0)
+            with app.doc.edit(app) as ed:
+                ed.apply(SetRouteTrack("r", new))
+            await asyncio.sleep(0)
+            waiting[new].set_result(("new",))
+            await asyncio.sleep(0.01)
+            waiting[old].set_result(("old",))
+            await asyncio.sleep(0.01)
+
+    try:
+        asyncio.run(run())
+    finally:
+        app.teardown()
+    pois: Any = app.poi
+    assert pois == {"r": ("new",)}
+    assert [a for f, a in host.calls if f == "doc.set_route_poi"] == [
+        ("r", ["new"]),
+    ]
