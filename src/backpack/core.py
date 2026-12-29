@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import threading
@@ -85,6 +86,7 @@ class Backpack:
             "remove_marker": self.remove_marker,
             "add_route": self.add_route,
             "import_routes": self.import_routes,
+            "export_route": self.export_route,
             "start_drawing": self.start_drawing,
             "add_drawing_point": self.add_drawing_point,
             "retry_drawing": self.retry_drawing,
@@ -761,6 +763,37 @@ class Backpack:
         finally:
             self.ui.set_busy(False)
         logger.info(f"added {added} of {len(files)} routes")
+
+    async def export_route(self, card_id: str) -> None:
+        """Save a route as a GPX file at a place the user picks."""
+        r = self.doc.route(card_id)
+        if r is None:
+            return
+        # What no file name can have on one of the systems
+        name = re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", r.title).strip(" .")
+        name = name[:100] or i18n.gettext("route")
+        filepath = await asyncio.wrap_future(self.app.show_save_dialog(
+            filename=f"{name}.gpx",
+            filters=(
+                (i18n.gettext("GPX files"), "*.gpx"),
+                (i18n.gettext("All files"), "*.*"),
+            )
+        ))
+        if not filepath:
+            return
+        try:
+            text = await asyncio.to_thread(route.make_gpx, r)
+            await asyncio.to_thread(
+                pathlib.Path(filepath).write_text, text, encoding="utf-8"
+            )
+        except OSError as e:
+            logger.exception(f'Failed to export to "{filepath}"')
+            self.ui.notify(
+                str(e) or type(e).__name__,
+                intent="error", title=i18n.gettext("Could not export route")
+            )
+            return
+        logger.info(f"exported {filepath!r}")
 
     async def start_drawing(self, card_id: str | None = None) -> None:
         """Let the user draw a new route, or extend one from its end."""

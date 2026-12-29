@@ -91,11 +91,13 @@ describe("drawing a route", () => {
     expect(dispatch).toHaveBeenCalledTimes(2);
   });
 
-  it("extends the selected route", async () => {
+  it("extends and exports the selected route", async () => {
     const user = userEvent.setup();
     mount();
     add_route("r1", "Day 1");
     await user.click(screen.getByRole("button", { name: "Day 1" }));
+    await user.click(button("route_row.export"));
+    expect(dispatch).toHaveBeenLastCalledWith("export_route", "r1");
     await user.click(button("route_row.extend"));
     expect(dispatch).toHaveBeenLastCalledWith("start_drawing", "r1");
 
@@ -107,12 +109,13 @@ describe("drawing a route", () => {
     expect(screen.queryByDisplayValue("Day 1")).not.toBeInTheDocument();
   });
 
-  it("does not extend a route without a line", async () => {
+  it("offers neither for a route without a line", async () => {
     const user = userEvent.setup();
     mount();
     act_bridge(() => window.doc!.add_route_card("r1", "Day", "", [], null));
     await user.click(screen.getByRole("button", { name: "Day" }));
     expect(screen.queryByText(t("route_row.extend"))).not.toBeInTheDocument();
+    expect(screen.queryByText(t("route_row.export"))).not.toBeInTheDocument();
   });
 
   it("shows how far the line is and what comes next", async () => {

@@ -133,6 +133,7 @@
     "elevation_hint": "Net {{net}} over {{vertical}} of vertical\nLowest {{min}}, highest {{max}}, average {{mean}}",
     "loading": "Loading route details...",
     "extend": "Extend",
+    "export": "Export GPX",
     "delete": "Delete route",
     "delete_confirm_title": "Delete route?",
     "delete_confirm_text": "This removes the route and its notes from the trip.",

@@ -949,6 +949,14 @@ export function Doc(props: {
             >
               {t("route_row.extend")}
             </Button>
+            <Button
+              appearance="subtle"
+              size="small"
+              icon={icon("export", 16)}
+              onClick={() => api.export_route(card.id)}
+            >
+              {t("route_row.export")}
+            </Button>
           </>
         )}
       </>
