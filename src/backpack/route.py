@@ -4,9 +4,11 @@ from dataclasses import dataclass
 from typing import Iterable, Sequence
 
 import gpxpy
+import gpxpy.gpx
 from geopy.distance import geodesic
 
 from backpack import model
+from backpack.app_info import APP_NAME
 from backpack.poi_tiles import M_PER_DEG_LAT
 
 
@@ -112,6 +114,18 @@ def parse_gpx(text: str) -> GpxRoute:
     name = gpx.name or gpx.tracks[0].name or ""
     description = gpx.description or gpx.tracks[0].description or ""
     return GpxRoute(name.strip(), description.strip(), make_track(places))
+
+
+def make_gpx(r: model.RouteData) -> str:
+    """Write a route as a GPX file that parse_gpx() reads back the same."""
+    track = gpxpy.gpx.GPXTrack(r.title or None, r.notes or None)
+    track.segments.append(gpxpy.gpx.GPXTrackSegment([
+        gpxpy.gpx.GPXTrackPoint(p.lat, p.long, p.elev_m) for p in r.track
+    ]))
+    gpx = gpxpy.gpx.GPX()
+    gpx.creator = APP_NAME
+    gpx.tracks.append(track)
+    return gpx.to_xml()
 
 
 def make_track(
