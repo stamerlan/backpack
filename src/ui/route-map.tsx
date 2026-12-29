@@ -9,6 +9,7 @@
  *   - markers: The markers of the user to draw.
  *   - opened: The point or marker whose details are open, if any. Its marker is
  *     filled.
+ *   - toolbar: What to show over the map at its top edge, if anything.
  *   - filter: The button that filters the points, shown with the others.
  *   - children: The details to show next to that marker, if they go there.
  *   - ref: Receives the handle that moves the hover dot.
@@ -477,6 +478,7 @@ export function RouteMap(props: {
   pois: MapPoi[];
   markers: MarkerView[];
   opened: MapPlace | undefined;
+  toolbar?: ReactNode;
   on_select: (id: string) => void;
   on_hover: (index: number | null) => void;
   on_open: (key: string | null) => void;
@@ -665,13 +667,18 @@ export function RouteMap(props: {
   return (
     <>
       <div ref={host} className="route-map" />
-      {ctl !== null && tiles_failed && createPortal(
-        <MessageBar intent="warning">
-          <MessageBarBody>{t("route_map.tiles_failed")}</MessageBarBody>
-          <MessageBarActions>
-            <Button onClick={retry_tiles}>{t("route_map.retry")}</Button>
-          </MessageBarActions>
-        </MessageBar>,
+      {ctl !== null && createPortal(
+        <>
+          {props.toolbar}
+          {tiles_failed && (
+            <MessageBar intent="warning">
+              <MessageBarBody>{t("route_map.tiles_failed")}</MessageBarBody>
+              <MessageBarActions>
+                <Button onClick={retry_tiles}>{t("route_map.retry")}</Button>
+              </MessageBarActions>
+            </MessageBar>
+          )}
+        </>,
         ctl.message,
       )}
       {ctl !== null && createPortal(props.filter, ctl.filter)}

@@ -1,0 +1,109 @@
+/* Drawing a route: its controls. */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { FluentProvider, webLightTheme } from "@fluentui/react-components";
+import { Doc, type Layout } from "../../src/ui/doc";
+import type { Drawing } from "../../src/ui/draw-bar";
+import type { TrackPoint } from "../../src/ui/route-map";
+import type { RouteStats } from "../../src/ui/route-row";
+import { act_bridge, t } from "./test-utils";
+
+vi.hoisted(() => {
+  Object.assign(SVGSVGElement.prototype, { createSVGRect: () => {} });
+});
+
+/* jsdom has no canvas to draw it on. */
+vi.mock("../../src/ui/route-profile", () => ({ RouteProfile: () => null }));
+
+const track: TrackPoint[] = [53, 53.1].map((lat) => ({
+  lat, long: 18, elev_m: 0, slope: 0, dist_m: 0, dur_s: 0,
+}));
+const stats: RouteStats = {
+  dist_m: 7700, dur_s: 3600, ascent_m: 10, descent_m: 10, vertical_m: 20,
+  elev_min_m: 0, elev_max_m: 10, elev_net_m: 0, elev_mean_m: 5,
+};
+const start: Drawing = {
+  track: [], stats: null, points: [], pending: [],
+  rejected: null, failed: false, can_finish: false,
+};
+const line: Drawing = {
+  ...start, track, stats, points: track, can_finish: true,
+};
+
+describe("drawing a route", () => {
+  const dispatch = vi.spyOn(window.pywebview!.api, "dispatch");
+  const on_show_panel = vi.fn();
+  let lay_out: () => void = () => {};
+  const button = (key: string): HTMLElement =>
+    screen.getByRole("button", { name: t(key) });
+
+  beforeEach(() => {
+    dispatch.mockClear();
+    on_show_panel.mockClear();
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private readonly notify: () => void) {}
+      observe(el: Element) {
+        if (el.classList.contains("route-map"))
+          lay_out = this.notify;
+      }
+      unobserve() {}
+      disconnect() {}
+    });
+  });
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function mount(layout: Layout = "side", panel_open = true) {
+    const view = render(
+      <FluentProvider theme={webLightTheme}>
+        <Doc
+          layout={layout}
+          panel_open={panel_open}
+          on_title_change={() => {}}
+          on_show_panel={on_show_panel}
+        />
+      </FluentProvider>,
+    );
+    act(() => lay_out());
+    return view;
+  }
+
+  function draw(drawing: Drawing | null): void {
+    act_bridge(() => window.doc!.set_drawing(drawing));
+  }
+
+  it("shows how far the line is and what comes next", async () => {
+    const user = userEvent.setup();
+    mount();
+    draw(start);
+    expect(screen.getByText(t("draw.pick_start"))).toBeInTheDocument();
+    expect(button("draw.undo")).toBeDisabled();
+    expect(button("draw.done")).toBeDisabled();
+    draw(line);
+    expect(screen.getByText(t("draw.pick_next"))).toBeInTheDocument();
+    await user.click(button("draw.undo"));
+    await user.click(button("draw.done"));
+    await user.click(button("dialog.cancel"));
+    expect(dispatch.mock.calls.map(([name]) => name))
+      .toEqual(["undo", "finish_drawing", "cancel_drawing"]);
+  });
+
+  it("offers a way on when a point has no trail or did not load", async () => {
+    const user = userEvent.setup();
+    mount();
+    const rejected = { lat: 1, long: 2 };
+    draw({ ...line, rejected });
+    expect(screen.getByRole("alert")).toHaveTextContent(t("draw.no_trail"));
+    await user.click(button("draw.go_straight"));
+    expect(dispatch).toHaveBeenLastCalledWith(
+      "add_drawing_point", rejected, true,
+    );
+    draw({ ...line, pending: [rejected], failed: true, can_finish: false });
+    expect(screen.getByRole("alert")).toHaveTextContent(t("draw.failed"));
+    await user.click(button("draw.retry"));
+    expect(dispatch).toHaveBeenLastCalledWith("retry_drawing");
+  });
+});

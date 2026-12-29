@@ -1,0 +1,105 @@
+.draw-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase300);
+}
+
+.draw-bar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.draw-bar-modes {
+  display: flex;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+}
+
+.draw-bar-modes label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--borderRadiusMedium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.draw-bar-modes label:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.draw-bar-modes label.checked {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+}
+
+.draw-bar-modes label:focus-within {
+  outline: 2px solid var(--colorStrokeFocus2);
+}
+
+/* Lies under the text, which stands for it. */
+.draw-bar-modes input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.draw-bar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.draw-bar-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  color: var(--colorNeutralForeground2);
+}
+
+.draw-bar-note.warning {
+  color: var(--colorNeutralForeground1);
+}
+
+/* Over the map it needs a box of its own to be readable. */
+.route-map-message .draw-bar-controls,
+.route-map-message .draw-bar-note {
+  padding: 6px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  box-shadow: var(--shadow8);
+}
+
+.route-map-message .draw-bar-note {
+  padding: 4px 10px;
+}
+
+.route-map-message .draw-bar-note.warning {
+  padding: 4px 6px 4px 10px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorStatusWarningBackground1);
+}
+
+@media (pointer: coarse) {
+  .draw-bar-modes label,
+  .draw-bar-actions button,
+  .draw-bar-note button {
+    min-height: 44px;
+  }
+
+  .draw-bar-actions button:first-child {
+    min-width: 44px;
+  }
+}

@@ -28,6 +28,8 @@
  *   - opened_key: Key of the point of interest or id of the marker whose
  *     details are open, or null. They are over the map, or in the sheet in the
  *     single layout.
+ *   - drawing: The route being drawn, null while there is none.
+ *   - straight: Whether its next points are connected by straight lines.
  *   - editing: Set while the form is open for the marker, which can be moved
  *     then. Holds what the marker was before, or null if it is new.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
@@ -82,6 +84,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { AlternativeMenu } from "./alternative-menu";
 import api from "./api";
+import { DrawBar, type Drawing } from "./draw-bar";
 import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
@@ -160,6 +163,8 @@ export interface DocApi {
   set_route_track(
     id: string, track: TrackPoint[], stats: RouteStats | null,
   ): void;
+  /* Show the route being drawn, null once that is over. */
+  set_drawing(drawing: Drawing | null): void;
   /* Toggle the route's spinner. The backend turns it on while it loads
    * route details in the background (points of interest) and off once
    * loading finishes.
@@ -415,6 +420,8 @@ export function Doc(props: {
   const [markers, set_markers] = useState<Marker[]>([]);
   const [passes, set_passes] = useState<Record<string, MarkerPass[]>>({});
   const [opened_key, set_opened_key] = useState<string | null>(null);
+  const [drawing, set_drawing] = useState<Drawing | null>(null);
+  const [straight, set_straight] = useState(false);
   const [editing, set_editing] =
     useState<{ before: Marker | null } | null>(null);
   const map = useRef<RouteMapApi>(null);
@@ -434,6 +441,7 @@ export function Doc(props: {
       set_passes({});
       set_opened_key(null);
       set_editing(null);
+      set_drawing(null);
     },
     add_trip_card(id, title, notes) {
       set_cards((all) => [...all, { id, kind: "trip", title, notes }]);
@@ -483,6 +491,7 @@ export function Doc(props: {
           ? all : { ...all, [id]: { ...track, points } };
       });
     },
+    set_drawing,
     set_route_loading(id, loading) {
       set_cards((all) => all.map((card) =>
         card.id === id && card.kind === "route"
@@ -705,6 +714,10 @@ export function Doc(props: {
     set_opened_key(id);
     set_editing({ before: null });
   }
+
+  const draw_bar = drawing && (
+    <DrawBar drawing={drawing} straight={straight} on_mode={set_straight} />
+  );
 
   /* Kept between renders, since the map redraws the markers for a new one. */
   const on_move = useMemo(() =>
@@ -999,6 +1012,7 @@ export function Doc(props: {
         pois={pois}
         markers={shown_markers}
         opened={poi ?? marker_place}
+        toolbar={draw_bar}
         ref={map}
         on_select={set_selected}
         on_hover={hover_profile}

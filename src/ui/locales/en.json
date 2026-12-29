@@ -146,6 +146,20 @@
     "elevation": "Elevation",
     "slope": "Slope"
   },
+  "draw": {
+    "label": "Route being drawn",
+    "mode": "How to connect the points",
+    "trails": "Follow trails",
+    "straight": "Straight line",
+    "undo": "Undo last point",
+    "done": "Done",
+    "pick_start": "Pick the start on the map",
+    "pick_next": "Pick where to go next",
+    "no_trail": "No trail leads to that point.",
+    "go_straight": "Draw a straight line",
+    "failed": "Could not load this part. Check your internet connection.",
+    "retry": "Retry"
+  },
   "route_map": {
     "fit": "Show the whole trip",
     "tiles_failed": "Could not load the map. Check your internet connection or try another base map.",

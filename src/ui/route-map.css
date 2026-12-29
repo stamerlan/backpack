@@ -91,9 +91,14 @@
   width: fit-content;
   max-width: calc(100% - 84px);
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: auto;
+}
+.route-map-message .fui-MessageBar {
   border-radius: var(--borderRadiusMedium);
   box-shadow: var(--shadow8);
-  cursor: auto;
 }
 /* The box keeps the bar readable over any base map. */
 .route-map .route-map-scale {
