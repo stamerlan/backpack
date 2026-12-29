@@ -85,6 +85,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { AlternativeMenu } from "./alternative-menu";
 import api from "./api";
 import { DrawBar, type Drawing } from "./draw-bar";
+import { DrawRow } from "./draw-row";
 import { EmptyTrip } from "./empty-trip";
 import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
@@ -601,6 +602,7 @@ export function Doc(props: {
     window.addEventListener("focusin", on_focus);
     return () => window.removeEventListener("focusin", on_focus);
   }, []);
+  const is_drawing = drawing !== null;
 
   /* The map keeps this between renders too. */
   const open_details = useCallback((key: string | null): void => {
@@ -726,6 +728,16 @@ export function Doc(props: {
   const draw_bar = drawing && (
     <DrawBar drawing={drawing} straight={straight} on_mode={set_straight} />
   );
+
+  function draw_row(): ReactNode {
+    return (
+      <DrawRow
+        color={drawing_color}
+        drawing={drawing!}
+        on_hover={(point) => map.current?.set_hover(point)}
+      />
+    );
+  }
 
   /* Kept between renders, since the map redraws the markers for a new one. */
   const on_move = useMemo(() =>
@@ -971,7 +983,7 @@ export function Doc(props: {
               </SortableItem>
             ))}
           </SortableList>
-          {routes.length === 0 ? <EmptyTrip /> : (
+          {is_drawing ? draw_row() : routes.length === 0 ? <EmptyTrip /> : (
             <Button
               className={styles.add_route}
               onClick={() => { void api.add_route(); }}

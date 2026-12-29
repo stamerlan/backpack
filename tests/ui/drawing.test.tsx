@@ -1,10 +1,11 @@
-/* Drawing a route: its controls. */
+/* Drawing a route: its controls and its row in the panel. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { Doc, type Layout } from "../../src/ui/doc";
 import type { Drawing } from "../../src/ui/draw-bar";
+import { dist_str } from "../../src/ui/i18n";
 import type { TrackPoint } from "../../src/ui/route-map";
 import type { RouteStats } from "../../src/ui/route-row";
 import { act_bridge, t } from "./test-utils";
@@ -80,10 +81,12 @@ describe("drawing a route", () => {
     mount();
     draw(start);
     expect(screen.getByText(t("draw.pick_start"))).toBeInTheDocument();
+    expect(screen.getByText(t("draw.profile_later"))).toBeInTheDocument();
     expect(button("draw.undo")).toBeDisabled();
     expect(button("draw.done")).toBeDisabled();
     draw(line);
     expect(screen.getByText(t("draw.pick_next"))).toBeInTheDocument();
+    expect(screen.getByText(dist_str(stats.dist_m))).toBeInTheDocument();
     await user.click(button("draw.undo"));
     await user.click(button("draw.done"));
     await user.click(button("dialog.cancel"));
