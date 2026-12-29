@@ -72,6 +72,8 @@ class Backpack:
             "remove_recent": self.remove_recent,
             "set_theme": self.set_theme,
             "set_locale": self.set_locale,
+            "undo": self.undo,
+            "redo": self.redo,
             "set_trip_info": self.set_trip_info,
             "set_hidden_poi": self.set_hidden_poi,
             "set_marker": self.set_marker,
@@ -649,6 +651,13 @@ class Backpack:
         """
         self._ai.stop(chat_id)
 
+    async def undo(self) -> None:
+        """Take back the last edit."""
+        self.doc.undo(self)
+
+    async def redo(self) -> None:
+        self.doc.redo(self)
+
     async def set_trip_info(self, card_id: str, title: str, notes: str) -> None:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.SetDocInfo(title=title, notes=notes))
@@ -824,6 +833,8 @@ class Backpack:
             if r is not None:
                 self._push_route_track(r)
                 self._push_marker_passes(self.doc.markers())
+        elif isinstance(change, model.RestoreTrip):
+            self._show_restored(change.before)
         elif isinstance(change, model.SetMarker):
             self._push_marker_passes([change.marker])
         elif isinstance(change, model.SetDocInfo):
@@ -862,3 +873,31 @@ class Backpack:
             pass  # already streamed to the UI while running
         elif isinstance(change, model.RemoveChatTurn):
             self.ui.assist.del_turn(change.chat_id, change.turn_id)
+
+    def _show_restored(self, before: model.Trip) -> None:
+        """Show the trip after an undo or redo, given how it was until then.
+
+        Tracks are long, so only what differs of the routes is sent.
+        """
+        old = {r.id: r for r in before.routes}
+        routes = self.doc.routes()
+        for route_id in old.keys() - set(self.doc.route_ids()):
+            self.poi = {
+                rid: p for rid, p in self.poi.items() if rid != route_id
+            }
+            self.ui.remove_card(route_id)
+        for r in routes:
+            was = old.get(r.id)
+            if was is None:
+                self._add_route_card(r)
+                continue
+            if (r.title, r.notes) != (was.title, was.notes):
+                self.ui.set_route_card(r.id, r.title, r.notes)
+            if r.hidden != was.hidden:
+                self.ui.set_route_hidden(r.id, r.hidden)
+            if r.track is not was.track:
+                self._push_route_track(r)
+        self.ui.set_trip_card(self.doc.title, self.doc.notes)
+        self.ui.set_choices(routes, self.doc.choice_titles)
+        self.ui.set_markers(self.doc.markers())
+        self._push_marker_passes(self.doc.markers())

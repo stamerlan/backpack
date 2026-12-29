@@ -1,6 +1,13 @@
-"""Tests for undo and redo."""
+"""Tests for undo and redo: the steps, and what the frontend gets."""
+import asyncio
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, patch
+
 import pytest
 
+from backpack.core import Backpack
 from backpack.model import (
     AddChat, AddRoute, ChatData, Document, Marker, MoveRoute, PickRoutes,
     RemoveMarker, RemoveRoute, RouteData, SetAlternative, SetChoiceTitle,
@@ -8,6 +15,9 @@ from backpack.model import (
     SetRouteTrack, TrackPoint,
 )
 from backpack.model.change import Change
+from backpack.storage import Storage
+
+from .test_import_routes import GPX, Host
 
 
 def make_doc() -> Document:
@@ -118,3 +128,80 @@ def test_a_marker_canceled_before_it_was_done_leaves_no_step() -> None:
     edit(doc, SetMarker(Marker("n", 1, 1, name="Camp")), step="n")
     edit(doc, RemoveMarker("n"), step="n")
     assert not doc.can_undo
+
+
+def play(
+    path: Path, steps: Callable[[Backpack, Host], Awaitable[None]],
+) -> Any:
+    """Run the steps, and return the mock that loads route details."""
+    host = Host(path)
+    app = Backpack(host, Storage(path, path))
+
+    async def run() -> Any:
+        app.doc.subscribe(app.on_change)
+        with patch.object(app, "load_route_details", AsyncMock()) as load:
+            await steps(app, host)
+            return load
+
+    try:
+        return asyncio.run(run())
+    finally:
+        app.teardown()
+
+
+def files(*names: str) -> tuple[list[dict[str, str]]]:
+    return ([
+        {"name": f"{name}.gpx", "text": GPX.format(name="")} for name in names
+    ],)
+
+
+def test_a_deleted_route_comes_back_to_its_place(tmp_path: Path) -> None:
+    async def steps(app: Backpack, host: Host) -> None:
+        await app.dispatch("import_routes", files("one", "two", "three"))
+        one, two, three = app.doc.route_ids()
+        await app.dispatch("set_alternative", (two, one))
+        await app.dispatch("remove_route", (one,))
+        host.calls.clear()
+        await app.dispatch("undo", ())
+        calls = dict(host.calls)
+        assert calls["doc.add_route_card"][0] == one
+        routes, _ = calls["doc.set_choices"]
+        assert [r["id"] for r in routes] == [one, two, three]
+        assert routes[0]["choice"] == routes[1]["choice"] is not None
+        # Those that did not change are not sent again
+        added = [f for f, _ in host.calls if f == "doc.add_route_card"]
+        assert len(added) == 1 and "doc.set_route_track" not in calls
+        assert app.doc.has_edits
+
+    load = play(tmp_path, steps)
+    assert load.call_count == 4     # its points of interest load again
+
+
+def test_the_frontend_gets_what_an_undo_changes(tmp_path: Path) -> None:
+    async def steps(app: Backpack, host: Host) -> None:
+        await app.dispatch("import_routes", files("one"))
+        [route] = app.doc.routes()
+        with app.doc.edit(app) as ed:
+            ed.apply(SetRouteTrack(route.id, route.track[:1]))
+            ed.apply(SetRouteInfo(route.id, title="Lake"))
+            ed.apply(SetRouteHidden(route.id, True))
+            ed.apply(SetDocInfo(title="Alps"))
+            ed.apply(SetMarker(Marker("m", 48, 24.05)))
+        host.calls.clear()
+        await app.dispatch("undo", ())
+        calls = dict(host.calls)
+        assert calls["doc.set_route_track"][:2] == (
+            route.id, list(route.track)
+        )
+        assert calls["doc.set_route_card"] == (route.id, "one", "")
+        assert calls["doc.set_route_hidden"] == (route.id, False)
+        assert calls["doc.set_trip_card"] == ("", "")
+        assert calls["doc.set_markers"] == ([],)
+        await app.dispatch("undo", ())
+        assert host.calls[-1][0] != "doc.add_route_card"
+        assert ("doc.remove_card", (route.id,)) in host.calls
+        await app.dispatch("redo", ())
+        await app.dispatch("redo", ())
+        assert dict(host.calls)["doc.set_marker_passes"][0] == "m"
+
+    play(tmp_path, steps)
