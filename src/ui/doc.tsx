@@ -629,7 +629,30 @@ export function Doc(props: {
     window.addEventListener("focusin", on_focus);
     return () => window.removeEventListener("focusin", on_focus);
   }, []);
+
+  /* A key that closes a menu or a dialog is taken already, and Enter on a
+   * button or in a field is for that.
+   */
   const is_drawing = drawing !== null;
+  useEffect(() => {
+    if (!is_drawing)
+      return;
+    const on_keydown = (event: KeyboardEvent): void => {
+      const target = event.target as Element;
+      if (event.defaultPrevented
+        || target.closest?.("[role=dialog], [role=menu]"))
+        return;
+      if (event.key === "Escape") {
+        api.cancel_drawing();
+      } else if (event.key === "Enter" && !target.closest?.(
+        "button, a, textarea, input:not([type=radio])",
+      )) {
+        api.finish_drawing();
+      }
+    };
+    window.addEventListener("keydown", on_keydown);
+    return () => window.removeEventListener("keydown", on_keydown);
+  }, [is_drawing]);
 
   /* The map keeps this between renders too. */
   const open_details = useCallback((key: string | null): void => {

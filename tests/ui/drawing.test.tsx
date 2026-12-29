@@ -1,6 +1,6 @@
 /* Drawing a route: how it starts, its controls and what comes after it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { Doc, type Layout } from "../../src/ui/doc";
@@ -135,6 +135,18 @@ describe("drawing a route", () => {
       .not.toBeInTheDocument();
     draw(null);
     expect(other.closest("[inert]")).toBeNull();
+  });
+
+  it("listens to Enter and Escape unless a control has them", async () => {
+    mount();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    draw(line);
+    fireEvent.keyDown(button("draw.undo"), { key: "Enter" });
+    fireEvent.keyDown(screen.getAllByRole("radio")[0]!, { key: "Enter" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await vi.waitFor(() =>
+      expect(dispatch.mock.calls.map(([name]) => name))
+        .toEqual(["finish_drawing", "cancel_drawing"]));
   });
 
   it("opens the new route with its title ready to type", () => {
