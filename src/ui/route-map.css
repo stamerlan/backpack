@@ -105,6 +105,12 @@
 .route-map .drawing-failed {
   stroke-dasharray: 4 4;
 }
+/* A finger leaves no pointer behind. */
+@media (hover: none) {
+  .route-map .drawing-aim {
+    display: none;
+  }
+}
 
 /* Next to the buttons, over the routes and the details of a point. */
 .route-map .route-map-message {

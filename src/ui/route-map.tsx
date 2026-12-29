@@ -30,6 +30,7 @@
  *   - ctl: The Leaflet handles, null until the host has a size.
  *   - card: The element Leaflet places on the map, which the details are
  *     rendered into.
+ *   - pointer: Where the mouse was last over the map while drawing.
  *   - tiles_failed: Whether the message about missing tiles is shown.
  *   - menu: The place the user right-clicked or held a finger on, null while
  *     its menu is closed.
@@ -473,11 +474,12 @@ function paint(
 }
 
 /* Draws the route being drawn, its points, and a dotted line on to those it
- * does not go through yet.
+ * does not go through yet. Returns the call that takes the dotted line to
+ * where the next point would be, null to leave it out.
  */
 function draw_drawing(
   ctl: MapCtl, drawing: Drawing, color: string,
-): void {
+): (at: Coord | null) => void {
   const { track, points, pending } = drawing;
   const add = (layer: leaflet.Path): void => { layer.addTo(ctl.drawing); };
   const base = { pane: "drawing", interactive: false };
@@ -494,6 +496,8 @@ function draw_drawing(
   }));
   const ends = [...points.slice(-1), ...pending].map(to_coords);
   add(leaflet.polyline(ends, dotted));
+  const aim = leaflet.polyline([], { ...dotted, className: "drawing-aim" });
+  add(aim);
   for (const point of points)
     add(leaflet.circleMarker(to_coords(point), {
       ...base, radius: HOVER_RADIUS, weight: 3, color,
@@ -505,6 +509,13 @@ function draw_drawing(
       fillColor: "#fff", fillOpacity: 1,
       className: drawing.failed ? "drawing-failed" : "drawing-pending",
     }));
+
+  const end = ends.at(-1);
+  return (at) => {
+    aim.setLatLngs(
+      at === null || end === undefined ? [] : [end, to_coords(at)],
+    );
+  };
 }
 
 function put_hover(ctl: MapCtl, point: Coord | null): void {
@@ -544,6 +555,7 @@ export function RouteMap(props: {
   const is_drawing = drawing !== null;
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
+  const pointer = useRef<Coord | null>(null);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
   const [card] = useState(() => {
     const el = document.createElement("div");
@@ -622,8 +634,21 @@ export function RouteMap(props: {
   useEffect(() => {
     if (ctl === null || drawing === null)
       return;
-    draw_drawing(ctl, drawing, drawing_color);
-    return () => { ctl.drawing.clearLayers(); };
+    const aim = draw_drawing(ctl, drawing, drawing_color);
+    aim(pointer.current);
+    const follow = ({ latlng }: leaflet.LeafletMouseEvent): void => {
+      pointer.current = { lat: latlng.lat, long: latlng.lng };
+      aim(pointer.current);
+    };
+    const leave = (): void => {
+      pointer.current = null;
+      aim(null);
+    };
+    ctl.map.on("mousemove", follow).on("mouseout", leave);
+    return () => {
+      ctl.map.off("mousemove", follow).off("mouseout", leave);
+      ctl.drawing.clearLayers();
+    };
   }, [ctl, drawing, drawing_color]);
 
   /* The style of this class lets clicks through to the map wherever they are.
