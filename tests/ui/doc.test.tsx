@@ -944,7 +944,7 @@ describe("document view", () => {
     })).toBeInTheDocument();
   });
 
-  it("takes a new line and visibility for a route", async () => {
+  it("takes a new line, title and visibility for a route", async () => {
     mount_host();
     act_bridge(() => {
       window.doc!.add_route_card("route-1", "Day", "", [], sample_stats);

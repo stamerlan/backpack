@@ -171,6 +171,9 @@ export interface DocApi {
   set_route_poi(id: string, pois: Poi[]): void;
   /* Set which groups of points of interest the map does not show. */
   set_hidden_poi(groups: string[]): void;
+  /* Set the markers, which closes the form of one: it would go on from what the
+   * marker was before.
+   */
   set_markers(markers: Marker[]): void;
   /* Set where the routes pass a marker, which may be gone by then. */
   set_marker_passes(id: string, passes: MarkerPass[]): void;
@@ -494,7 +497,10 @@ export function Doc(props: {
       });
     },
     set_hidden_poi,
-    set_markers,
+    set_markers(all) {
+      set_markers(all);
+      set_editing(null);
+    },
     set_marker_passes(id, places) {
       set_passes((all) => ({ ...all, [id]: places }));
     },

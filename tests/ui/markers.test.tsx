@@ -217,6 +217,14 @@ describe("markers", () => {
     enable.mockRestore();
   });
 
+  it("closes the form when an undo changes the markers", async () => {
+    mount("side", lunch);
+    await edit_lunch();
+    act_bridge(() => window.doc!.set_markers([{ ...lunch, name: "Dinner" }]));
+    expect(screen.queryByLabelText(t("marker.name"))).not.toBeInTheDocument();
+    expect(screen.getByText(t("marker.edit"))).toBeInTheDocument();
+  });
+
   it("deletes one only after a confirmation", async () => {
     mount("side", lunch);
     fireEvent.click(on_map("Lunch")!);
