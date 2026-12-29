@@ -64,6 +64,7 @@ function map_view(
       opened={pois.find((poi) => poi.key === props.opened)}
       drawing={props.drawing ?? null}
       drawing_color="#00ff00"
+      on_start={() => {}}
       on_draw={on_draw}
       on_select={on_select}
       on_hover={on_hover}

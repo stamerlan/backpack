@@ -149,6 +149,7 @@
   "draw": {
     "label": "Route being drawn",
     "start": "Draw route",
+    "start_here": "Start a route here",
     "new_route": "New route",
     "profile_later": "The elevation profile shows from the second point on.",
     "mode": "How to connect the points",

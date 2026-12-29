@@ -1065,6 +1065,10 @@ export function Doc(props: {
         on_hover={hover_profile}
         on_open={open_details}
         on_add={add_marker}
+        on_start={(at) => {
+          start_drawing();
+          api.add_drawing_point(at, false);
+        }}
         on_draw={add_point}
         on_move={on_move}
         filter={<PoiFilter hidden={hidden_poi} on_change={change_hidden} />}

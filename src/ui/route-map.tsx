@@ -22,6 +22,7 @@
  *   - on_open: Reports the key of the point or marker that was clicked, null to
  *     close the details.
  *   - on_add: Reports the place where the user wants a new marker.
+ *   - on_start: Reports the place where the user wants to start a new route.
  *   - on_draw: Reports the place of a new point of the route being drawn.
  *   - on_move: Reports the place the opened marker was dragged to. Null while
  *     it stays where it is.
@@ -545,6 +546,7 @@ export function RouteMap(props: {
   on_hover: (index: number | null) => void;
   on_open: (key: string | null) => void;
   on_add: (at: Coord) => void;
+  on_start: (at: Coord) => void;
   on_draw: (at: Coord) => void;
   on_move: ((at: Coord) => void) | null;
   filter?: ReactNode;
@@ -811,6 +813,13 @@ export function RouteMap(props: {
                 onClick={() => props.on_add({ lat: menu.lat, long: menu.long })}
               >
                 {t("marker.add_here")}
+              </MenuItem>
+              <MenuItem
+                icon={icon("draw")}
+                onClick={() =>
+                  props.on_start({ lat: menu.lat, long: menu.long })}
+              >
+                {t("draw.start_here")}
               </MenuItem>
             </MenuList>
           </MenuPopover>
