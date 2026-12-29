@@ -254,8 +254,6 @@ class Backpack:
             with doc.edit(self.frontend) as ed:
                 ed.apply(model.AddChat(chat))
             self.ui.assist.set_active_chat(chat.id)
-        for r in doc.routes():
-            self.add_task(self.load_route_details(r.id, r.track))
         doc.mark_saved()
         self._add_recent_item(filepath, doc)
         self._push_doc_state()
@@ -272,11 +270,7 @@ class Backpack:
         self.ui.add_trip_card(f"trip-{uuid4().hex}", doc.title, doc.notes)
         self.ui.set_hidden_poi(doc.hidden_poi)
         for r in doc.routes():
-            self.ui.add_route_card(
-                r.id, r.title, r.notes, r.track,
-                route.RouteStats.from_track(r.track) if r.track else None,
-                r.hidden,
-            )
+            self._add_route_card(r)
         self.ui.set_choices(doc.routes(), doc.choice_titles)
         self.ui.set_markers(doc.markers())
         self._push_marker_passes(doc.markers())
@@ -393,6 +387,15 @@ class Backpack:
         label = trip or name or i18n.gettext("Untitled trip")
         prefix = "* " if dirty else ""
         self.app.set_title(f"{prefix}{label} - Backpack")
+
+    def _add_route_card(self, r: model.RouteData) -> None:
+        """Show a route and start to load what is along it."""
+        self.ui.add_route_card(
+            r.id, r.title, r.notes, r.track,
+            route.RouteStats.from_track(r.track) if r.track else None,
+            r.hidden,
+        )
+        self.add_task(self.load_route_details(r.id, r.track))
 
     def _push_marker_passes(self, markers: Iterable[model.Marker]) -> None:
         for m in markers:
@@ -697,7 +700,6 @@ class Backpack:
                     )
                     with self.doc.edit(self) as ed:
                         ed.apply(model.AddRoute(r))
-                    self.add_task(self.load_route_details(r.id, r.track))
                     added += 1
                 except Exception as e:
                     logger.exception(f'Failed to load "{name}"')
@@ -807,15 +809,7 @@ class Backpack:
         # also moves the title, so refresh the app bar and window title here.
         self._push_doc_state()
         if isinstance(change, model.AddRoute):
-            track = change.route.track
-            self.ui.add_route_card(
-                change.route.id,
-                change.route.title,
-                change.route.notes,
-                track,
-                route.RouteStats.from_track(track) if track else None,
-                change.route.hidden,
-            )
+            self._add_route_card(change.route)
             self._push_marker_passes(self.doc.markers())
         elif isinstance(change, model.SetMarker):
             self._push_marker_passes([change.marker])
