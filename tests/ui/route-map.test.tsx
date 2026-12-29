@@ -24,6 +24,7 @@ function point(lat: number, long: number): TrackPoint {
 const tracks: RouteTracks = {
   "route-1": {
     color: "#111111",
+    auto_color: "#111111",
     points: [point(53, 18), point(53.1, 18.1)],
     hidden: false,
     picked: true,
@@ -31,6 +32,7 @@ const tracks: RouteTracks = {
   },
   "route-2": {
     color: "#222222",
+    auto_color: "#222222",
     points: [point(53.1, 18.1), point(53.2, 18)],
     hidden: false,
     picked: true,

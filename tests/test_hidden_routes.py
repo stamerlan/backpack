@@ -84,6 +84,6 @@ def test_a_reopened_trip_hides_the_same_routes(tmp_path: Path) -> None:
     finally:
         app.teardown()
     cards = [args for func, args in host.calls if func == "doc.add_route_card"]
-    assert [(args[0], args[-1]) for args in cards] == [
+    assert [(args[0], args[5]) for args in cards] == [
         ("a", False), ("b", True),
     ]

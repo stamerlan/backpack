@@ -70,6 +70,8 @@ class RouteData:
 
     A hidden route is one the user is not taking, such as an optional side trip.
     The map and the trip total leave it out, whether it is picked or not.
+
+    A route with no color is drawn in one the frontend finds for it.
     """
 
     @staticmethod
@@ -82,6 +84,7 @@ class RouteData:
     choice: str | None = None
     picked: bool = True
     hidden: bool = False
+    color: str | None = None    # "#rrggbb", if the user chose one
 
 
 @dataclass(frozen=True, slots=True)

@@ -11,8 +11,8 @@ from backpack.core import Backpack
 from backpack.model import (
     AddChat, AddRoute, ChatData, Document, Marker, MoveRoute, PickRoutes,
     RemoveMarker, RemoveRoute, RouteData, SetAlternative, SetChoiceTitle,
-    SetDocInfo, SetHiddenPoi, SetMarker, SetRouteHidden, SetRouteInfo,
-    SetRouteTrack, TrackPoint,
+    SetDocInfo, SetHiddenPoi, SetMarker, SetRouteColor, SetRouteHidden,
+    SetRouteInfo, SetRouteTrack, TrackPoint,
 )
 from backpack.model.change import Change
 from backpack.storage import Storage
@@ -50,6 +50,7 @@ def edit(doc: Document, *changes: Change, step: str | None = None) -> None:
     SetRouteInfo("a", title="Lake"),
     SetRouteTrack("a", (TrackPoint(1, 2, 3, 0, 0, 0),)),
     SetRouteHidden("d", False),
+    SetRouteColor("a", "#b3261e"),
     SetAlternative("a", "d"),
     SetAlternative("b", None),
     PickRoutes(("b",)),

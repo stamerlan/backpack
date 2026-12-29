@@ -210,6 +210,12 @@ class UI:
     def set_route_hidden(self, route_id: str, hidden: bool) -> "Future[Any]":
         return self._exec_script("doc.set_route_hidden", (route_id, hidden))
 
+    def set_route_color(
+        self, route_id: str, color: str | None
+    ) -> "Future[Any]":
+        """Draw a route in a color, None for the one it had at first."""
+        return self._exec_script("doc.set_route_color", (route_id, color))
+
     def set_route_track(
         self, route_id: str, track: "Iterable[TrackPoint]",
         stats: "RouteStats | None",
@@ -239,10 +245,10 @@ class UI:
     def add_route_card(
         self, card_id: str, title: str, notes: str,
         track: "Iterable[TrackPoint]", stats: "RouteStats | None",
-        hidden: bool,
+        hidden: bool, color: str | None,
     ) -> "Future[Any]":
         return self._exec_script("doc.add_route_card", (
-            card_id, title, notes, list(track), stats, hidden
+            card_id, title, notes, list(track), stats, hidden, color
         ))
 
     def set_choices(

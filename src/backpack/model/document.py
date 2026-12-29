@@ -53,6 +53,7 @@ class Document:
                 choice=r.get("choice"),
                 picked=r.get("picked", True),
                 hidden=r.get("hidden", False),
+                color=r.get("color"),
             ))
         s.tidy_choices()
         for m in d.get("markers", []):
@@ -104,6 +105,7 @@ class Document:
                     "choice": r.choice,
                     "picked": r.picked,
                     "hidden": r.hidden,
+                    "color": r.color,
                     "track": [asdict(p) for p in r.track],
                 }
                 for r in self._store.routes()
@@ -233,6 +235,7 @@ class Document:
         lead back to where they started leave no step.
         """
         return Editor(self, origin, step)
+
     def end_step(self) -> None:
         """Let the next edit begin a new step in any case."""
         with self._lock:

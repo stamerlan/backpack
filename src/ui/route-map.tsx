@@ -152,6 +152,7 @@ export interface MapPlace extends Coord {
 /* One route as the map draws it. */
 export interface RouteTrack {
   color: string;
+  auto_color: string;   /* what it is drawn in unless the user picks another */
   points: TrackPoint[];
   hidden: boolean;  /* left out of the map and of the trip total */
   picked: boolean;  /* false for an alternative the user does not take */
@@ -689,6 +690,7 @@ export function RouteMap(props: {
       map.off("click", add_point);
     };
   }, [ctl, is_drawing, on_draw]);
+
   /* A route to extend may end out of view. */
   useEffect(() => {
     const end = drawing?.points.at(-1);

@@ -14,7 +14,10 @@ function poi(osm_id: number, osm_tags: Poi["osm_tags"], dist_m = 7000): Poi {
 function tracks(...routes: Poi[][]): RouteTracks {
   return Object.fromEntries(routes.map((pois, index) => [
     `route-${index + 1}`,
-    { color: "#111111", points: [], hidden: false, picked: true, pois },
+    {
+      color: "#111111", auto_color: "#111111", points: [], hidden: false,
+      picked: true, pois,
+    },
   ]));
 }
 

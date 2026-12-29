@@ -94,6 +94,7 @@ class Backpack:
             "finish_drawing": self.finish_drawing,
             "set_route_info": self.set_route_info,
             "set_route_hidden": self.set_route_hidden,
+            "set_route_color": self.set_route_color,
             "remove_route": self.remove_route,
             "move_route": self.move_route,
             "move_alternative": self.move_alternative,
@@ -422,6 +423,7 @@ class Backpack:
             r.id, r.title, r.notes, r.track,
             route.RouteStats.from_track(r.track) if r.track else None,
             r.hidden,
+            r.color,
         )
         self.add_task(self.load_route_details(r.id, r.track))
 
@@ -862,6 +864,7 @@ class Backpack:
                 )
             )
         )))
+
     async def set_route_info(
         self, card_id: str, title: str, notes: str
     ) -> None:
@@ -871,6 +874,10 @@ class Backpack:
     async def set_route_hidden(self, card_id: str, hidden: bool) -> None:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.SetRouteHidden(card_id, hidden))
+
+    async def set_route_color(self, card_id: str, color: str) -> None:
+        with self.doc.edit(self.frontend) as ed:
+            ed.apply(model.SetRouteColor(card_id, color))
 
     async def remove_route(self, card_id: str) -> None:
         with self.doc.edit(self.frontend) as ed:
@@ -1035,6 +1042,8 @@ class Backpack:
                 self.ui.set_route_card(r.id, r.title, r.notes)
             if r.hidden != was.hidden:
                 self.ui.set_route_hidden(r.id, r.hidden)
+            if r.color != was.color:
+                self.ui.set_route_color(r.id, r.color)
             if r.track is not was.track:
                 self._push_route_track(r)
         self.ui.set_trip_card(self.doc.title, self.doc.notes)

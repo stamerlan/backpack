@@ -162,8 +162,11 @@ export interface DocApi {
     track: TrackPoint[],
     stats: RouteStats | null,
     hidden?: boolean,
+    color?: string | null,
   ): void;
   set_route_hidden(id: string, hidden: boolean): void;
+  /* Draw a route in a color, null for the one it had at first. */
+  set_route_color(id: string, color: string | null): void;
   /* Replace the line of a route, which keeps its color. */
   set_route_track(
     id: string, track: TrackPoint[], stats: RouteStats | null,
@@ -471,7 +474,9 @@ export function Doc(props: {
           : card
       ));
     },
-    add_route_card(id, title, notes, track, stats, hidden = false) {
+    add_route_card(
+      id, title, notes, track, stats, hidden = false, color = null,
+    ) {
       set_cards((all) => [
         ...all,
         {
@@ -479,19 +484,30 @@ export function Doc(props: {
           route_loading: false, choice: null,
         },
       ]);
-      set_tracks((all) => ({
-        ...all,
-        [id]: {
-          color: pick_color(all), points: track,
-          hidden, picked: true, pois: [],
-        },
-      }));
+      set_tracks((all) => {
+        const auto_color = pick_color(all);
+        return {
+          ...all,
+          [id]: {
+            color: color ?? auto_color, auto_color, points: track,
+            hidden, picked: true, pois: [],
+          },
+        };
+      });
     },
     set_route_hidden(id, hidden) {
       set_tracks((all) => {
         const track = all[id];
         return track === undefined
           ? all : { ...all, [id]: { ...track, hidden } };
+      });
+    },
+    set_route_color(id, color) {
+      set_tracks((all) => {
+        const track = all[id];
+        return track === undefined ? all : {
+          ...all, [id]: { ...track, color: color ?? track.auto_color },
+        };
       });
     },
     set_route_track(id, points, stats) {
