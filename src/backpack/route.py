@@ -45,7 +45,7 @@ class RouteStats:
     ) -> "RouteStats":
         """Aggregate elevation and effort numbers for one track.
 
-        :param track: Track points, as produced by parse_gpx().
+        :param track: Track points, as produced by make_track().
         :param float gain_threshold_m: Reversal in metres a run of the profile
             must show before it counts as a real climb or drop. Raise it for
             noisy barometric tracks, lower it for smooth DEM sampled ones.
@@ -93,37 +93,44 @@ class GpxRoute:
 def parse_gpx(text: str) -> GpxRoute:
     """Parse a GPX file into a GpxRoute.
 
-    Reads the file's name and description and converts every track point into
-    a model TrackPoint, computing cumulative distance, estimated arrival time
-    and per segment slope along the way. Distance and time are based on that
-    slope, so elevation noise inflates neither; elev_m stays as recorded. The
-    name and description fall back to the first track's when the file carries no
-    metadata level ones.
+    Reads the file's name and description and makes a track of all its track
+    points. The name and description fall back to the first track's when the
+    file carries no metadata level ones.
 
     :raises ValueError: If the file holds no track points.
     """
     gpx = gpxpy.parse(text)
-    gpx_points = [
-        p for trk in gpx.tracks
-          for seg in trk.segments
-          for p in seg.points
+    places = [
+        (p.latitude, p.longitude, p.elevation or 0.0)
+        for trk in gpx.tracks
+        for seg in trk.segments
+        for p in seg.points
     ]
-    if not gpx_points:
+    if not places:
         raise ValueError("No track points")
 
     name = gpx.name or gpx.tracks[0].name or ""
     description = gpx.description or gpx.tracks[0].description or ""
+    return GpxRoute(name.strip(), description.strip(), make_track(places))
 
-    elev_m = [p.elevation or 0.0 for p in gpx_points]
+
+def make_track(
+    places: Sequence[tuple[float, float, float]]
+) -> tuple[model.TrackPoint, ...]:
+    """Make a track of places given as latitude, longitude and elevation.
+
+    Computes cumulative distance, estimated arrival time and per segment slope
+    along the way. Distance and time are based on that slope, so elevation noise
+    inflates neither; elev_m stays as given.
+    """
+    elev_m = [elev for _, _, elev in places]
     run_m = [0.0]   # horizontal distance from the start
-    for a, b in zip(gpx_points, gpx_points[1:]):
-        run_m.append(run_m[-1] + geodesic(
-            (a.latitude, a.longitude), (b.latitude, b.longitude)
-        ).meters)
+    for a, b in zip(places, places[1:]):
+        run_m.append(run_m[-1] + geodesic(a[:2], b[:2]).meters)
 
     track = list[model.TrackPoint]()
     total_dist_m, total_dur_s = 0.0, 0.0
-    for i, p in enumerate(gpx_points):
+    for i, (lat, long, elev) in enumerate(places):
         slope = 0.0
         if i > 0:
             slope = _segment_slope(run_m, elev_m, i)
@@ -132,16 +139,14 @@ def parse_gpx(text: str) -> GpxRoute:
             total_dur_s  += hike_time(d_m, slope * d_m)
 
         track.append(model.TrackPoint(
-            lat=p.latitude,
-            long=p.longitude,
-            elev_m=elev_m[i],
+            lat=lat,
+            long=long,
+            elev_m=elev,
             slope=slope * 100,
             dist_m=total_dist_m,
             dur_s=total_dur_s
         ))
-    return GpxRoute(
-        name=name.strip(), description=description.strip(), track=tuple(track)
-    )
+    return tuple(track)
 
 
 def follow_pick(
