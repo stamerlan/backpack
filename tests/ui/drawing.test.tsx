@@ -1,4 +1,4 @@
-/* Drawing a route: how it starts and its controls. */
+/* Drawing a route: how it starts, its controls and what comes after it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -135,5 +135,14 @@ describe("drawing a route", () => {
       .not.toBeInTheDocument();
     draw(null);
     expect(other.closest("[inert]")).toBeNull();
+  });
+
+  it("opens the new route with its title ready to type", () => {
+    mount();
+    draw(line);
+    add_route("r1", "");
+    act_bridge(() => window.doc!.open_route("r1", true));
+    draw(null);
+    expect(screen.getByPlaceholderText(t("route_row.untitled"))).toHaveFocus();
   });
 });

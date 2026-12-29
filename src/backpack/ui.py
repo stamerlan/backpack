@@ -218,6 +218,10 @@ class UI:
             "doc.set_route_track", (route_id, list(track), stats)
         )
 
+    def open_route(self, route_id: str, rename: bool) -> "Future[Any]":
+        """Select a route, with its title ready to type if rename is set."""
+        return self._exec_script("doc.open_route", (route_id, rename))
+
     def set_drawing(self, drawing: "DrawingState | None") -> "Future[Any]":
         """Show the route being drawn, None once that is over."""
         return self._exec_script("doc.set_drawing", (drawing,))

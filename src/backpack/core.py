@@ -793,6 +793,7 @@ class Backpack:
         r = model.RouteData(track=drawing.track)
         with self.doc.edit(self) as ed:
             ed.apply(model.AddRoute(r))
+        self.ui.open_route(r.id, rename=True)
         self._push_drawing()
 
     def _push_drawing(self) -> None:

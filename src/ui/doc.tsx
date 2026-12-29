@@ -31,6 +31,8 @@
  *   - drawing: The route being drawn, null while there is none. The rest of the
  *     list is out of reach until it is done.
  *   - straight: Whether its next points are connected by straight lines.
+ *   - renaming: Id of a route that was just drawn, until its title has the
+ *     focus.
  *   - editing: Set while the form is open for the marker, which can be moved
  *     then. Holds what the marker was before, or null if it is new.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
@@ -166,6 +168,8 @@ export interface DocApi {
   set_route_track(
     id: string, track: TrackPoint[], stats: RouteStats | null,
   ): void;
+  /* Select a route, with its title ready to type if rename is set. */
+  open_route(id: string, rename: boolean): void;
   /* Show the route being drawn, null once that is over. */
   set_drawing(drawing: Drawing | null): void;
   /* Toggle the route's spinner. The backend turns it on while it loads
@@ -429,6 +433,7 @@ export function Doc(props: {
   const [opened_key, set_opened_key] = useState<string | null>(null);
   const [drawing, set_drawing] = useState<Drawing | null>(null);
   const [straight, set_straight] = useState(false);
+  const [renaming, set_renaming] = useState<string | null>(null);
   const [editing, set_editing] =
     useState<{ before: Marker | null } | null>(null);
   const map = useRef<RouteMapApi>(null);
@@ -449,6 +454,7 @@ export function Doc(props: {
       set_opened_key(null);
       set_editing(null);
       set_drawing(null);
+      set_renaming(null);
     },
     add_trip_card(id, title, notes) {
       set_cards((all) => [...all, { id, kind: "trip", title, notes }]);
@@ -497,6 +503,10 @@ export function Doc(props: {
         return track === undefined
           ? all : { ...all, [id]: { ...track, points } };
       });
+    },
+    open_route(id, rename) {
+      set_selected(id);
+      set_renaming(rename ? id : null);
     },
     set_drawing,
     set_route_loading(id, loading) {
@@ -594,6 +604,17 @@ export function Doc(props: {
     if (selected !== null)
       document.getElementById(selected)?.scrollIntoView({ block: "nearest" });
   }, [selected]);
+
+  /* The field is there once the list is back from drawing. */
+  useEffect(() => {
+    if (renaming === null || drawing !== null)
+      return;
+    document.querySelector<HTMLInputElement>(
+      `[id="${renaming}"] .route-title-field input, ` +
+      ".route-pane .route-title-field input",
+    )?.focus();
+    set_renaming(null);
+  }, [renaming, drawing]);
 
   /* What is typed in a field until the user leaves it is one step to undo. The
    * form of a marker is one in whole.

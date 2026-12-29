@@ -139,6 +139,7 @@ def test_a_drawn_route_joins_the_trip(draw_app: DrawApp) -> None:
     for a, b in zip(drawn.track, drawn.track[1:]):
         assert b.dist_m - a.dist_m <= STEP_M + 0.01
     assert host.drawing is None
+    assert host.last("doc.open_route") == (drawn.id, True)
 
 
 def test_quick_clicks_are_added_in_order(draw_app: DrawApp) -> None:
