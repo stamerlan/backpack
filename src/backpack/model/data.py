@@ -12,6 +12,14 @@ from uuid import uuid4
 
 
 @dataclass(frozen=True, slots=True)
+class Coord:
+    """A place on the map."""
+
+    lat: float
+    long: float
+
+
+@dataclass(frozen=True, slots=True)
 class TrackPoint:
     """A single sampled point along a route track."""
 

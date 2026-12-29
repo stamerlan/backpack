@@ -22,8 +22,10 @@ from backpack.storage.settings import Settings
 from backpack.ui import UI, DialogAction, NotifyAction, RecentItem
 
 lazy from backpack import ai, route
+lazy from backpack.drawing import Drawing
 lazy from backpack.nominatim import Nominatim
 lazy from backpack.route_details import RouteDetails
+lazy from backpack.valhalla import Valhalla
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,7 @@ class Backpack:
         self.poi: dict[str, tuple[model.Poi, ...]] = {}
 
         def mod_import() -> None:
+            import backpack.drawing
             import backpack.route
             import backpack.route_details
             import backpack.nominatim
@@ -51,6 +54,7 @@ class Backpack:
 
         self.doc = model.Document()
         self.filepath: str | None = None
+        self.drawing: Drawing | None = None     # set while the user draws
         self._closed = False
         self._settings_task: asyncio.Task[None] | None = None
         self._tasks: set[asyncio.Task[None]] = set()
@@ -81,6 +85,11 @@ class Backpack:
             "remove_marker": self.remove_marker,
             "add_route": self.add_route,
             "import_routes": self.import_routes,
+            "start_drawing": self.start_drawing,
+            "add_drawing_point": self.add_drawing_point,
+            "retry_drawing": self.retry_drawing,
+            "cancel_drawing": self.cancel_drawing,
+            "finish_drawing": self.finish_drawing,
             "set_route_info": self.set_route_info,
             "set_route_hidden": self.set_route_hidden,
             "remove_route": self.remove_route,
@@ -104,6 +113,10 @@ class Backpack:
     @cached_property
     def _route_details(self) -> RouteDetails:
         return RouteDetails(self.storage.poi_cache)
+
+    @cached_property
+    def _valhalla(self) -> Valhalla:
+        return Valhalla()
 
     @cached_property
     def _ai(self) -> ai.Agent:
@@ -154,6 +167,7 @@ class Backpack:
             task.cancel()
         self._route_details.cancel()
         self._nominatim.cancel()
+        self._valhalla.cancel()
         self.storage.poi_cache.close()
 
     async def start(self) -> None:
@@ -268,6 +282,7 @@ class Backpack:
 
     def _reset_ui(self, doc: model.Document) -> None:
         """Render the whole UI to match doc: trip, routes and chats."""
+        self.drawing = None
         self.ui.clear_notify()
         self.ui.clear_doc()
         self.ui.add_trip_card(f"trip-{uuid4().hex}", doc.title, doc.notes)
@@ -736,6 +751,42 @@ class Backpack:
         finally:
             self.ui.set_busy(False)
         logger.info(f"added {added} of {len(files)} routes")
+
+    async def start_drawing(self) -> None:
+        """Let the user draw a new route."""
+        if self.drawing is not None:
+            return
+        self.drawing = Drawing(self._valhalla, self._push_drawing)
+        self._push_drawing()
+
+    async def add_drawing_point(
+        self, at: dict[str, float], straight: bool
+    ) -> None:
+        if self.drawing is not None:
+            self.add_task(self.drawing.add((at["lat"], at["long"]), straight))
+
+    async def retry_drawing(self) -> None:
+        if self.drawing is not None:
+            self.add_task(self.drawing.load())
+
+    async def cancel_drawing(self) -> None:
+        self.drawing = None
+        self._push_drawing()
+
+    async def finish_drawing(self) -> None:
+        """Make the line a route."""
+        drawing = self.drawing
+        if drawing is None or not drawing.can_finish:
+            return
+        self.drawing = None
+        r = model.RouteData(track=drawing.track)
+        with self.doc.edit(self) as ed:
+            ed.apply(model.AddRoute(r))
+        self._push_drawing()
+
+    def _push_drawing(self) -> None:
+        self.ui.set_drawing(self.drawing.state() if self.drawing else None)
+        self._push_doc_state()
 
     async def set_route_info(
         self, card_id: str, title: str, notes: str

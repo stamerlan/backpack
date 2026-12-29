@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal, Mapping
 if TYPE_CHECKING:
     from concurrent.futures import Future
     from .ai import AiModel
+    from .drawing import DrawingState
     from .model.data import ChatCard, Marker, Poi, RouteData, TrackPoint
     from .route import MarkerPass, RouteStats
 
@@ -216,6 +217,10 @@ class UI:
         return self._exec_script(
             "doc.set_route_track", (route_id, list(track), stats)
         )
+
+    def set_drawing(self, drawing: "DrawingState | None") -> "Future[Any]":
+        """Show the route being drawn, None once that is over."""
+        return self._exec_script("doc.set_drawing", (drawing,))
 
     def set_route_loading(self, route_id: str, loading: bool) -> "Future[Any]":
         """Show or hide the route header spinner while details load."""

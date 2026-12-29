@@ -1,0 +1,176 @@
+"""Tests for drawing a route: the line and what becomes of it.
+
+A fake stands in for the routing server. Its trails run straight, and there are
+none north of the 50th parallel.
+"""
+import asyncio
+import threading
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from backpack.core import Backpack
+from backpack.drawing import STEP_M, DrawingState
+from backpack.storage import Storage
+from backpack.valhalla import Coord, Valhalla
+
+from .test_import_routes import GPX, Host
+
+DrawApp = tuple[Backpack, "FakeServer", "DialogHost"]
+
+
+class FakeServer(Valhalla):
+    def __init__(self) -> None:
+        super().__init__()
+        self.online = True
+        self.gate = threading.Event()   # requests wait while it is clear
+        self.gate.set()
+
+    def _answer(self, *places: Coord) -> None:
+        self.gate.wait(5)
+        if not self.online:
+            raise OSError("offline")
+        if any(lat > 50 for lat, _ in places):
+            raise self.NoTrail()
+
+    def snap(self, at: Coord) -> Coord:
+        self._answer(at)
+        return at
+
+    def follow(self, start: Coord, end: Coord) -> list[Coord]:
+        self._answer(start, end)
+        return [start, end]
+
+    def elevations(self, places: Sequence[Coord]) -> list[float]:
+        self._answer()
+        return [1000 + lat for lat, _ in places]
+
+
+class DialogHost(Host):
+    """Keeps the last drawing the frontend got."""
+
+    @property
+    def drawing(self) -> DrawingState | None:
+        found: DrawingState | None = self.last("doc.set_drawing")[0]
+        return found
+
+    def last(self, name: str) -> tuple[Any, ...]:
+        return [args for func, args in self.calls if func == name][-1]
+
+
+@pytest.fixture
+def draw_app(tmp_path: Path) -> Iterator[DrawApp]:
+    host = DialogHost(tmp_path)
+    app = Backpack(host, Storage(tmp_path, tmp_path))
+    server = FakeServer()
+    app.__dict__["_valhalla"] = server
+    app.doc.subscribe(app.on_change)
+    yield app, server, host
+    app.teardown()
+
+
+def play(app: Backpack, steps: Callable[[], Awaitable[None]]) -> None:
+    async def run() -> None:
+        with patch.object(app, "load_route_details", AsyncMock()):
+            await steps()
+
+    asyncio.run(run())
+
+
+async def settle(app: Backpack) -> None:
+    while app._tasks:
+        await asyncio.sleep(0.001)
+
+
+async def add(app: Backpack, *places: Coord, straight: bool = False) -> None:
+    for lat, long in places:
+        await app.dispatch(
+            "add_drawing_point", ({"lat": lat, "long": long}, straight)
+        )
+
+
+def ends(state: DrawingState | None) -> list[Coord]:
+    assert state is not None
+    return [(at.lat, at.long) for at in state.points]
+
+
+def test_a_drawn_route_joins_the_trip(draw_app: DrawApp) -> None:
+    app, _, host = draw_app
+
+    async def steps() -> None:
+        await app.dispatch("import_routes", (
+            [{"name": "a.gpx", "text": GPX.format(name="")}],
+        ))
+        await app.dispatch("start_drawing", ())
+        await add(app, (48, 24))
+        await settle(app)
+        assert host.drawing is not None and host.drawing.track == ()
+        assert not host.drawing.can_finish
+        await app.dispatch("finish_drawing", ())
+        assert len(app.doc.routes()) == 1
+        await add(app, (48, 24.001), (48.001, 24.001))
+        await settle(app)
+        assert ends(host.drawing) == [
+            (48, 24), (48, 24.001), (48.001, 24.001),
+        ]
+        assert host.drawing is not None and host.drawing.stats is not None
+        assert host.drawing.stats.dist_m == pytest.approx(186, abs=1)
+        await app.dispatch("finish_drawing", ())
+
+    play(app, steps)
+    drawn = app.doc.routes()[-1]
+    places = [(p.lat, p.long) for p in drawn.track]
+    assert places[0] == (48, 24) and places[-1] == (48.001, 24.001)
+    assert len(set(places)) == len(places)
+    for a, b in zip(drawn.track, drawn.track[1:]):
+        assert b.dist_m - a.dist_m <= STEP_M + 0.01
+    assert host.drawing is None
+
+
+def test_a_place_without_a_trail_is_not_added(draw_app: DrawApp) -> None:
+    app, _, host = draw_app
+
+    async def steps() -> None:
+        await app.dispatch("start_drawing", ())
+        # The one after it was meant to go on from there
+        await add(app, (48, 24), (51, 24), (48, 24.1))
+        await settle(app)
+        state = host.drawing
+        assert ends(state) == [(48, 24)]
+        assert state is not None and state.rejected is not None
+        assert (state.rejected.lat, state.failed) == (51, False)
+        await add(app, (51, 24), straight=True)
+        await settle(app)
+
+    play(app, steps)
+    assert ends(host.drawing) == [(48, 24), (51, 24)]
+    assert host.drawing is not None and host.drawing.rejected is None
+
+
+@pytest.mark.parametrize("straight", [False, True])
+def test_a_failed_stretch_waits_for_a_retry(
+    draw_app: DrawApp, straight: bool
+) -> None:
+    app, server, host = draw_app
+
+    async def steps() -> None:
+        await app.dispatch("start_drawing", ())
+        await add(app, (48, 24), (48, 24.01))
+        await settle(app)
+        server.online = False
+        await add(app, (48, 24.02), straight=straight)
+        await settle(app)
+        state = host.drawing
+        assert state is not None and state.failed and not state.can_finish
+        assert ends(state) == [(48, 24), (48, 24.01)]
+        assert len(state.pending) == 1
+        server.online = True
+        await app.dispatch("retry_drawing", ())
+        await settle(app)
+
+    play(app, steps)
+    assert len(ends(host.drawing)) == 3
+    assert host.drawing is not None and not host.drawing.failed

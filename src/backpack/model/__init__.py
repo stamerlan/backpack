@@ -103,7 +103,7 @@ from .document import Document
 from .editor import Editor, Origin
 from .data import (
     ChatCard, ChatCardAction, ChatData, ChatItem, ChatReply, ChatThinking,
-    ChatTurn, Marker, Poi, RouteData, TrackPoint,
+    ChatTurn, Coord, Marker, Poi, RouteData, TrackPoint,
 )
 from .store import Trip
 from .change import (
@@ -142,6 +142,7 @@ __all__ = [
     "ChatReply",
     "ChatThinking",
     "ChatTurn",
+    "Coord",
     "Document",
     "Editor",
     "Marker",
