@@ -119,7 +119,10 @@ export function App() {
   useEffect(() => {
     const on_keydown = (e: KeyboardEvent): void => {
       if (e.altKey || !(e.ctrlKey || e.metaKey)) return;
-      const key = e.key.toLowerCase();
+      /* Other alphabets go by the place of the key, as the OS does. */
+      const key = /^[a-z]$/i.test(e.key)
+        ? e.key.toLowerCase()
+        : e.code.replace("Key", "").toLowerCase();
       /* Leave the focused field before the document is replaced, so keys
        * typed meanwhile do not end up in the next one.
        */
