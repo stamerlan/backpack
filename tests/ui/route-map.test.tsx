@@ -6,6 +6,7 @@ import {
   type RouteTracks,
   type TrackPoint,
 } from "../../src/ui/route-map";
+import type { Drawing } from "../../src/ui/draw-bar";
 import { list_pois, type Poi } from "../../src/ui/poi";
 import { reset_locale, set_locale, t } from "./test-utils";
 
@@ -37,8 +38,21 @@ const tracks: RouteTracks = {
   },
 };
 
+const drawing: Drawing = {
+  track: [point(53, 18), point(53.05, 18.05)],
+  stats: null,
+  points: [{ lat: 53, long: 18 }, { lat: 53.05, long: 18.05 }],
+  pending: [{ lat: 53.1, long: 18.1 }],
+  rejected: null,
+  failed: false,
+  can_finish: false,
+};
+
 function map_view(
-  props: { tracks: RouteTracks; selected?: string; opened?: string },
+  props: {
+    tracks: RouteTracks; selected?: string; opened?: string;
+    drawing?: Drawing;
+  },
 ) {
   const pois = list_pois(props.tracks, props.selected ?? null, []);
   return (
@@ -48,6 +62,9 @@ function map_view(
       pois={pois}
       markers={[]}
       opened={pois.find((poi) => poi.key === props.opened)}
+      drawing={props.drawing ?? null}
+      drawing_color="#00ff00"
+      on_draw={on_draw}
       on_select={on_select}
       on_hover={on_hover}
       on_open={on_open}
@@ -60,6 +77,7 @@ function map_view(
 const on_select = vi.fn();
 const on_hover = vi.fn();
 const on_open = vi.fn();
+const on_draw = vi.fn();
 
 /* What the browser calls once the map has been laid out. */
 let lay_out: () => void = () => {};
@@ -78,6 +96,7 @@ describe("route map", () => {
     on_select.mockClear();
     on_hover.mockClear();
     on_open.mockClear();
+    on_draw.mockClear();
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
     vi.stubGlobal("ResizeObserver", class {
@@ -207,6 +226,33 @@ describe("route map", () => {
     expect(fit).toHaveBeenCalledTimes(1);
     view.rerender(map_view({ tracks: { ...tracks, "route-4": first! } }));
     expect(fit).toHaveBeenCalledTimes(2);
+  });
+
+  it("adds a point wherever the map is clicked while drawing", () => {
+    const { container, rerender } = mount_map({ tracks });
+    const map = container.querySelector(".route-map")!;
+    fireEvent.click(map, { clientX: 400, clientY: 300 });
+    expect(on_draw).not.toHaveBeenCalled();
+    rerender(map_view({ tracks, drawing }));
+    expect(map).toHaveClass("drawing");
+    fireEvent.click(map, { clientX: 400, clientY: 300, detail: 1 });
+    fireEvent.click(map, { clientX: 400, clientY: 300, detail: 2 });
+    expect(on_draw).toHaveBeenCalledTimes(1);
+    expect(on_draw.mock.calls[0]![0].lat).toBeCloseTo(53.1, 1);
+    /* No menu to add a marker with either */
+    fireEvent.contextMenu(map, { clientX: 400, clientY: 300 });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    rerender(map_view({ tracks }));
+    expect(map).not.toHaveClass("drawing");
+  });
+
+  it("draws the line, its points and those that are not loaded yet", () => {
+    const { container } = mount_map({ tracks, drawing });
+    const pane = container.querySelector(".leaflet-drawing-pane")!;
+    expect(pane.querySelectorAll('path[stroke="#00ff00"][stroke-width="7"]'))
+      .toHaveLength(1);
+    expect(pane.querySelectorAll('path[fill="#00ff00"]')).toHaveLength(1);
+    expect(pane.querySelectorAll(".drawing-pending")).toHaveLength(1);
   });
 
   it("hides a route and shows it again without moving the view", () => {

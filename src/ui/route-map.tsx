@@ -9,6 +9,9 @@
  *   - markers: The markers of the user to draw.
  *   - opened: The point or marker whose details are open, if any. Its marker is
  *     filled.
+ *   - drawing: The route being drawn, null while there is none. Until it is
+ *     done every click adds a point to it and nothing else on the map reacts.
+ *   - drawing_color: The color to draw it in.
  *   - toolbar: What to show over the map at its top edge, if anything.
  *   - filter: The button that filters the points, shown with the others.
  *   - children: The details to show next to that marker, if they go there.
@@ -19,6 +22,7 @@
  *   - on_open: Reports the key of the point or marker that was clicked, null to
  *     close the details.
  *   - on_add: Reports the place where the user wants a new marker.
+ *   - on_draw: Reports the place of a new point of the route being drawn.
  *   - on_move: Reports the place the opened marker was dragged to. Null while
  *     it stays where it is.
  *
@@ -54,6 +58,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import * as leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
+import type { Drawing } from "./draw-bar";
 import { scale_of } from "./i18n";
 import { icon } from "./icon";
 import { PIN_HEIGHT, draw_markers, type MarkerView } from "./markers";
@@ -110,6 +115,7 @@ const NOT_PICKED_DASH = "8 10";
 const END_RADIUS = 4;
 const HOVER_RADIUS = 6;
 const MARKER_WEIGHT = 2;
+const DRAWING_DASH = "2 9"; /* from the line to where it goes next */
 const SCALE_WIDTH = 120;    /* the longest the scale bar gets */
 
 export interface Coord {
@@ -166,6 +172,7 @@ interface MapCtl {
   known: Set<string>;             /* ids of the routes shown so far */
   pois: leaflet.LayerGroup;       /* the points of interest */
   markers: leaflet.LayerGroup;    /* the markers of the user */
+  drawing: leaflet.LayerGroup;    /* the route being drawn */
   hover: leaflet.LayerGroup;      /* the dot at the hovered spot */
   layers: leaflet.Control.Layers; /* the base-map switcher */
   filter: HTMLElement;            /* the box for the filter button */
@@ -249,6 +256,8 @@ function create_map(
     keyboard: false,
   });
   map.setView([20, 0], 2);
+  /* Over the routes, which fade while another one is drawn. */
+  map.createPane("drawing").style.zIndex = "450";
 
   /* Names and attributions come from the catalog, so build the tiles bare
    * here and let apply_locale fill the switcher and attribution control.
@@ -312,6 +321,7 @@ function create_map(
     known: new Set(),
     pois: leaflet.layerGroup().addTo(map),
     markers: leaflet.layerGroup().addTo(map),
+    drawing: leaflet.layerGroup().addTo(map),
     hover: leaflet.layerGroup().addTo(map),
     layers,
     filter,
@@ -462,6 +472,41 @@ function paint(
     fit_trip(ctl.map, ctl.routes);
 }
 
+/* Draws the route being drawn, its points, and a dotted line on to those it
+ * does not go through yet.
+ */
+function draw_drawing(
+  ctl: MapCtl, drawing: Drawing, color: string,
+): void {
+  const { track, points, pending } = drawing;
+  const add = (layer: leaflet.Path): void => { layer.addTo(ctl.drawing); };
+  const base = { pane: "drawing", interactive: false };
+  const dotted = { ...base, color, weight: 4, dashArray: DRAWING_DASH };
+  ctl.drawing.clearLayers();
+
+  const line = track.map(to_coords);
+  add(leaflet.polyline(line, {
+    ...base, weight: SELECTED_WEIGHT + CASING_WEIGHT, color: "#fff",
+    opacity: 1,
+  }));
+  add(leaflet.polyline(line, {
+    ...base, weight: SELECTED_WEIGHT, color, opacity: 1,
+  }));
+  const ends = [...points.slice(-1), ...pending].map(to_coords);
+  add(leaflet.polyline(ends, dotted));
+  for (const point of points)
+    add(leaflet.circleMarker(to_coords(point), {
+      ...base, radius: HOVER_RADIUS, weight: 3, color,
+      fillColor: point === points.at(-1) ? color : "#fff", fillOpacity: 1,
+    }));
+  for (const point of pending)
+    add(leaflet.circleMarker(to_coords(point), {
+      ...base, radius: HOVER_RADIUS, weight: 3, color,
+      fillColor: "#fff", fillOpacity: 1,
+      className: drawing.failed ? "drawing-failed" : "drawing-pending",
+    }));
+}
+
 function put_hover(ctl: MapCtl, point: Coord | null): void {
   ctl.hover.clearLayers();
   if (point === null)
@@ -469,6 +514,7 @@ function put_hover(ctl: MapCtl, point: Coord | null): void {
   leaflet.circleMarker(to_coords(point), {
     radius: HOVER_RADIUS, weight: MARKER_WEIGHT, color: "#fff",
     fillColor: "#ff8c00", fillOpacity: 1, interactive: false,
+    pane: "drawing",
   }).addTo(ctl.hover);
 }
 
@@ -478,19 +524,24 @@ export function RouteMap(props: {
   pois: MapPoi[];
   markers: MarkerView[];
   opened: MapPlace | undefined;
+  drawing: Drawing | null;
+  drawing_color: string;
   toolbar?: ReactNode;
   on_select: (id: string) => void;
   on_hover: (index: number | null) => void;
   on_open: (key: string | null) => void;
   on_add: (at: Coord) => void;
+  on_draw: (at: Coord) => void;
   on_move: ((at: Coord) => void) | null;
   filter?: ReactNode;
   children?: ReactNode;
   ref?: Ref<RouteMapApi>;
 }) {
   const { t, i18n } = useTranslation();
-  const { tracks, selected, pois, markers, opened } = props;
-  const { on_select, on_hover, on_open, on_move } = props;
+  const { tracks, selected, pois, markers, opened, drawing } = props;
+  const { drawing_color } = props;
+  const { on_select, on_hover, on_open, on_move, on_draw } = props;
+  const is_drawing = drawing !== null;
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
@@ -568,6 +619,33 @@ export function RouteMap(props: {
       paint(ctl, tracks, selected, on_select, on_hover);
   }, [ctl, tracks, selected, on_select, on_hover]);
 
+  useEffect(() => {
+    if (ctl === null || drawing === null)
+      return;
+    draw_drawing(ctl, drawing, drawing_color);
+    return () => { ctl.drawing.clearLayers(); };
+  }, [ctl, drawing, drawing_color]);
+
+  /* The style of this class lets clicks through to the map wherever they are.
+   * The second click of a double click is not another point.
+   */
+  useEffect(() => {
+    if (ctl === null || !is_drawing)
+      return;
+    const { map } = ctl;
+    const add_point = (event: leaflet.LeafletMouseEvent): void => {
+      const { lat, lng } = event.latlng.wrap();
+      if (event.originalEvent.detail < 2)
+        on_draw({ lat, long: lng });
+    };
+    map.getContainer().classList.add("drawing");
+    map.on("click", add_point);
+    return () => {
+      map.getContainer().classList.remove("drawing");
+      map.off("click", add_point);
+    };
+  }, [ctl, is_drawing, on_draw]);
+
   const opened_key = opened?.key ?? null;
   useEffect(() => {
     if (ctl === null)
@@ -583,7 +661,7 @@ export function RouteMap(props: {
   }, [ctl, markers, opened_key, on_open, on_move]);
 
   useEffect(() => {
-    if (ctl === null)
+    if (ctl === null || is_drawing)
       return;
     const open_menu = (event: leaflet.LeafletMouseEvent): void => {
       const { lat, lng } = event.latlng.wrap();
@@ -592,7 +670,7 @@ export function RouteMap(props: {
     };
     ctl.map.on("contextmenu", open_menu);
     return () => { ctl.map.off("contextmenu", open_menu); };
-  }, [ctl]);
+  }, [ctl, is_drawing]);
 
   /* The place itself, since a finger covers it and the menu is beside it. */
   useEffect(() => {

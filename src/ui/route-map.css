@@ -81,6 +81,31 @@
 .route-map .leaflet-top {
   z-index: 1001;
 }
+/* Every click adds a point to the route being drawn, so nothing else on the map
+ * takes one.
+ */
+.route-map.drawing.leaflet-container,
+.route-map.drawing.leaflet-container:active {
+  cursor: crosshair;
+}
+.route-map.drawing .leaflet-overlay-pane,
+.route-map.drawing .leaflet-marker-pane {
+  opacity: 0.5;
+}
+.route-map.drawing .leaflet-overlay-pane *,
+.route-map.drawing .leaflet-marker-pane * {
+  pointer-events: none !important;
+}
+.route-map .drawing-pending {
+  animation: drawing-pending 0.8s ease-in-out infinite alternate;
+}
+@keyframes drawing-pending {
+  to { opacity: 0.35; }
+}
+.route-map .drawing-failed {
+  stroke-dasharray: 4 4;
+}
+
 /* Next to the buttons, over the routes and the details of a point. */
 .route-map .route-map-message {
   position: absolute;

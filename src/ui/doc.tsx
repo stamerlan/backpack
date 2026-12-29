@@ -715,6 +715,14 @@ export function Doc(props: {
     set_editing({ before: null });
   }
 
+  const add_point = useCallback(
+    (at: Coord) => api.add_drawing_point(at, straight), [straight],
+  );
+
+  /* A new route gets this color once it is done, as no other is added while
+   * it is drawn.
+   */
+  const drawing_color = pick_color(tracks);
   const draw_bar = drawing && (
     <DrawBar drawing={drawing} straight={straight} on_mode={set_straight} />
   );
@@ -1012,12 +1020,15 @@ export function Doc(props: {
         pois={pois}
         markers={shown_markers}
         opened={poi ?? marker_place}
+        drawing={drawing}
+        drawing_color={drawing_color}
         toolbar={draw_bar}
         ref={map}
         on_select={set_selected}
         on_hover={hover_profile}
         on_open={open_details}
         on_add={add_marker}
+        on_draw={add_point}
         on_move={on_move}
         filter={<PoiFilter hidden={hidden_poi} on_change={change_hidden} />}
       >
