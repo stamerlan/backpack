@@ -104,12 +104,22 @@ const MAP_LAYERS = [
 /* Close enough to tell apart places a few meters from each other. */
 const MAX_ZOOM = 21;
 
-/* Route colors, in the order routes get them. The base maps look the same in
- * both themes, so what is drawn over them does not follow the theme either.
+/* Route colors by name, in the order routes get them. The base maps look the
+ * same in both themes, so what is drawn over them does not follow the theme
+ * either.
  */
-export const ROUTE_COLORS = [
-  "#0b5cad", "#b3261e", "#6b3fa0", "#9a5b00", "#00696b", "#3f3f3f",
-];
+export const ROUTE_COLORS = {
+  blue: "#0b5cad",
+  red: "#b3261e",
+  purple: "#6b3fa0",
+  brown: "#9a5b00",
+  teal: "#00696b",
+  gray: "#3f3f3f",
+  pink: "#c2186b",
+  green: "#2f7d32",
+  orange: "#d9480f",
+  sky: "#0082c4",
+};
 
 const LINE_WEIGHT = 4;
 const SELECTED_WEIGHT = 7;

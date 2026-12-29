@@ -247,7 +247,7 @@ function pick_color(tracks: RouteTracks): string {
   const used = Object.values(tracks).map((track) => track.color);
   const count = (color: string): number =>
     used.filter((other) => other === color).length;
-  return ROUTE_COLORS.reduce((best, color) =>
+  return Object.values(ROUTE_COLORS).reduce((best, color) =>
     count(color) < count(best) ? color : best
   );
 }
