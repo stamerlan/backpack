@@ -90,6 +90,7 @@
     "add_route": "Add GPX",
     "routes": "Routes",
     "choice": "Choose one route",
+    "zoom_to": "Zoom to",
     "summary": "{{shown}} of {{total}} routes shown, {{dist}}"
   },
   "empty_trip": {

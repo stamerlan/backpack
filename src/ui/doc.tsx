@@ -976,6 +976,17 @@ export function Doc(props: {
   function route_actions(card: RouteCardView): ReactNode {
     return (
       <>
+        {tracks[card.id]!.points.length > 0 && (
+          <Button
+            appearance="subtle"
+            size="small"
+            icon={icon("fit", 16)}
+            disabled={tracks[card.id]!.hidden}
+            onClick={() => map.current?.zoom_to(tracks[card.id]!.points)}
+          >
+            {t("doc.zoom_to")}
+          </Button>
+        )}
         {alternative_menu(card)}
         <ColorMenu
           color={tracks[card.id]!.color}

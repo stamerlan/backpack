@@ -22,6 +22,9 @@ vi.hoisted(() => {
   Object.assign(SVGSVGElement.prototype, { createSVGRect: () => {} });
 });
 
+/* jsdom has no canvas to draw it on. */
+vi.mock("../../src/ui/route-profile", () => ({ RouteProfile: () => null }));
+
 const lunch: Marker = {
   id: "m1", lat: 53, long: 18, kind: "food", name: "Lunch", notes: "Flat rocks",
 };
@@ -310,6 +313,19 @@ describe("markers", () => {
     expect(card).toHaveTextContent(
       "Food1.00 km into Grey Peak70 m off the route"
     );
+  });
+
+  it("zooms to a route unless it is hidden", async () => {
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "North Pass" }));
+    const fit = vi.spyOn(leaflet.Map.prototype, "fitBounds");
+    const zoom_to = screen.getByRole("button", { name: t("doc.zoom_to") });
+    await userEvent.click(zoom_to);
+    expect(fit).toHaveBeenCalledExactlyOnceWith(
+      leaflet.latLngBounds([53, 18], [53.1, 18.1]), expect.anything(),
+    );
+    act_bridge(() => window.doc!.set_route_hidden("r1", true));
+    expect(zoom_to).toBeDisabled();
   });
 
   it("hides them with the filter and shows them from the list", async () => {

@@ -19,7 +19,7 @@
  *   - toolbar: What to show over the map at its top edge, if anything.
  *   - filter: The button that filters the points, shown with the others.
  *   - children: The details to show next to that marker, if they go there.
- *   - ref: Receives the handle that moves the hover dot.
+ *   - ref: Receives the handle that moves the hover dot and the view.
  *   - on_select: Reports the route whose line was clicked.
  *   - on_hover: Reports the index of the selected route's point nearest to the
  *     mouse while it is on that route's line, null once it has left.
@@ -182,12 +182,14 @@ export interface RouteTrack {
 
 export type RouteTracks = Record<string, RouteTrack>;
 
-/* Moves the dot that marks a spot on the selected route, null to hide it. It
- * is a call rather than a property because the cursor moves many times a
- * second, and a render of the document each time makes the dot lag behind.
- */
 export interface RouteMapApi {
+  /* Move the dot that marks a spot on the selected route, null to hide it. It
+   * is a call rather than a property because the cursor moves many times a
+   * second, and a render of the document each time makes the dot lag behind.
+   */
   set_hover(point: Coord | null): void;
+  /* Show a route as large as it fits. */
+  zoom_to(points: Coord[]): void;
 }
 
 /* One base map: its spec, the Leaflet layer, the attribution currently
@@ -859,6 +861,10 @@ export function RouteMap(props: {
     set_hover(point) {
       if (ctl !== null)
         put_hover(ctl, point);
+    },
+    zoom_to(points) {
+      if (ctl !== null)
+        fit_bounds(ctl.map, leaflet.latLngBounds(points.map(to_coords)));
     },
   }), [ctl]);
 

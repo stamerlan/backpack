@@ -90,6 +90,7 @@
     "add_route": "Добавить GPX",
     "routes": "Маршруты",
     "choice": "Выберите один маршрут",
+    "zoom_to": "Приблизить",
     "summary": "Показано маршрутов: {{shown}} из {{total}}, {{dist}}"
   },
   "empty_trip": {
