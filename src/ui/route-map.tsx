@@ -6,6 +6,7 @@
  *   - tracks: The routes to draw, by route id.
  *   - selected: Id of the route to draw thicker and on top, or null.
  *   - pois: The points of interest to draw.
+ *   - pois_failed: Whether those of the area the map is at could not be loaded.
  *   - markers: The markers of the user to draw.
  *   - opened: The point or marker whose details are open, if any. Its marker is
  *     filled.
@@ -24,6 +25,9 @@
  *   - on_add: Reports the place where the user wants a new marker.
  *   - on_start: Reports the place where the user wants to start a new route.
  *   - on_draw: Reports the place of a new point of the route being drawn.
+ *   - on_view: Reports the area to show all points of interest of, each time
+ *     the map has moved. Null once it is too far out for that. Retry is set if
+ *     the user asks for them again after they could not be loaded.
  *   - on_move: Reports the place the opened marker was dragged to. Null while
  *     it stays where it is.
  *
@@ -66,7 +70,7 @@ import type { Drawing } from "./draw-bar";
 import { scale_of } from "./i18n";
 import { icon } from "./icon";
 import { PIN_HEIGHT, draw_markers, type MarkerView } from "./markers";
-import { draw_pois, type MapPoi, type Poi } from "./poi";
+import { draw_pois, type MapPoi, type RoutePoi } from "./poi";
 import "./route-map.css";
 
 /* Base maps for the layer switcher; the first entry is the default. Every
@@ -103,6 +107,11 @@ const MAP_LAYERS = [
 ];
 /* Close enough to tell apart places a few meters from each other. */
 const MAX_ZOOM = 21;
+/* The farthest out all points of interest show, not only those near a route.
+ * Farther out they would cover the trails, and each level is four times as much
+ * to load.
+ */
+const AREA_ZOOM = 14;
 
 /* Route colors by name, in the order routes get them. The base maps look the
  * same in both themes, so what is drawn over them does not follow the theme
@@ -137,6 +146,13 @@ export interface Coord {
   long: number;
 }
 
+export interface Area {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
 export interface TrackPoint extends Coord {
   elev_m: number;
   slope: number;
@@ -156,7 +172,7 @@ export interface RouteTrack {
   points: TrackPoint[];
   hidden: boolean;  /* left out of the map and of the trip total */
   picked: boolean;  /* false for an alternative the user does not take */
-  pois: Poi[];      /* points of interest near it, empty until loaded */
+  pois: RoutePoi[]; /* points of interest near it, empty until loaded */
 }
 
 export type RouteTracks = Record<string, RouteTrack>;
@@ -548,10 +564,22 @@ function put_hover(ctl: MapCtl, point: Coord | null): void {
   }).addTo(ctl.hover);
 }
 
+/* The area whose points of interest all show, null if it is too large. */
+function view_area(map: leaflet.Map): Area | null {
+  if (map.getZoom() < AREA_ZOOM)
+    return null;
+  const bounds = map.wrapLatLngBounds(map.getBounds());
+  return {
+    south: bounds.getSouth(), west: bounds.getWest(),
+    north: bounds.getNorth(), east: bounds.getEast(),
+  };
+}
+
 export function RouteMap(props: {
   tracks: RouteTracks;
   selected: string | null;
   pois: MapPoi[];
+  pois_failed: boolean;
   markers: MarkerView[];
   opened: MapPlace | undefined;
   drawing: Drawing | null;
@@ -563,6 +591,7 @@ export function RouteMap(props: {
   on_add: (at: Coord) => void;
   on_start: (at: Coord) => void;
   on_draw: (at: Coord) => void;
+  on_view: (area: Area | null, retry: boolean) => void;
   on_move: ((at: Coord) => void) | null;
   filter?: ReactNode;
   children?: ReactNode;
@@ -571,7 +600,7 @@ export function RouteMap(props: {
   const { t, i18n } = useTranslation();
   const { tracks, selected, pois, markers, opened, drawing } = props;
   const { drawing_color } = props;
-  const { on_select, on_hover, on_open, on_move, on_draw } = props;
+  const { on_select, on_hover, on_open, on_move, on_draw, on_view } = props;
   const is_drawing = drawing !== null;
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
@@ -654,6 +683,21 @@ export function RouteMap(props: {
       );
   }, [ctl, tracks, selected, on_select, on_hover]);
   useEffect(() => { drew.current = is_drawing; }, [is_drawing]);
+
+  useEffect(() => {
+    if (ctl === null)
+      return;
+    let shown = false;
+    const report = (): void => {
+      const area = view_area(ctl.map);
+      if (area !== null || shown)
+        on_view(area, false);
+      shown = area !== null;
+    };
+    report();
+    ctl.map.on("moveend", report);
+    return () => { ctl.map.off("moveend", report); };
+  }, [ctl, on_view]);
 
   useEffect(() => {
     if (ctl === null || drawing === null)
@@ -809,6 +853,16 @@ export function RouteMap(props: {
               <MessageBarBody>{t("route_map.tiles_failed")}</MessageBarBody>
               <MessageBarActions>
                 <Button onClick={retry_tiles}>{t("route_map.retry")}</Button>
+              </MessageBarActions>
+            </MessageBar>
+          )}
+          {props.pois_failed && !tiles_failed && (
+            <MessageBar intent="warning">
+              <MessageBarBody>{t("route_map.pois_failed")}</MessageBarBody>
+              <MessageBarActions>
+                <Button onClick={() => on_view(view_area(ctl.map), true)}>
+                  {t("route_map.retry")}
+                </Button>
               </MessageBarActions>
             </MessageBar>
           )}

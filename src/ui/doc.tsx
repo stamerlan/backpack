@@ -23,6 +23,9 @@
  *   - markers: The places the user marked on the map.
  *   - passes: Where the routes pass each marker, by its id. The backend works
  *     it out.
+ *   - area_pois: All points of interest where the map is, empty while it is too
+ *     far out. The map stays where it is in another trip, and so do they.
+ *   - area_failed: Whether they could not be loaded.
  *   - hidden_poi: Groups of points of interest the map does not show, and the
  *     one of the markers if it does not show them. Saved in the trip file.
  *   - opened_key: Key of the point of interest or id of the marker whose
@@ -106,12 +109,13 @@ import {
   type Marker,
   type MarkerPass,
 } from "./markers";
-import { list_pois, poi_name, type Poi } from "./poi";
+import { list_pois, poi_name, type Poi, type RoutePoi } from "./poi";
 import { PoiCard } from "./poi-card";
 import { PoiFilter } from "./poi-filter";
 import {
   ROUTE_COLORS,
   RouteMap,
+  type Area,
   type Coord,
   type RouteMapApi,
   type RouteTracks,
@@ -184,7 +188,11 @@ export interface DocApi {
   /* Set the points of interest near the route. They arrive some time after the
    * route, which may be gone by then.
    */
-  set_route_poi(id: string, pois: Poi[]): void;
+  set_route_poi(id: string, pois: RoutePoi[]): void;
+  /* Set all points of interest where the map is. */
+  set_area_poi(pois: Poi[]): void;
+  /* Tell that they could not be loaded, or that this is over. */
+  set_area_failed(failed: boolean): void;
   /* Set which groups of points of interest the map does not show. */
   set_hidden_poi(groups: string[]): void;
   /* Set the markers, which closes the form of one: it would go on from what the
@@ -431,6 +439,8 @@ export function Doc(props: {
     useState<Record<string, string>>({});
   const [tracks, set_tracks] = useState<RouteTracks>({});
   const [selected, set_selected] = useState<string | null>(null);
+  const [area_pois, set_area_pois] = useState<Poi[]>([]);
+  const [area_failed, set_area_failed] = useState(false);
   const [hidden_poi, set_hidden_poi] = useState<string[]>([]);
   const [markers, set_markers] = useState<Marker[]>([]);
   const [passes, set_passes] = useState<Record<string, MarkerPass[]>>({});
@@ -539,6 +549,8 @@ export function Doc(props: {
         return track === undefined ? all : { ...all, [id]: { ...track, pois } };
       });
     },
+    set_area_poi: set_area_pois,
+    set_area_failed,
     set_hidden_poi,
     set_markers(all) {
       set_markers(all);
@@ -690,8 +702,8 @@ export function Doc(props: {
     ? undefined
     : routes.find((card) => card.id === selected);
   const pois = useMemo(
-    () => list_pois(tracks, selected, hidden_poi),
-    [tracks, selected, hidden_poi],
+    () => list_pois(tracks, selected, hidden_poi, area_pois),
+    [tracks, selected, hidden_poi, area_pois],
   );
   const poi = pois.find(({ key }) => key === opened_key);
 
@@ -798,6 +810,12 @@ export function Doc(props: {
     (at: Coord) => api.add_drawing_point(at, straight), [straight],
   );
 
+  const load_area = useCallback((area: Area | null, retry: boolean): void => {
+    if (retry)
+      set_area_failed(false);
+    api.load_area_poi(area);
+  }, []);
+
   /* A new route gets this color once it is done, as no other is added while
    * it is drawn.
    */
@@ -843,7 +861,7 @@ export function Doc(props: {
       return (
         <PoiCard
           poi={poi}
-          route_title={route_title(poi.route_id)}
+          route_title={poi.route_id === null ? "" : route_title(poi.route_id)}
           on_mark={() => add_marker(
             poi,
             { sleep: "camp", water: "water" }[poi.kind.group as string],
@@ -1161,6 +1179,7 @@ export function Doc(props: {
         tracks={tracks}
         selected={selected}
         pois={pois}
+        pois_failed={area_failed}
         markers={shown_markers}
         opened={poi ?? marker_place}
         drawing={drawing}
@@ -1176,6 +1195,7 @@ export function Doc(props: {
           api.add_drawing_point(at, false);
         }}
         on_draw={add_point}
+        on_view={load_area}
         on_move={on_move}
         filter={<PoiFilter hidden={hidden_poi} on_change={change_hidden} />}
       >

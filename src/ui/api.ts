@@ -5,7 +5,7 @@
  * channel of the web view.
  */
 import type { Marker } from "./markers";
-import type { Coord } from "./route-map";
+import type { Area, Coord } from "./route-map";
 
 interface PyWebView {
   api: { dispatch(name: string, ...args: unknown[]): Promise<unknown> };
@@ -51,6 +51,7 @@ interface Api {
   end_step(): void;
   set_trip_info(card_id: string, title: string, notes: string): void;
   set_hidden_poi(groups: string[]): void;
+  load_area_poi(area: Area | null): void;
   set_marker(marker: Marker): void;
   remove_marker(id: string): void;
   add_route(): void;

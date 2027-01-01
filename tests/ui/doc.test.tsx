@@ -10,7 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { Doc, type Layout } from "../../src/ui/doc";
-import type { Poi } from "../../src/ui/poi";
+import type { RoutePoi } from "../../src/ui/poi";
 import { DialogHost } from "../../src/ui/dialog-host";
 import type { RouteStats } from "../../src/ui/route-row";
 import { dist_str, elev_str } from "../../src/ui/i18n";
@@ -830,7 +830,7 @@ describe("document view", () => {
   });
 
   describe("points of interest", () => {
-    const hut: Poi = {
+    const hut: RoutePoi = {
       osm_type: "n", osm_id: 7, lat: 53, long: 18,
       osm_tags: { tourism: "alpine_hut", name: "Heron Hut" },
       dist_m: 7000, off_m: 70,
@@ -942,6 +942,31 @@ describe("document view", () => {
         act_bridge(() => window.doc!.clear());
         expect(filter_button()).toBeInTheDocument();
       });
+    });
+
+    it("shows the points where the map is without any route", () => {
+      mount_trip("side");
+      act_bridge(() => {
+        window.doc!.clear();
+        window.doc!.set_area_poi([hut]);
+      });
+      fireEvent.click(screen.getByLabelText("Heron Hut"));
+      const card = screen.getByLabelText(t("poi.label"));
+      expect(card).not.toHaveTextContent("To the lake");
+      act_bridge(() => window.doc!.set_area_poi([]));
+      expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
+    });
+
+    it("loads the points again on request", async () => {
+      const user = userEvent.setup();
+      mount_trip("side");
+      act_bridge(() => window.doc!.set_area_failed(true));
+      await user.click(screen.getByRole("button", {
+        name: t("route_map.retry"),
+      }));
+      expect(dispatch.mock.lastCall![0]).toBe("load_area_poi");
+      expect(screen.queryByText(t("route_map.pois_failed")))
+        .not.toBeInTheDocument();
     });
 
     it("ignores points of a route that is gone", () => {

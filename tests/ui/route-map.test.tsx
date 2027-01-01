@@ -7,7 +7,7 @@ import {
   type TrackPoint,
 } from "../../src/ui/route-map";
 import type { Drawing } from "../../src/ui/draw-bar";
-import { list_pois, type Poi } from "../../src/ui/poi";
+import { list_pois, type Poi, type RoutePoi } from "../../src/ui/poi";
 import { reset_locale, set_locale, t } from "./test-utils";
 
 /* Leaflet looks for this method, which jsdom lacks, when it is imported and
@@ -54,21 +54,24 @@ const drawing: Drawing = {
 function map_view(
   props: {
     tracks: RouteTracks; selected?: string; opened?: string;
-    drawing?: Drawing;
+    drawing?: Drawing; area?: Poi[]; pois_failed?: boolean;
   },
 ) {
-  const pois = list_pois(props.tracks, props.selected ?? null, []);
+  const pois =
+    list_pois(props.tracks, props.selected ?? null, [], props.area ?? []);
   return (
     <RouteMap
       tracks={props.tracks}
       selected={props.selected ?? null}
       pois={pois}
+      pois_failed={props.pois_failed ?? false}
       markers={[]}
       opened={pois.find((poi) => poi.key === props.opened)}
       drawing={props.drawing ?? null}
       drawing_color="#00ff00"
       on_start={() => {}}
       on_draw={on_draw}
+      on_view={on_view}
       on_select={on_select}
       on_hover={on_hover}
       on_open={on_open}
@@ -82,6 +85,7 @@ const on_select = vi.fn();
 const on_hover = vi.fn();
 const on_open = vi.fn();
 const on_draw = vi.fn();
+const on_view = vi.fn();
 
 /* What the browser calls once the map has been laid out. */
 let lay_out: () => void = () => {};
@@ -101,6 +105,7 @@ describe("route map", () => {
     on_hover.mockClear();
     on_open.mockClear();
     on_draw.mockClear();
+    on_view.mockClear();
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
     vi.stubGlobal("ResizeObserver", class {
@@ -423,7 +428,7 @@ describe("route map", () => {
   });
 
   describe("points of interest", () => {
-    function spring(osm_id: number, long: number, name: string): Poi {
+    function spring(osm_id: number, long: number, name: string): RoutePoi {
       return {
         osm_type: "n", osm_id, lat: 53.05, long,
         osm_tags: { natural: "spring", name, ele: "1643" },
@@ -431,7 +436,7 @@ describe("route map", () => {
       };
     }
 
-    function with_pois(...pois: Poi[]): RouteTracks {
+    function with_pois(...pois: RoutePoi[]): RouteTracks {
       return { ...tracks, "route-1": { ...tracks["route-1"]!, pois } };
     }
 
@@ -506,6 +511,53 @@ describe("route map", () => {
       expect(screen.getByLabelText("Far")).toBeInTheDocument();
       expect(screen.queryByLabelText("Near")).not.toBeInTheDocument();
       expect(between).not.toBeInTheDocument();
+    });
+
+    it("reports the area in view unless it is too far out", () => {
+      mount_map({ tracks });
+      const map = fit.mock.contexts[0] as leaflet.Map;
+      expect(on_view).not.toHaveBeenCalled();
+      map.setView([53, 18], 14, { animate: false });
+      expect(on_view).toHaveBeenCalledTimes(1);
+      const [area, retry] = on_view.mock.lastCall!;
+      expect(area.south).toBeLessThan(53);
+      expect(area.north).toBeGreaterThan(53);
+      expect(area.west).toBeLessThan(18);
+      expect(area.east).toBeGreaterThan(18);
+      expect(retry).toBe(false);
+
+      map.panBy([50, 0], { animate: false });
+      expect(on_view.mock.lastCall![0].west).toBeGreaterThan(area.west);
+      /* The next turn of the world is the same place. */
+      map.setView([53, 378], 14, { animate: false });
+      expect(on_view.mock.lastCall![0].west).toBeCloseTo(area.west);
+
+      on_view.mockClear();
+      map.setZoom(13, { animate: false });
+      map.setZoom(12, { animate: false });
+      expect(on_view.mock.calls).toEqual([[null, false]]);
+    });
+
+    it("asks for the area again when it could not be loaded", () => {
+      mount_map({ tracks, pois_failed: true });
+      const map = fit.mock.contexts[0] as leaflet.Map;
+      map.setView([53, 18], 14, { animate: false });
+      const [area] = on_view.mock.lastCall!;
+      expect(screen.getByText(t("route_map.pois_failed"))).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", {
+        name: t("route_map.retry"),
+      }));
+      expect(on_view).toHaveBeenLastCalledWith(area, true);
+    });
+
+    it("tells only the name of a point that is not near a route", () => {
+      const far = { ...spring(1, 18, "Cold Spring"), osm_tags: {
+        natural: "spring", name: "Cold Spring",
+      } };
+      mount_map({ tracks, area: [far] });
+      fireEvent.mouseOver(screen.getByLabelText("Cold Spring"));
+      expect(document.querySelector(".poi-label")!.textContent)
+        .toBe("Cold Spring");
     });
 
     it("draws two points at one spot apart at the closest zoom", () => {

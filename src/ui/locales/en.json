@@ -182,6 +182,7 @@
   "route_map": {
     "fit": "Show the whole trip",
     "tiles_failed": "Could not load the map. Check your internet connection or try another base map.",
+    "pois_failed": "Could not load the points of interest. Check your internet connection.",
     "retry": "Retry",
     "layer": {
       "opentopo": "OpenTopoMap",

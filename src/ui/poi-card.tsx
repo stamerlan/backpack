@@ -3,7 +3,8 @@
  *
  * Properties:
  *   - poi: The point to describe.
- *   - route_title: Title of the route the distances are for.
+ *   - route_title: Title of the route the distances are for. Not used for a
+ *     point that is not near any.
  *   - on_mark: Adds a marker of the user at the same place.
  *   - on_close: Closes the card.
  */
@@ -114,12 +115,14 @@ export function PoiCard(props: {
         about={about.filter((part) => part !== null).join(", ")}
         on_close={props.on_close}
       />
-      <CardPlace
-        place={t("poi.along_route", {
-          dist: dist_str(poi.dist_m), route: props.route_title,
-        })}
-        off_m={poi.off_m}
-      />
+      {poi.route_id !== null && (
+        <CardPlace
+          place={t("poi.along_route", {
+            dist: dist_str(poi.dist_m), route: props.route_title,
+          })}
+          off_m={poi.off_m}
+        />
+      )}
       {facts.length > 0 && (
         <dl>
           {facts.map(({ label, value }) => (

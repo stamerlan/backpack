@@ -1,17 +1,19 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
-import { list_pois, type Poi } from "../../src/ui/poi";
+import { list_pois, type Poi, type RoutePoi } from "../../src/ui/poi";
 import { PoiCard } from "../../src/ui/poi-card";
 import type { RouteTracks } from "../../src/ui/route-map";
 import { render_ui, reset_locale, set_locale, t } from "./test-utils";
 
-function poi(osm_id: number, osm_tags: Poi["osm_tags"], dist_m = 7000): Poi {
+function poi(
+  osm_id: number, osm_tags: Poi["osm_tags"], dist_m = 7000,
+): RoutePoi {
   return {
     osm_type: "n", osm_id, lat: 53, long: 18, osm_tags, dist_m, off_m: 70,
   };
 }
 
-function tracks(...routes: Poi[][]): RouteTracks {
+function tracks(...routes: RoutePoi[][]): RouteTracks {
   return Object.fromEntries(routes.map((pois, index) => [
     `route-${index + 1}`,
     {
@@ -23,7 +25,7 @@ function tracks(...routes: Poi[][]): RouteTracks {
 
 describe("points of interest on the map", () => {
   function kind_of(osm_tags: Poi["osm_tags"]): string | undefined {
-    return list_pois(tracks([poi(1, osm_tags)]), null, [])[0]?.kind.id;
+    return list_pois(tracks([poi(1, osm_tags)]), null, [], [])[0]?.kind.id;
   }
 
   it("takes the kind from the tags", () => {
@@ -51,23 +53,36 @@ describe("points of interest on the map", () => {
     const shared = tracks(
       [poi(1, { natural: "peak" }, 9000)], [poi(1, { natural: "peak" }, 100)],
     );
-    expect(list_pois(shared, null, [])).toMatchObject([{ dist_m: 9000 }]);
-    expect(list_pois(shared, "route-2", []))
+    expect(list_pois(shared, null, [], [])).toMatchObject([{ dist_m: 9000 }]);
+    expect(list_pois(shared, "route-2", [], []))
       .toMatchObject([{ dist_m: 100, route_id: "route-2" }]);
   });
 
   it("shows the points of a route not picked only while it is selected", () => {
     const both = tracks([poi(1, {})], [poi(2, {})]);
     both["route-2"]!.picked = false;
-    expect(list_pois(both, null, [])).toMatchObject([{ osm_id: 1 }]);
-    expect(list_pois(both, "route-2", [])).toHaveLength(2);
+    expect(list_pois(both, null, [], [])).toMatchObject([{ osm_id: 1 }]);
+    expect(list_pois(both, "route-2", [], [])).toHaveLength(2);
   });
 
   it("keeps a point of a hidden route while another one has it", () => {
     const shared = tracks([poi(1, {}), poi(2, {})], [poi(1, {})]);
     shared["route-1"]!.hidden = true;
-    expect(list_pois(shared, "route-1", []))
+    expect(list_pois(shared, "route-1", [], []))
       .toMatchObject([{ osm_id: 1, route_id: "route-2" }]);
+  });
+
+  it("adds the points of the area that are not near a visible route", () => {
+    const area: Poi[] = [poi(1, {}), poi(2, {}), poi(3, { natural: "water" })];
+    const near = tracks([poi(1, {})]);
+    expect(list_pois(near, null, [], area)).toMatchObject([
+      { osm_id: 1, route_id: "route-1" }, { osm_id: 2, route_id: null },
+    ]);
+    near["route-1"]!.hidden = true;
+    expect(list_pois(near, "route-1", [], area)).toMatchObject([
+      { osm_id: 1, route_id: null }, { osm_id: 2, route_id: null },
+    ]);
+    expect(list_pois(near, null, ["other"], area)).toEqual([]);
   });
 });
 
@@ -77,7 +92,7 @@ describe("groups of points of interest", () => {
       poi(1, { amenity: "parking" }), poi(2, { amenity: "drinking_water" }),
       poi(3, { historic: "ruins" }),
     ]);
-    expect(list_pois(city, null, ["parking", "sights"]))
+    expect(list_pois(city, null, ["parking", "sights"], []))
       .toMatchObject([{ osm_id: 2 }]);
   });
 });
@@ -85,8 +100,10 @@ describe("groups of points of interest", () => {
 describe("details of a point of interest", () => {
   afterEach(reset_locale);
 
-  function show(osm_tags: Poi["osm_tags"]) {
-    const [item] = list_pois(tracks([poi(42, osm_tags)]), null, []);
+  function show(osm_tags: Poi["osm_tags"], near_route = true) {
+    const all = [poi(42, osm_tags)];
+    const [item] = near_route
+      ? list_pois(tracks(all), null, [], []) : list_pois({}, null, [], all);
     return render_ui(
       <PoiCard
         poi={item!}
@@ -115,6 +132,12 @@ describe("details of a point of interest", () => {
       .toHaveAttribute("href", "https://heron.example/hut");
     expect(screen.getByRole("link", { name: "OpenStreetMap" }))
       .toHaveAttribute("href", "https://www.openstreetmap.org/node/42");
+  });
+
+  it("tells no distance for a point that is not near a route", () => {
+    show({ natural: "peak", name: "High Rock" }, false);
+    expect(screen.getByLabelText(t("poi.label")))
+      .toHaveTextContent(/^High RockPeakOpenStreetMap/);
   });
 
   it("leaves out what is not known", () => {

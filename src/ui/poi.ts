@@ -1,6 +1,6 @@
-/* Points of interest near the routes: what kind of place each one is, and how
- * the map draws them. Names and other tags come from OpenStreetMap, where
- * anyone can edit them, so they are only ever inserted as text.
+/* Points of interest: what kind of place each one is, and how the map draws
+ * them. Names and other tags come from OpenStreetMap, where anyone can edit
+ * them, so they are only ever inserted as text.
  */
 import * as leaflet from "leaflet";
 import type { TFunction } from "i18next";
@@ -13,6 +13,10 @@ export interface Poi extends Coord {
   osm_type: "n" | "w" | "r";
   osm_id: number;
   osm_tags: Record<string, string>;
+}
+
+/* One that is near a route. */
+export interface RoutePoi extends Poi {
   dist_m: number;   /* distance from route start to the nearest point, meters */
   off_m: number;    /* distance from that point, meters */
 }
@@ -76,36 +80,39 @@ const POI_KINDS = [
 
 type PoiKind = (typeof POI_KINDS)[number];
 
-/* A point of interest on the map, with the route its distances are for. */
-export interface MapPoi extends Poi {
-  key: string;
-  kind: PoiKind;
-  route_id: string;
-}
+/* A point of interest on the map, with the route its distances are for if it is
+ * near one.
+ */
+export type MapPoi =
+  { key: string; kind: PoiKind }
+    & ((RoutePoi & { route_id: string }) | (Poi & { route_id: null }));
 
-/* What the map shows: the points near the visible routes, each of them once.
- * Those near an alternative that is not picked show while it is selected. One
- * near several routes belongs to the selected route if that is among them,
- * or else to the first. Lakes and ponds are left out, since the base map draws
- * them already, and so are the points of the hidden groups.
+/* What the map shows: the points near the visible routes and then the others in
+ * the area it is at, each of them once. Those near an alternative that is not
+ * picked show as near it while it is selected. One near several routes belongs
+ * to the selected route if that is among them, or else to the first. Lakes and
+ * ponds are left out, since the base map draws them already, and so are the
+ * points of the hidden groups.
  */
 export function list_pois(
-  tracks: RouteTracks, selected: string | null, hidden: string[],
+  tracks: RouteTracks, selected: string | null, hidden: string[], area: Poi[],
 ): MapPoi[] {
   const pois = new Map<string, MapPoi>();
-  for (const [route_id, track] of Object.entries(tracks)) {
-    if (track.hidden || (!track.picked && route_id !== selected))
+  const near = Object.entries(tracks)
+    .filter(([route_id, { hidden, picked }]) =>
+      !hidden && (picked || route_id === selected))
+    .flatMap(([route_id, track]) =>
+      track.pois.map((poi) => ({ ...poi, route_id })));
+  const others = area.map((poi) => ({ ...poi, route_id: null }));
+  for (const poi of [...near, ...others]) {
+    const key = `${poi.osm_type}${poi.osm_id}`;
+    if (poi.osm_tags.natural === "water"
+      || (pois.has(key)
+        && (poi.route_id === null || poi.route_id !== selected)))
       continue;
-    for (const poi of track.pois) {
-      const key = `${poi.osm_type}${poi.osm_id}`;
-      if (poi.osm_tags.natural === "water"
-        || (pois.has(key) && route_id !== selected))
-        continue;
-      const kind = POI_KINDS.find(({ test }) => test(poi.osm_tags))!;
-      if (hidden.includes(kind.group))
-        continue;
-      pois.set(key, { ...poi, key, kind, route_id });
-    }
+    const kind = POI_KINDS.find(({ test }) => test(poi.osm_tags))!;
+    if (!hidden.includes(kind.group))
+      pois.set(key, { ...poi, key, kind });
   }
   return [...pois.values()];
 }
@@ -173,14 +180,17 @@ export function put_marker(
   return marker;
 }
 
-/* What a marker shows under the mouse. */
+/* What a marker shows under the mouse. The place may be empty. */
 export function place_label(name: string, place: string): HTMLElement {
   const label = document.createElement("div");
   const title = document.createElement("strong");
   title.textContent = name;
-  const line = document.createElement("div");
-  line.textContent = place;
-  label.append(title, line);
+  label.append(title);
+  if (place !== "") {
+    const line = document.createElement("div");
+    line.textContent = place;
+    label.append(line);
+  }
   return label;
 }
 
@@ -221,7 +231,7 @@ export function draw_pois(
     }
 
     const is_opened = poi.key === opened;
-    const on_route = poi.route_id === selected;
+    const on_route = poi.route_id !== null && poi.route_id === selected;
     const size = is_opened ? 36 : on_route ? 30 : 26;
     const marker = put_marker(layer, poi, {
       className: is_opened ? "poi-marker opened" : "poi-marker",
@@ -236,7 +246,8 @@ export function draw_pois(
     return marker.bindTooltip(() => place_label(
       poi_name(poi, t),
       [
-        poi_elev(poi), t("poi.along", { dist: dist_str(poi.dist_m) }),
+        poi_elev(poi),
+        poi.route_id && t("poi.along", { dist: dist_str(poi.dist_m) }),
       ].filter((part) => part !== null).join(", "),
     ), { className: "poi-label", direction: "top", offset: [0, -14],
       opacity: 1 });
