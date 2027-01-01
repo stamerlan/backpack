@@ -215,7 +215,7 @@ class TestPut:
         assert _TILE_A in hits
         assert len(hits[_TILE_A]) == 2
         assert hits[_TILE_A][0].osm_id == 100
-        assert hits[_TILE_A][1].tags == {"tourism": "hut"}
+        assert hits[_TILE_A][1].osm_tags == {"tourism": "hut"}
         assert missing == frozenset()
         assert stale == frozenset()
         cache.close()
@@ -263,7 +263,7 @@ class TestPut:
         hits, _, _ = cache.get(
             frozenset([_TILE_A]), _FHASH
         )
-        assert hits[_TILE_A][0].tags["name:de"] == "Zugspitze"
+        assert hits[_TILE_A][0].osm_tags["name:de"] == "Zugspitze"
         cache.close()
 
 

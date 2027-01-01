@@ -226,7 +226,7 @@ class RouteDetails:
                     osm_id=osm_id,
                     lat=lat,
                     long=lon,
-                    tags=tags,
+                    osm_tags=tags,
                 ))
         return per_tile
 
@@ -348,7 +348,7 @@ class RouteDetails:
                     osm_id=cp.osm_id,
                     lat=cp.lat,
                     long=cp.long,
-                    osm_tags=cp.tags,
+                    osm_tags=cp.osm_tags,
                     dist_m=point.dist_m,
                     off_m=off_m,
                 ))

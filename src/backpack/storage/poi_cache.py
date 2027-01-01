@@ -47,7 +47,7 @@ class CachedPoi:
     osm_id: int
     lat: float
     long: float
-    tags: dict[str, str]
+    osm_tags: dict[str, str]
 
 
 def filters_hash(filters: tuple[str, ...]) -> int:
@@ -170,7 +170,7 @@ class PoiCache:
                             p.osm_type, p.osm_id,
                             p.lat, p.long,
                             json.dumps(
-                                p.tags, ensure_ascii=False
+                                p.osm_tags, ensure_ascii=False
                             ),
                         )
                         for p in pois
@@ -313,7 +313,7 @@ class PoiCache:
                         osm_id=pr[1],
                         lat=pr[2],
                         long=pr[3],
-                        tags=json.loads(pr[4]),
+                        osm_tags=json.loads(pr[4]),
                     ))
                 hits[tile] = pois
                 if now - fetched_at > TILE_TTL_S:
