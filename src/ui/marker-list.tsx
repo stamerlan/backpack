@@ -7,6 +7,7 @@
  *   - opened: Id of the marker whose details are open, or null.
  *   - expanded: Whether they are open here, not on the map.
  *   - on_open: Opens the details of a marker here, or closes them with null.
+ *   - on_add: Lets the user pick the place of a new marker.
  *   - on_hide: Hides all markers from the map, or shows them again.
  *   - on_zoom: Shows the opened marker on the map close up.
  *   - on_change: Reports the opened marker with every change.
@@ -25,6 +26,7 @@ export function MarkerList(props: {
   opened: string | null;
   expanded: boolean;
   on_open: (id: string | null) => void;
+  on_add: () => void;
   on_hide: () => void;
   on_zoom: () => void;
   on_change: (marker: Marker) => void;
@@ -91,6 +93,11 @@ export function MarkerList(props: {
           );
         })}
       </ul>
+      <div className="marker-list-add">
+        <Button icon={icon("pin")} onClick={props.on_add}>
+          {t("marker.add")}
+        </Button>
+      </div>
     </section>
   );
 }

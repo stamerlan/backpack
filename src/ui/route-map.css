@@ -81,21 +81,22 @@
 .route-map .leaflet-top {
   z-index: 1001;
 }
-/* Every click adds a point to the route being drawn, so nothing else on the map
- * takes one. Single places still show their names and pass the click on.
+/* Every click adds a marker or a point to the route being drawn, so nothing
+ * else on the map takes one. Single places still show their names and pass the
+ * click on.
  */
-.route-map.drawing.leaflet-container,
-.route-map.drawing.leaflet-container:active {
+.route-map.picking.leaflet-container,
+.route-map.picking.leaflet-container:active {
   cursor: crosshair;
 }
 .route-map.drawing .leaflet-overlay-pane {
   opacity: 0.5;
 }
-.route-map.drawing .leaflet-overlay-pane *,
-.route-map.drawing .poi-group {
+.route-map.picking .leaflet-overlay-pane *,
+.route-map.picking .poi-group {
   pointer-events: none !important;
 }
-.route-map.drawing .leaflet-marker-pane > * {
+.route-map.picking .leaflet-marker-pane > * {
   cursor: crosshair;
 }
 .route-map .drawing-pending {

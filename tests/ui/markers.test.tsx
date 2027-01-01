@@ -146,6 +146,39 @@ describe("markers", () => {
       .toBe(1);
   });
 
+  it("adds one where the map is clicked after the button", async () => {
+    mount("side", lunch);
+    const add = screen.getByRole("button", { name: t("marker.add") });
+    const bar = () =>
+      screen.queryByRole("group", { name: t("marker.add") });
+    const click_map = (): void => {
+      fireEvent.click(document.querySelector(".route-map")!, {
+        clientX: 400, clientY: 300, detail: 1,
+      });
+    };
+    for (const cancel of [
+      () => userEvent.click(
+        within(bar()!).getByRole("button", { name: t("dialog.cancel") }),
+      ),
+      () => userEvent.keyboard("{Escape}"),
+      () => userEvent.click(row("Lunch")),
+    ]) {
+      await userEvent.click(add);
+      expect(bar()).toBeInTheDocument();
+      await cancel();
+      expect(bar()).not.toBeInTheDocument();
+      click_map();
+    }
+    expect(calls()).toEqual([]);
+
+    await userEvent.click(add);
+    click_map();
+    click_map();
+    expect(bar()).not.toBeInTheDocument();
+    expect(title_field("other")).toHaveFocus();
+    await waitFor(() => expect(calls()).toHaveLength(1));
+  });
+
   it("opens under its row and is edited there", async () => {
     mount("side", lunch);
     await userEvent.click(row("Lunch"));
@@ -269,7 +302,8 @@ describe("markers", () => {
     act_bridge(() => window.doc!.set_shown_poi(["sleep"]));
     fireEvent.click(on_map("Heron Hut")!);
     await userEvent.click(
-      screen.getByRole("button", { name: t("marker.add") }),
+      within(screen.getByRole("region", { name: t("poi.label") }))
+        .getByRole("button", { name: t("marker.add") }),
     );
     await waitFor(() => expect(calls()).toEqual([["set_marker", {
       id: expect.any(String), lat: 53.02, long: 18.02, kind: "camp",

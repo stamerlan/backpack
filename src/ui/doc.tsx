@@ -34,6 +34,7 @@
  *   - drawing: The route being drawn, null while there is none. The rest of the
  *     list is out of reach until it is done.
  *   - straight: Whether its next points are connected by straight lines.
+ *   - placing: Whether the next click on the map adds a marker there.
  *   - renaming: Id of a route or marker whose title is to get the focus.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *   - profile: Handle of the selected route's elevation profile, for echoing
@@ -452,6 +453,7 @@ export function Doc(props: {
   const [details, set_details] = useState<Details | null>(null);
   const [drawing, set_drawing] = useState<Drawing | null>(null);
   const [straight, set_straight] = useState(false);
+  const [placing, set_placing] = useState(false);
   const [renaming, set_renaming] = useState<string | null>(null);
   const map = useRef<RouteMapApi>(null);
   const profile = useRef<RouteProfileApi>(null);
@@ -469,6 +471,7 @@ export function Doc(props: {
       set_passes({});
       set_details(null);
       set_drawing(null);
+      set_placing(false);
       set_renaming(null);
     },
     add_trip_card(id, title, notes) {
@@ -666,7 +669,7 @@ export function Doc(props: {
    */
   const is_drawing = drawing !== null;
   useEffect(() => {
-    if (!is_drawing)
+    if (!is_drawing && !placing)
       return;
     const on_keydown = (event: KeyboardEvent): void => {
       const target = event.target as Element;
@@ -674,8 +677,11 @@ export function Doc(props: {
         || target.closest?.("[role=dialog], [role=menu]"))
         return;
       if (event.key === "Escape") {
-        api.cancel_drawing();
-      } else if (event.key === "Enter" && !target.closest?.(
+        if (is_drawing)
+          api.cancel_drawing();
+        else
+          set_placing(false);
+      } else if (is_drawing && event.key === "Enter" && !target.closest?.(
         "button, a, textarea, input:not([type=radio])",
       )) {
         api.finish_drawing();
@@ -683,7 +689,13 @@ export function Doc(props: {
     };
     window.addEventListener("keydown", on_keydown);
     return () => window.removeEventListener("keydown", on_keydown);
-  }, [is_drawing]);
+  }, [is_drawing, placing]);
+
+  /* Also those of the marker that was just added. */
+  useEffect(() => {
+    if (details !== null)
+      set_placing(false);
+  }, [details]);
 
   /* The map keeps this between renders too. */
   const open_details = useCallback((key: string | null): void =>
@@ -810,6 +822,7 @@ export function Doc(props: {
     open_details(null);
     if (id === null)
       set_selected(null);
+    set_placing(false);
     set_straight(false);
     if (props.layout !== "side")
       props.on_show_panel();
@@ -1144,6 +1157,10 @@ export function Doc(props: {
                 expanded={in_panel && props.layout !== "single"}
                 on_open={(id) =>
                   id === null ? open_details(null) : open_in_panel(id)}
+                on_add={() => {
+                  open_details(null);
+                  set_placing(true);
+                }}
                 on_hide={() => change_shown(markers_shown
                   ? shown_poi.filter((id) => id !== MARKERS_GROUP)
                   : [...shown_poi, MARKERS_GROUP])}
@@ -1197,7 +1214,16 @@ export function Doc(props: {
         opened={poi ?? marker_place}
         drawing={drawing}
         drawing_color={drawing_color}
-        toolbar={!draw_in_sheet && draw_bar}
+        toolbar={placing ? (
+          <div className="draw-bar" role="group" aria-label={t("marker.add")}>
+            <div className="draw-bar-note">
+              <span>{t("marker.pick_place")}</span>
+              <Button size="small" onClick={() => set_placing(false)}>
+                {t("dialog.cancel")}
+              </Button>
+            </div>
+          </div>
+        ) : !draw_in_sheet && draw_bar}
         ref={map}
         on_select={set_selected}
         on_hover={hover_profile}
@@ -1207,7 +1233,7 @@ export function Doc(props: {
           start_drawing(null);
           api.add_drawing_point(at, false);
         }}
-        on_draw={add_point}
+        on_pick={is_drawing ? add_point : placing ? add_marker : null}
         on_view={load_area}
         on_move={on_move}
         filter={<PoiFilter shown={shown_poi} on_change={change_shown} />}

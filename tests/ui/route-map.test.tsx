@@ -76,7 +76,7 @@ function map_view(
       drawing={props.drawing ?? null}
       drawing_color="#00ff00"
       on_start={() => {}}
-      on_draw={on_draw}
+      on_pick={props.drawing ? on_pick : null}
       on_view={on_view}
       on_select={on_select}
       on_hover={on_hover}
@@ -90,7 +90,7 @@ function map_view(
 const on_select = vi.fn();
 const on_hover = vi.fn();
 const on_open = vi.fn();
-const on_draw = vi.fn();
+const on_pick = vi.fn();
 const on_view = vi.fn();
 
 /* What the browser calls once the map has been laid out. */
@@ -110,7 +110,7 @@ describe("route map", () => {
     on_select.mockClear();
     on_hover.mockClear();
     on_open.mockClear();
-    on_draw.mockClear();
+    on_pick.mockClear();
     on_view.mockClear();
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
@@ -267,13 +267,13 @@ describe("route map", () => {
     const { container, rerender } = mount_map({ tracks });
     const map = container.querySelector(".route-map")!;
     fireEvent.click(map, { clientX: 400, clientY: 300 });
-    expect(on_draw).not.toHaveBeenCalled();
+    expect(on_pick).not.toHaveBeenCalled();
     rerender(map_view({ tracks, drawing }));
-    expect(map).toHaveClass("drawing");
+    expect(map).toHaveClass("drawing", "picking");
     fireEvent.click(map, { clientX: 400, clientY: 300, detail: 1 });
     fireEvent.click(map, { clientX: 400, clientY: 300, detail: 2 });
-    expect(on_draw).toHaveBeenCalledTimes(1);
-    expect(on_draw.mock.calls[0]![0].lat).toBeCloseTo(53.1, 1);
+    expect(on_pick).toHaveBeenCalledTimes(1);
+    expect(on_pick.mock.calls[0]![0].lat).toBeCloseTo(53.1, 1);
     /* No menu to add a marker with either */
     fireEvent.contextMenu(map, { clientX: 400, clientY: 300 });
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -601,7 +601,7 @@ describe("route map", () => {
       fireEvent.mouseOver(marker);
       expect(document.querySelector(".poi-label")).toBeInTheDocument();
       fireEvent.click(marker, { clientX: 5, clientY: 5, detail: 1 });
-      expect(on_draw.mock.calls).toEqual([[{ lat: 53.05, long: 18 }]]);
+      expect(on_pick.mock.calls).toEqual([[{ lat: 53.05, long: 18 }]]);
       expect(on_open).not.toHaveBeenCalled();
     });
 

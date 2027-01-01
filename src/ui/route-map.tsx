@@ -13,8 +13,7 @@
  *   - opened: The point or marker whose details are open, if any. Its marker is
  *     filled.
  *   - drawing: The route being drawn, null while there is none. Until it is
- *     done every click adds a point to it. Places on the map only show their
- *     names.
+ *     done every click adds a point to it.
  *   - drawing_color: The color to draw it in.
  *   - toolbar: What to show over the map at its top edge, if anything.
  *   - filter: The button that filters the points, shown with the others.
@@ -27,7 +26,8 @@
  *     close the details.
  *   - on_add: Reports the place where the user wants a new marker.
  *   - on_start: Reports the place where the user wants to start a new route.
- *   - on_draw: Reports the place of a new point of the route being drawn.
+ *   - on_pick: Reports the place of a click anywhere on the map, where markers
+ *     and points only show their names then. Null while clicks are for them.
  *   - on_view: Reports the area to show all points of interest of, each time
  *     the map has moved. Null once it is too far out for that or none are to
  *     show. Retry is set if the user asks for them again after they could not
@@ -610,7 +610,7 @@ export function RouteMap(props: {
   on_open: (key: string | null) => void;
   on_add: (at: Coord) => void;
   on_start: (at: Coord) => void;
-  on_draw: (at: Coord) => void;
+  on_pick: ((at: Coord) => void) | null;
   on_view: (area: Area | null, retry: boolean) => void;
   on_move: ((at: Coord) => void) | null;
   filter?: ReactNode;
@@ -620,8 +620,9 @@ export function RouteMap(props: {
   const { t, i18n } = useTranslation();
   const { tracks, selected, pois, markers, opened, drawing } = props;
   const { drawing_color, pois_shown } = props;
-  const { on_select, on_hover, on_open, on_move, on_draw, on_view } = props;
+  const { on_select, on_hover, on_open, on_move, on_pick, on_view } = props;
   const is_drawing = drawing !== null;
+  const is_picking = on_pick !== null;
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
   const pointer = useRef<Coord | null>(null);
@@ -745,21 +746,25 @@ export function RouteMap(props: {
    * The second click of a double click is not another point.
    */
   useEffect(() => {
-    if (ctl === null || !is_drawing)
+    if (ctl === null || on_pick === null)
       return;
     const { map } = ctl;
-    const add_point = (event: leaflet.LeafletMouseEvent): void => {
+    const pick = (event: leaflet.LeafletMouseEvent): void => {
       const { lat, lng } = event.latlng.wrap();
       if (event.originalEvent.detail < 2)
-        on_draw({ lat, long: lng });
+        on_pick({ lat, long: lng });
     };
-    map.getContainer().classList.add("drawing");
-    map.on("click", add_point);
+    map.getContainer().classList.add("picking");
+    map.on("click", pick);
     return () => {
-      map.getContainer().classList.remove("drawing");
-      map.off("click", add_point);
+      map.getContainer().classList.remove("picking");
+      map.off("click", pick);
     };
-  }, [ctl, is_drawing, on_draw]);
+  }, [ctl, on_pick]);
+
+  useEffect(() => {
+    ctl?.map.getContainer().classList.toggle("drawing", is_drawing);
+  }, [ctl, is_drawing]);
 
   /* A route to extend may end out of view. */
   useEffect(() => {
@@ -774,19 +779,19 @@ export function RouteMap(props: {
       return;
     return draw_pois(
       ctl.map, ctl.pois, pois, selected, opened_key,
-      is_drawing ? null : on_open, t,
+      is_picking ? null : on_open, t,
     );
-  }, [ctl, pois, selected, opened_key, is_drawing, on_open, t]);
+  }, [ctl, pois, selected, opened_key, is_picking, on_open, t]);
 
   useEffect(() => {
     if (ctl !== null)
       draw_markers(
-        ctl.markers, markers, opened_key, is_drawing ? null : on_open, on_move,
+        ctl.markers, markers, opened_key, is_picking ? null : on_open, on_move,
       );
-  }, [ctl, markers, opened_key, is_drawing, on_open, on_move]);
+  }, [ctl, markers, opened_key, is_picking, on_open, on_move]);
 
   useEffect(() => {
-    if (ctl === null || is_drawing)
+    if (ctl === null || is_picking)
       return;
     const open_menu = (event: leaflet.LeafletMouseEvent): void => {
       const { lat, lng } = event.latlng.wrap();
@@ -795,7 +800,7 @@ export function RouteMap(props: {
     };
     ctl.map.on("contextmenu", open_menu);
     return () => { ctl.map.off("contextmenu", open_menu); };
-  }, [ctl, is_drawing]);
+  }, [ctl, is_picking]);
 
   /* The place itself, since a finger covers it and the menu is beside it. */
   useEffect(() => {
