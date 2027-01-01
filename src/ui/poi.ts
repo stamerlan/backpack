@@ -161,18 +161,22 @@ function group_pois(
   return [...groups.map((group) => group.pois), ...alone];
 }
 
-/* Puts a marker on the map as a button with this label. */
+/* Puts a marker on the map as a button with this label. One that is not
+ * clickable passes clicks on to the map, at the very place it marks.
+ */
 export function put_marker(
   layer: leaflet.LayerGroup,
   at: Coord,
   icon: leaflet.DivIconOptions,
   z: number,
   label: string,
+  clickable: boolean,
 ): leaflet.Marker {
   const marker = leaflet.marker([at.lat, at.long], {
     icon: leaflet.divIcon(icon),
     keyboard: false,    /* the whole map is out of the Tab order */
     zIndexOffset: z,
+    bubblingMouseEvents: !clickable,
   }).addTo(layer);
   const el = marker.getElement()!;
   el.setAttribute("role", "button");
@@ -195,8 +199,9 @@ export function place_label(name: string, place: string): HTMLElement {
 }
 
 /* Draws the markers in place of those in the layer. A city has thousands, so
- * only those in view are there, and the rest follow as the map moves. Returns
- * the call that stops following it.
+ * only those in view are there, and the rest follow as the map moves. Without
+ * on_open they only show their names. Returns the call that stops following the
+ * map.
  */
 export function draw_pois(
   map: leaflet.Map,
@@ -204,7 +209,7 @@ export function draw_pois(
   pois: MapPoi[],
   selected: string | null,
   opened: string | null,
-  on_open: (key: string | null) => void,
+  on_open: ((key: string | null) => void) | null,
   t: TFunction,
 ): () => void {
   let zoom: number;
@@ -218,7 +223,7 @@ export function draw_pois(
         className: "poi-marker poi-group",
         html: String(group.length),
         iconSize: [34, 34],
-      }, 0, t("poi.group", { n: group.length })).on("click", () => {
+      }, 0, t("poi.group", { n: group.length }), true).on("click", () => {
         const bounds = leaflet.latLngBounds(
           group.map(({ lat, long }) => [lat, long]),
         );
@@ -239,8 +244,10 @@ export function draw_pois(
         '<svg width="16" height="16" aria-hidden="true">' +
         `<use href="icons/${poi.kind.icon}.svg#icon" /></svg>`,
       iconSize: [size, size],
-    }, is_opened ? 2000 : on_route ? 1000 : 0, poi_name(poi, t))
-      .on("click", () => on_open(is_opened ? null : poi.key));
+    }, is_opened ? 2000 : on_route ? 1000 : 0, poi_name(poi, t),
+      on_open !== null);
+    if (on_open !== null)
+      marker.on("click", () => on_open(is_opened ? null : poi.key));
     if (is_opened)
       return marker;
     return marker.bindTooltip(() => place_label(

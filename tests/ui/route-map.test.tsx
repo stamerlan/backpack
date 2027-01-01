@@ -560,6 +560,16 @@ describe("route map", () => {
         .toBe("Cold Spring");
     });
 
+    it("draws the route to a point that is clicked", () => {
+      mount_map({ tracks, drawing, area: [spring(1, 18, "Cold Spring")] });
+      const marker = screen.getByLabelText("Cold Spring");
+      fireEvent.mouseOver(marker);
+      expect(document.querySelector(".poi-label")).toBeInTheDocument();
+      fireEvent.click(marker, { clientX: 5, clientY: 5, detail: 1 });
+      expect(on_draw.mock.calls).toEqual([[{ lat: 53.05, long: 18 }]]);
+      expect(on_open).not.toHaveBeenCalled();
+    });
+
     it("draws two points at one spot apart at the closest zoom", () => {
       mount_map({ tracks: with_pois(
         spring(1, 18, "One"), spring(2, 18, "Two"),

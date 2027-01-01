@@ -11,7 +11,8 @@
  *   - opened: The point or marker whose details are open, if any. Its marker is
  *     filled.
  *   - drawing: The route being drawn, null while there is none. Until it is
- *     done every click adds a point to it and nothing else on the map reacts.
+ *     done every click adds a point to it. Places on the map only show their
+ *     names.
  *   - drawing_color: The color to draw it in.
  *   - toolbar: What to show over the map at its top edge, if anything.
  *   - filter: The button that filters the points, shown with the others.
@@ -751,14 +752,17 @@ export function RouteMap(props: {
     if (ctl === null)
       return;
     return draw_pois(
-      ctl.map, ctl.pois, pois, selected, opened_key, on_open, t,
+      ctl.map, ctl.pois, pois, selected, opened_key,
+      is_drawing ? null : on_open, t,
     );
-  }, [ctl, pois, selected, opened_key, on_open, t]);
+  }, [ctl, pois, selected, opened_key, is_drawing, on_open, t]);
 
   useEffect(() => {
     if (ctl !== null)
-      draw_markers(ctl.markers, markers, opened_key, on_open, on_move);
-  }, [ctl, markers, opened_key, on_open, on_move]);
+      draw_markers(
+        ctl.markers, markers, opened_key, is_drawing ? null : on_open, on_move,
+      );
+  }, [ctl, markers, opened_key, is_drawing, on_open, on_move]);
 
   useEffect(() => {
     if (ctl === null || is_drawing)

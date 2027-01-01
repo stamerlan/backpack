@@ -92,12 +92,13 @@ const PIN =
 
 /* Draws the markers in place of those in the layer, over all points of
  * interest. The one that can be moved is the opened one while on_move is set.
+ * Without on_open they only show their names.
  */
 export function draw_markers(
   layer: leaflet.LayerGroup,
   markers: MarkerView[],
   opened: string | null,
-  on_open: (key: string | null) => void,
+  on_open: ((key: string | null) => void) | null,
   on_move: ((at: Coord) => void) | null,
 ): void {
   layer.clearLayers();
@@ -112,11 +113,12 @@ export function draw_markers(
         `<use href="icons/${kind_of(view).icon}.svg#icon" /></svg>`,
       iconSize: [PIN_WIDTH, PIN_HEIGHT],
       iconAnchor: [PIN_WIDTH / 2, PIN_HEIGHT - 1],
-    }, is_opened ? 4000 : 3000, view.title);
+    }, is_opened ? 4000 : 3000, view.title, on_open !== null);
     /* Without a listener a right click would offer to add a marker here. */
     marker.on("contextmenu", () => {});
     if (!is_opened || on_move === null) {
-      marker.on("click", () => on_open(is_opened ? null : view.id));
+      if (on_open !== null)
+        marker.on("click", () => on_open(is_opened ? null : view.id));
       if (!is_opened)
         marker.bindTooltip(() => place_label(view.title, view.place), {
           className: "poi-label", direction: "top", offset: [0, -PIN_HEIGHT],
