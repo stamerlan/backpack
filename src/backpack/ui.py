@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from .drawing import DrawingState
     from .model.data import ChatCard, Marker, Poi, RouteData, TrackPoint
     from .route import MarkerPass, RouteStats
+    from .storage.poi_cache import CachedPoi
 
 logger = logging.getLogger(__name__)
 
@@ -241,6 +242,14 @@ class UI:
     ) -> "Future[Any]":
         """Draw the points of interest found near a route on the map."""
         return self._exec_script("doc.set_route_poi", (route_id, list(poi)))
+
+    def set_area_poi(self, poi: "Iterable[CachedPoi]") -> "Future[Any]":
+        """Draw these points of interest besides those near the routes."""
+        return self._exec_script("doc.set_area_poi", (list(poi),))
+
+    def set_area_failed(self, failed: bool) -> "Future[Any]":
+        """Tell that the points of interest of the area could not be loaded."""
+        return self._exec_script("doc.set_area_failed", (failed,))
 
     def add_route_card(
         self, card_id: str, title: str, notes: str,

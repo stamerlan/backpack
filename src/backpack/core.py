@@ -25,10 +25,15 @@ from backpack.ui import UI, DialogAction, NotifyAction, RecentItem
 lazy from backpack import ai, route
 lazy from backpack.drawing import Drawing
 lazy from backpack.nominatim import Nominatim
+lazy from backpack.poi_tiles import PoiTile, tiles_for_area
 lazy from backpack.route_details import RouteDetails
+lazy from backpack.storage.poi_cache import CachedPoi
 lazy from backpack.valhalla import Valhalla
 
 logger = logging.getLogger(__name__)
+
+# How long the map has to stay in place before its POIs are loaded
+AREA_DELAY_S = 0.3
 
 
 class Backpack:
@@ -41,6 +46,10 @@ class Backpack:
         self.ui = UI(app.exec_script)
         self.storage = storage
         self.poi: dict[str, tuple[model.Poi, ...]] = {}
+        # The POIs of the area the map shows, by tile. They stay when another
+        # trip is opened, since the map does too.
+        self._area_poi: dict[PoiTile, list[CachedPoi]] = {}
+        self._area_task: asyncio.Task[None] | None = None
 
         def mod_import() -> None:
             import backpack.drawing
@@ -82,6 +91,7 @@ class Backpack:
             "end_step": self.end_step,
             "set_trip_info": self.set_trip_info,
             "set_hidden_poi": self.set_hidden_poi,
+            "load_area_poi": self.load_area_poi,
             "set_marker": self.set_marker,
             "remove_marker": self.remove_marker,
             "add_route": self.add_route,
@@ -168,6 +178,8 @@ class Backpack:
         # cancel running agents and pending detail loads
         for task in list(self._tasks):
             task.cancel()
+        if self._area_task is not None:
+            self._area_task.cancel()
         self._route_details.cancel()
         self._nominatim.cancel()
         self._valhalla.cancel()
@@ -701,6 +713,44 @@ class Backpack:
     async def set_hidden_poi(self, groups: list[str]) -> None:
         with self.doc.edit(self.frontend) as ed:
             ed.apply(model.SetHiddenPoi(tuple(groups)))
+
+    async def load_area_poi(self, area: dict[str, float] | None) -> None:
+        """Show the POIs of the area the map is at, None to show none.
+
+        The area is given by its south, west, north and east. A load for where
+        the map was before is dropped.
+        """
+        if self._area_task is not None:
+            self._area_task.cancel()
+            self._area_task = None
+        if area is None:
+            self._area_poi = {}
+            self.ui.set_area_poi(())
+            self.ui.set_area_failed(False)
+        else:
+            self._area_task = asyncio.ensure_future(
+                self._load_area(tiles_for_area(**area))
+            )
+
+    async def _load_area(self, tiles: frozenset[PoiTile]) -> None:
+        await asyncio.sleep(AREA_DELAY_S)
+        missing = tiles - self._area_poi.keys()
+        if missing:
+            try:
+                loaded = await self._route_details.load_tiles(missing)
+            except Exception:
+                logger.exception("area POI load failed")
+                self.ui.set_area_failed(True)
+                return
+            self._area_poi = {
+                tile: poi
+                for tile, poi in {**self._area_poi, **loaded}.items()
+                if tile in tiles
+            }
+            self.ui.set_area_poi(
+                p for poi in self._area_poi.values() for p in poi
+            )
+        self.ui.set_area_failed(False)
 
     async def set_marker(self, marker: dict[str, Any]) -> None:
         """Add a marker, or replace the one with the same id."""
