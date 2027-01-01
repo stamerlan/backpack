@@ -15,6 +15,7 @@ import { DialogHost } from "../../src/ui/dialog-host";
 import { Doc, type Layout } from "../../src/ui/doc";
 import type { Marker, MarkerPass } from "../../src/ui/markers";
 import type { TrackPoint } from "../../src/ui/route-map";
+import type { ProfileFlag } from "../../src/ui/route-profile";
 import { act_bridge, t } from "./test-utils";
 
 vi.hoisted(() => {
@@ -22,7 +23,12 @@ vi.hoisted(() => {
 });
 
 /* jsdom has no canvas to draw it on. */
-vi.mock("../../src/ui/route-profile", () => ({ RouteProfile: () => null }));
+vi.mock("../../src/ui/route-profile", () => ({
+  RouteProfile: ({ flags }: { flags: ProfileFlag[] }) =>
+    flags.map(({ label, on_click }) => (
+      <button key={label} onClick={on_click}>{`Flag ${label}`}</button>
+    )),
+}));
 
 const lunch: Marker = {
   id: "m1", lat: 53, long: 18, kind: "food", name: "Lunch", notes: "Flat rocks",
@@ -168,6 +174,23 @@ describe("markers", () => {
       .not.toBeInTheDocument();
     expect(title_field("food")).toHaveFocus();
     expect(on_show_panel).toHaveBeenCalled();
+  });
+
+  it("brings its row into view unless opened on the profile", async () => {
+    mount("side", lunch);
+    act_bridge(() => window.doc!.set_marker_passes("m1", [pass("r1", 3.8)]));
+    await userEvent.click(screen.getByRole("button", { name: "North Pass" }));
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const flag = screen.getByRole("button", { name: "Flag Lunch" });
+    await userEvent.click(flag);
+    expect(screen.getByRole("region", { name: t("marker.label") }))
+      .toBeInTheDocument();
+    expect(scroll).not.toHaveBeenCalled();
+    await userEvent.click(flag);
+
+    fireEvent.click(on_map("Lunch")!);
+    expect(scroll.mock.contexts).toEqual([document.getElementById("m1")]);
+    scroll.mockRestore();
   });
 
   it("can be dragged only while it is open in the panel", async () => {

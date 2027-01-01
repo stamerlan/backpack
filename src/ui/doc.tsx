@@ -217,12 +217,12 @@ export interface DocApi {
   ): void;
 }
 
-/* What details are open: over the map, or in the panel, where a marker can be
- * changed and moved.
+/* What details are open and where that was done. In the panel a marker can be
+ * changed and moved. From the map and the profile they open over the map.
  */
 interface Details {
   key: string;    /* of the point of interest, or the id of the marker */
-  at: "map" | "panel";
+  at: "map" | "profile" | "panel";
 }
 
 /* What the list shows and drags as one item: a route, or all routes of a
@@ -643,9 +643,9 @@ export function Doc(props: {
     set_renaming(null);
   }, [renaming, drawing]);
 
-  /* As a route, which opens its details under its row too. */
+  /* As a route. The profile must not move away from under the mouse. */
   useEffect(() => {
-    if (details?.at === "panel")
+    if (details !== null && details.at !== "profile")
       document.getElementById(details.key)
         ?.scrollIntoView({ block: "nearest" });
   }, [details]);
@@ -761,8 +761,9 @@ export function Doc(props: {
         icon: kind_of(view).icon,
         label: view.title,
         opened: view.id === opened_key,
-        on_click: () =>
-          open_details(view.id === opened_key ? null : view.id),
+        on_click: () => set_details(
+          view.id === opened_key ? null : { key: view.id, at: "profile" },
+        ),
       }))
   ), [shown_markers, passes, selected, opened_key]);
 
