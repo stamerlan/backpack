@@ -4,6 +4,7 @@
  * Properties:
  *   - marker: The marker to show.
  *   - editable: Whether the title is a field.
+ *   - on_zoom: Shows the marker on the map close up.
  *   - on_change: Reports the marker with every change.
  *   - on_remove: Deletes the marker, once the user has confirmed it.
  */
@@ -70,6 +71,7 @@ export function MarkerText(props: {
 /* What there is to a marker besides the text above. */
 export function MarkerDetails(props: {
   marker: MarkerView;
+  on_zoom: () => void;
   on_change: (marker: Marker) => void;
   on_remove: () => void;
 }) {
@@ -127,6 +129,14 @@ export function MarkerDetails(props: {
       />
       <div className="marker-hint">{t("marker.move_hint")}</div>
       <div className="route-row-actions">
+        <Button
+          appearance="subtle"
+          size="small"
+          icon={icon("fit", 16)}
+          onClick={props.on_zoom}
+        >
+          {t("doc.zoom_to")}
+        </Button>
         <Button
           className={styles.remove}
           appearance="subtle"

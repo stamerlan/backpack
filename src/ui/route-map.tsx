@@ -112,6 +112,8 @@ const MAP_LAYERS = [
 ];
 /* Close enough to tell apart places a few meters from each other. */
 const MAX_ZOOM = 21;
+/* Close enough to see what is around a place. */
+const PLACE_ZOOM = 16;
 /* The farthest out all points of interest show, not only those near a route.
  * Farther out they would cover the trails, and each level is four times as much
  * to load.
@@ -188,7 +190,7 @@ export interface RouteMapApi {
    * second, and a render of the document each time makes the dot lag behind.
    */
   set_hover(point: Coord | null): void;
-  /* Show a route as large as it fits. */
+  /* Show a route as large as it fits, or a single place close up. */
   zoom_to(points: Coord[]): void;
 }
 
@@ -224,9 +226,11 @@ function to_coords(point: Coord): leaflet.LatLngTuple {
   return [point.lat, point.long];
 }
 
-function fit_bounds(map: leaflet.Map, bounds: leaflet.LatLngBounds): void {
+function fit_bounds(
+  map: leaflet.Map, bounds: leaflet.LatLngBounds, maxZoom = MAX_ZOOM,
+): void {
   if (bounds.isValid())
-    map.fitBounds(bounds, { animate: false, padding: [40, 40] });
+    map.fitBounds(bounds, { animate: false, padding: [40, 40], maxZoom });
 }
 
 /* Whether any part of a line shows, also one between two of its points. */
@@ -852,7 +856,10 @@ export function RouteMap(props: {
     },
     zoom_to(points) {
       if (ctl !== null)
-        fit_bounds(ctl.map, leaflet.latLngBounds(points.map(to_coords)));
+        fit_bounds(
+          ctl.map, leaflet.latLngBounds(points.map(to_coords)),
+          Math.max(PLACE_ZOOM, ctl.map.getZoom()),
+        );
     },
   }), [ctl]);
 

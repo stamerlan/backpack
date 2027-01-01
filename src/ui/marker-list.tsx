@@ -8,6 +8,7 @@
  *   - expanded: Whether they are open here, not on the map.
  *   - on_open: Opens the details of a marker here, or closes them with null.
  *   - on_hide: Hides all markers from the map, or shows them again.
+ *   - on_zoom: Shows the opened marker on the map close up.
  *   - on_change: Reports the opened marker with every change.
  *   - on_remove: Deletes the opened marker, once the user has confirmed it.
  */
@@ -25,6 +26,7 @@ export function MarkerList(props: {
   expanded: boolean;
   on_open: (id: string | null) => void;
   on_hide: () => void;
+  on_zoom: () => void;
   on_change: (marker: Marker) => void;
   on_remove: () => void;
 }) {
@@ -80,6 +82,7 @@ export function MarkerList(props: {
               {expanded && (
                 <MarkerDetails
                   marker={marker}
+                  on_zoom={props.on_zoom}
                   on_change={props.on_change}
                   on_remove={props.on_remove}
                 />

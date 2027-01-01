@@ -317,8 +317,24 @@ describe("markers", () => {
     expect(fit).toHaveBeenCalledExactlyOnceWith(
       leaflet.latLngBounds([53, 18], [53.1, 18.1]), expect.anything(),
     );
+    fit.mockRestore();
     act_bridge(() => window.doc!.set_route_hidden("r1", true));
     expect(zoom_to).toBeDisabled();
+  });
+
+  it("zooms to a marker but never out", async () => {
+    mount("side", lunch);
+    await userEvent.click(row("Lunch"));
+    const fit = vi.spyOn(leaflet.Map.prototype, "fitBounds");
+    const zoom_to = screen.getByRole("button", { name: t("doc.zoom_to") });
+    await userEvent.click(zoom_to);
+    const map = fit.mock.contexts[0] as leaflet.Map;
+    expect(map.getZoom()).toBe(16);
+    expect(map.getCenter().distanceTo([53, 18])).toBeLessThan(5);
+    act(() => { map.setZoom(18, { animate: false }); });
+    await userEvent.click(zoom_to);
+    expect(map.getZoom()).toBe(18);
+    fit.mockRestore();
   });
 
   it("hides them from the list and shows them again", async () => {

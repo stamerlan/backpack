@@ -1147,6 +1147,7 @@ export function Doc(props: {
                 on_hide={() => change_shown(markers_shown
                   ? shown_poi.filter((id) => id !== MARKERS_GROUP)
                   : [...shown_poi, MARKERS_GROUP])}
+                on_zoom={() => map.current?.zoom_to([marker!])}
                 on_change={set_marker}
                 on_remove={remove_marker}
               />
@@ -1157,6 +1158,7 @@ export function Doc(props: {
           <MarkerPane
             marker={marker}
             on_back={() => open_details(null)}
+            on_zoom={() => map.current?.zoom_to([marker])}
             on_change={set_marker}
             on_remove={remove_marker}
           />

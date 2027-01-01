@@ -4,6 +4,7 @@
  * Properties:
  *   - marker: The marker to show.
  *   - on_back: Returns to the list.
+ *   - on_zoom: Shows the marker on the map close up.
  *   - on_change: Reports the marker with every change.
  *   - on_remove: Deletes the marker, once the user has confirmed it.
  */
@@ -17,6 +18,7 @@ import "./route-pane.css";
 export function MarkerPane(props: {
   marker: MarkerView;
   on_back: () => void;
+  on_zoom: () => void;
   on_change: (marker: Marker) => void;
   on_remove: () => void;
 }) {
@@ -40,6 +42,7 @@ export function MarkerPane(props: {
       </div>
       <MarkerDetails
         marker={props.marker}
+        on_zoom={props.on_zoom}
         on_change={props.on_change}
         on_remove={props.on_remove}
       />
