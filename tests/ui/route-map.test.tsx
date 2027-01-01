@@ -378,6 +378,20 @@ describe("route map", () => {
       expect(message()).not.toBeInTheDocument();
     });
 
+    /* A browser takes the button out before the map would get the click. */
+    it("keeps a click on its button from the map", () => {
+      const { container } = mount_map({ tracks });
+      const on_click = vi.fn();
+      container.querySelector(".route-map")!
+        .addEventListener("click", on_click);
+      tiles(container).forEach((tile) => fireEvent.error(tile));
+      fireEvent.click(screen.getByRole("button", {
+        name: t("route_map.retry"),
+      }));
+      expect(message()).not.toBeInTheDocument();
+      expect(on_click).not.toHaveBeenCalled();
+    });
+
     it("fills the gaps and goes away once new tiles load", () => {
       const { container } = mount_map({ tracks });
       const resize = lay_out;   /* the message bar observes its size too */

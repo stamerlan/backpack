@@ -324,6 +324,10 @@ function create_map(
 
   const message = leaflet.DomUtil.create("div", "route-map-message", host);
   leaflet.DomEvent.disableClickPropagation(message);
+  /* A button that takes its message away is not found in it any more, and
+   * Leaflet would take the click for one on the map.
+   */
+  leaflet.DomEvent.on(message, "click", leaflet.DomEvent.stopPropagation);
 
   /* Keep the map and its controls out of the Tab order. */
   map.getContainer()
