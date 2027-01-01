@@ -24,7 +24,8 @@
  *   - passes: Where the routes pass each marker, by its id. The backend works
  *     it out.
  *   - area_pois: All points of interest where the map is, empty while it is too
- *     far out. The map stays where it is in another trip, and so do they.
+ *     far out or shows none. The map stays where it is in another trip, and so
+ *     do they.
  *   - area_failed: Whether they could not be loaded.
  *   - shown_poi: Groups of points of interest the map shows, and the one of
  *     the markers if it shows them. Saved in the trip file.
@@ -156,6 +157,9 @@ type CardView = TripCardView | RouteCardView;
 
 /* Everything the backend may call on window.doc. */
 export interface DocApi {
+  /* Get ready for another trip. What the map shows stays until the trip sets
+   * it, or the points of the area would load anew for each trip.
+   */
   clear(): void;
   add_trip_card(id: string, title: string, notes: string): void;
   set_trip_card(title: string, notes: string): void;
@@ -462,7 +466,6 @@ export function Doc(props: {
       set_choice_titles({});
       set_tracks({});
       set_selected(null);
-      set_shown_poi([MARKERS_GROUP]);
       set_markers([]);
       set_passes({});
       set_opened_key(null);
@@ -1179,6 +1182,7 @@ export function Doc(props: {
         tracks={tracks}
         selected={selected}
         pois={pois}
+        pois_shown={shown_poi.some((id) => id !== MARKERS_GROUP)}
         pois_failed={area_failed}
         markers={shown_markers}
         opened={poi ?? marker_place}

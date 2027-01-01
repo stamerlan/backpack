@@ -936,8 +936,8 @@ describe("document view", () => {
       });
 
       it("shows only the markers until the user picks more", () => {
-        mount_trip("side");
-        act_bridge(() => window.doc!.clear());
+        mount_host();
+        act(() => lay_out());
         act_bridge(() => {
           window.doc!.add_route_card("route-1", "To the lake", "", [], null);
           window.doc!.set_route_poi("route-1", [hut]);
@@ -954,7 +954,6 @@ describe("document view", () => {
       mount_trip("side");
       act_bridge(() => {
         window.doc!.clear();
-        window.doc!.set_shown_poi(["sleep"]);
         window.doc!.set_area_poi([hut]);
       });
       fireEvent.click(screen.getByLabelText("Heron Hut"));

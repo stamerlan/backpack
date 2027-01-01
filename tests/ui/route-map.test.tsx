@@ -56,7 +56,8 @@ const drawing: Drawing = {
 function map_view(
   props: {
     tracks: RouteTracks; selected?: string; opened?: string;
-    drawing?: Drawing; area?: Poi[]; pois_failed?: boolean;
+    drawing?: Drawing; area?: Poi[]; pois_shown?: boolean;
+    pois_failed?: boolean;
   },
 ) {
   const pois = list_pois(
@@ -68,6 +69,7 @@ function map_view(
       tracks={props.tracks}
       selected={props.selected ?? null}
       pois={pois}
+      pois_shown={props.pois_shown ?? true}
       pois_failed={props.pois_failed ?? false}
       markers={[]}
       opened={pois.find((poi) => poi.key === props.opened)}
@@ -539,6 +541,19 @@ describe("route map", () => {
       on_view.mockClear();
       map.setZoom(13, { animate: false });
       map.setZoom(12, { animate: false });
+      expect(on_view.mock.calls).toEqual([[null, false]]);
+    });
+
+    it("reports an area only while any points are to show", () => {
+      const { rerender } = mount_map({ tracks, pois_shown: false });
+      const map = fit.mock.contexts[0] as leaflet.Map;
+      map.setView([53, 18], 14, { animate: false });
+      expect(on_view).not.toHaveBeenCalled();
+      rerender(map_view({ tracks }));
+      expect(on_view.mock.calls).toEqual([[expect.anything(), false]]);
+      on_view.mockClear();
+      rerender(map_view({ tracks, pois_shown: false }));
+      map.panBy([50, 0], { animate: false });
       expect(on_view.mock.calls).toEqual([[null, false]]);
     });
 

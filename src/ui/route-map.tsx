@@ -6,6 +6,8 @@
  *   - tracks: The routes to draw, by route id.
  *   - selected: Id of the route to draw thicker and on top, or null.
  *   - pois: The points of interest to draw.
+ *   - pois_shown: Whether any points of interest are to show. While none are,
+ *     there is no area to report.
  *   - pois_failed: Whether those of the area the map is at could not be loaded.
  *   - markers: The markers of the user to draw.
  *   - opened: The point or marker whose details are open, if any. Its marker is
@@ -27,8 +29,9 @@
  *   - on_start: Reports the place where the user wants to start a new route.
  *   - on_draw: Reports the place of a new point of the route being drawn.
  *   - on_view: Reports the area to show all points of interest of, each time
- *     the map has moved. Null once it is too far out for that. Retry is set if
- *     the user asks for them again after they could not be loaded.
+ *     the map has moved. Null once it is too far out for that or none are to
+ *     show. Retry is set if the user asks for them again after they could not
+ *     be loaded.
  *   - on_move: Reports the place the opened marker was dragged to. Null while
  *     it stays where it is.
  *
@@ -37,6 +40,7 @@
  *   - card: The element Leaflet places on the map, which the details are
  *     rendered into.
  *   - pointer: Where the mouse was last over the map while drawing.
+ *   - has_area: Whether the last report was of an area, not of none.
  *   - drew: Whether a route was being drawn at the last paint. A route that is
  *     added then is the one that was drawn, which is in view already.
  *   - tiles_failed: Whether the message about missing tiles is shown.
@@ -580,6 +584,7 @@ export function RouteMap(props: {
   tracks: RouteTracks;
   selected: string | null;
   pois: MapPoi[];
+  pois_shown: boolean;
   pois_failed: boolean;
   markers: MarkerView[];
   opened: MapPlace | undefined;
@@ -600,12 +605,13 @@ export function RouteMap(props: {
 }) {
   const { t, i18n } = useTranslation();
   const { tracks, selected, pois, markers, opened, drawing } = props;
-  const { drawing_color } = props;
+  const { drawing_color, pois_shown } = props;
   const { on_select, on_hover, on_open, on_move, on_draw, on_view } = props;
   const is_drawing = drawing !== null;
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
   const pointer = useRef<Coord | null>(null);
+  const has_area = useRef(false);
   const drew = useRef(false);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
   const [card] = useState(() => {
@@ -688,17 +694,16 @@ export function RouteMap(props: {
   useEffect(() => {
     if (ctl === null)
       return;
-    let shown = false;
     const report = (): void => {
-      const area = view_area(ctl.map);
-      if (area !== null || shown)
+      const area = pois_shown ? view_area(ctl.map) : null;
+      if (area !== null || has_area.current)
         on_view(area, false);
-      shown = area !== null;
+      has_area.current = area !== null;
     };
     report();
     ctl.map.on("moveend", report);
     return () => { ctl.map.off("moveend", report); };
-  }, [ctl, on_view]);
+  }, [ctl, pois_shown, on_view]);
 
   useEffect(() => {
     if (ctl === null || drawing === null)
