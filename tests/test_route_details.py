@@ -18,7 +18,7 @@ import pytest
 from backpack import model
 from backpack.overpass import Overpass
 from backpack.poi_tiles import (
-    PoiTile, tile_bbox, tile_of, tiles_for_track,
+    PoiTile, tile_bbox, tile_of, tiles_for_area, tiles_for_track,
 )
 from backpack.route_details import (
     POI_FILTERS, POI_SAMPLE_M, TILE_BATCH, RouteDetails,
@@ -432,6 +432,19 @@ def test_inflight_dedup_avoids_double_fetch(
     assert call_count <= max_expected
     rd.cancel()
     cache.close()
+
+
+def test_load_tiles_returns_every_poi_of_the_tiles() -> None:
+    rd, captured = make_rd(result_from(
+        node(1, 48.0, 24.0, natural="peak"),
+        node(2, 48.004, 24.001, natural="spring"),
+    ))
+    tiles = tiles_for_area(48.0, 24.0, 48.1, 24.2)
+    loaded = asyncio.run(rd.load_tiles(tiles))
+    rd.cancel()
+    assert loaded.keys() == tiles
+    assert sorted(p.osm_id for pois in loaded.values() for p in pois) == [1, 2]
+    assert len(captured["qls"]) == -(-len(tiles) // TILE_BATCH)
 
 
 # ---------------------------------------------------------------

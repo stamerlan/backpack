@@ -4,6 +4,7 @@ from backpack.poi_tiles import (
     PoiTile,
     tile_bbox,
     tile_of,
+    tiles_for_area,
     tiles_for_track,
 )
 
@@ -75,6 +76,23 @@ class TestTileBbox:
         _, _, _, east_a = tile_bbox(PoiTile(100, 100))
         _, west_b, _, _ = tile_bbox(PoiTile(101, 100))
         assert abs(east_a - west_b) < 1e-12
+
+
+class TestTilesForArea:
+    def test_covers_the_area_and_nothing_else(self) -> None:
+        south, west, _, _ = tile_bbox(PoiTile(4700, 2801))
+        _, _, north, east = tile_bbox(PoiTile(4702, 2800))
+        d = 1e-6    # keeps the edges out of the tiles around
+        assert tiles_for_area(
+            south + d, west + d, north - d, east - d
+        ) == {
+            PoiTile(x, y) for x in (4700, 4701, 4702) for y in (2800, 2801)
+        }
+
+    def test_area_within_one_tile(self) -> None:
+        assert tiles_for_area(48.0, 24.0, 48.0001, 24.0001) == {
+            tile_of(48.0, 24.0)
+        }
 
 
 class TestTilesForTrack:

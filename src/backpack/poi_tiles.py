@@ -3,7 +3,7 @@
 The cache unit is a tile at TILE_Z = 13 (~4.9 km at the equator, ~3.3 km at
 alpine latitudes). This module converts between geographic coordinates and tile
 indices and computes the set of tiles that cover a buffered corridor along a
-track.
+track or an area of the map.
 
 A POI belongs to exactly one tile - the one containing its coordinate. Overpass
 returns elements intersecting a bbox, so elements whose center falls outside the
@@ -62,6 +62,18 @@ def tile_bbox(tile: PoiTile) -> tuple[float, float, float, float]:
         math.pi * (1.0 - 2.0 * (tile.y + 1) / _N)
     )))
     return south, west, north, east
+
+
+def tiles_for_area(
+    south: float, west: float, north: float, east: float
+) -> frozenset[PoiTile]:
+    """Tiles covering an area, which does not cross the antimeridian."""
+    first, last = tile_of(north, west), tile_of(south, east)
+    return frozenset(
+        PoiTile(x, y)
+        for x in range(first.x, last.x + 1)
+        for y in range(first.y, last.y + 1)
+    )
 
 
 def tiles_for_track(

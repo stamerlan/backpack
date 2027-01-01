@@ -90,8 +90,8 @@ def _batch_tiles(
 
 
 class RouteDetails:
-    """Loads route detail data off the mainloop, hiding the Overpass client and
-    tile cache.
+    """Loads POIs near a route or in an area off the mainloop, hiding the
+    Overpass client and tile cache.
     """
 
     def __init__(self, cache: PoiCache | None = None) -> None:
@@ -125,6 +125,21 @@ class RouteDetails:
         """
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self._pool, self._fetch_poi, track)
+
+    async def load_tiles(
+        self, tiles: frozenset[PoiTile]
+    ) -> dict[PoiTile, list[CachedPoi]]:
+        """Load all POIs of the tiles, resolving on the caller's event loop.
+
+        Each batch is a job of its own, so canceling the call drops those that
+        are still queued.
+        """
+        loop = asyncio.get_running_loop()
+        parts = await asyncio.gather(*(
+            loop.run_in_executor(self._pool, self._get_tiles, frozenset(batch))
+            for batch in _batch_tiles(tiles, TILE_BATCH)
+        ))
+        return {tile: pois for part in parts for tile, pois in part.items()}
 
     def cancel(self) -> None:
         """Abort in-flight loads and stop accepting new ones.
@@ -261,22 +276,15 @@ class RouteDetails:
         except Exception:
             logger.debug("background refresh failed", exc_info=True)
 
-    def _fetch_poi(
-        self, track: tuple[model.TrackPoint, ...]
-    ) -> tuple[model.Poi, ...]:
-        """Query for POIs near the track, using the tile cache when
-        available.
+    def _get_tiles(
+        self, tiles: frozenset[PoiTile]
+    ) -> dict[PoiTile, list[CachedPoi]]:
+        """Return the POIs of the tiles, using the tile cache when available.
 
-        Computes tiles covering a corridor of POI_SAMPLE_M around the track.
         When a cache is present, serves hits directly and only fetches misses
         from Overpass. Freshly fetched tiles are written back to the cache, and
         all used tiles get a touch.
         """
-        sampled_track = route.sample(track, POI_SAMPLE_M)
-        if not sampled_track:
-            return ()
-
-        tiles = tiles_for_track(sampled_track, POI_SAMPLE_M)
         cur_filters = filters_hash(POI_FILTERS)
 
         # Read through cache
@@ -329,15 +337,20 @@ class RouteDetails:
         if self._cache is not None and stale:
             self._schedule_refresh(stale, cur_filters)
 
-        # Merge cached and fetched POIs
-        all_pois: dict[PoiTile, list[CachedPoi]] = {}
-        all_pois.update(cached_pois)
-        all_pois.update(fetched)
+        return {**cached_pois, **fetched}
 
-        # Corridor filter
+    def _fetch_poi(
+        self, track: tuple[model.TrackPoint, ...]
+    ) -> tuple[model.Poi, ...]:
+        """Find the POIs in a corridor of POI_SAMPLE_M around the track."""
+        sampled_track = route.sample(track, POI_SAMPLE_M)
+        if not sampled_track:
+            return ()
+        tiles = tiles_for_track(sampled_track, POI_SAMPLE_M)
+
         grid = route.TrackGrid(track, POI_SAMPLE_M)
         found: list[model.Poi] = []
-        for tile_pois in all_pois.values():
+        for tile_pois in self._get_tiles(tiles).values():
             for cp in tile_pois:
                 nearest = grid.nearest(cp.lat, cp.long)
                 if nearest is None:
