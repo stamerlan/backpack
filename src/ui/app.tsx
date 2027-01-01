@@ -173,12 +173,12 @@ export function App() {
   const raise_sheet = useCallback((): void =>
     set_sheet_size((size) => size === "peek" ? "half" : size), []);
 
-  /* Called where the panel and the assistant share one place. */
   const show_panel = useCallback((): void => {
     set_panel_open(true);
-    set_assist_open(false);
+    if (narrow)
+      set_assist_open(false);
     raise_sheet();
-  }, [raise_sheet]);
+  }, [narrow, raise_sheet]);
 
   const is_dark_theme = (
     theme_mode === "dark" || (theme_mode === "system" && sys_theme_dark)
