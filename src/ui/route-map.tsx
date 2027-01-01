@@ -222,10 +222,18 @@ function to_coords(point: Coord): leaflet.LatLngTuple {
   return [point.lat, point.long];
 }
 
-function fit_trip(map: leaflet.Map, routes: leaflet.FeatureGroup): void {
-  const bounds = routes.getBounds();
+function fit_bounds(map: leaflet.Map, bounds: leaflet.LatLngBounds): void {
   if (bounds.isValid())
     map.fitBounds(bounds, { animate: false, padding: [40, 40] });
+}
+
+/* Whether any part of a line shows, also one between two of its points. */
+function in_view(map: leaflet.Map, points: Coord[]): boolean {
+  const bounds = map.getPixelBounds();
+  const line = points.map((point) => map.project(to_coords(point)));
+  return line.some((end, i) =>
+    leaflet.LineUtil.clipSegment(line[i - 1] ?? end, end, bounds) !== false
+  );
 }
 
 /* Reports whether tiles of a base map are missing. One missing tile does not
@@ -327,7 +335,7 @@ function create_map(
   leaflet.DomEvent.disableClickPropagation(fit_bar);
   leaflet.DomEvent.on(fit, "click", (event) => {
     leaflet.DomEvent.preventDefault(event);
-    fit_trip(map, routes);
+    fit_bounds(map, routes.getBounds());
   });
   const fit_control = new leaflet.Control({ position: "topright" });
   fit_control.onAdd = () => fit_bar;
@@ -431,9 +439,9 @@ function nearest_point(line: leaflet.Point[], at: leaflet.Point): number {
 
 /* Draws the routes, the selected one last so it lies on top, and the
  * alternatives that are not picked first and dashed. The view only
- * moves when a route is added: selecting, hiding or removing one must not
- * throw away the user's pan and zoom, and neither must getting back one that
- * was removed. With keep_view it does not move at all.
+ * moves when a route is added: hiding or removing one must not throw away the
+ * user's pan and zoom, and neither must getting back one that was removed.
+ * With keep_view it does not move at all.
  */
 function paint(
   ctl: MapCtl,
@@ -510,7 +518,7 @@ function paint(
   for (const id of all)
     ctl.known.add(id);
   if (added && !keep_view)
-    fit_trip(ctl.map, ctl.routes);
+    fit_bounds(ctl.map, ctl.routes.getBounds());
 }
 
 /* Draws the route being drawn, its points, and a dotted line on to those it
@@ -690,6 +698,15 @@ export function RouteMap(props: {
       );
   }, [ctl, tracks, selected, on_select, on_hover]);
   useEffect(() => { drew.current = is_drawing; }, [is_drawing]);
+
+  /* A route selected in the list can be anywhere. */
+  useEffect(() => {
+    const track = tracks[selected ?? ""];
+    if (ctl === null || track === undefined || track.hidden)
+      return;
+    if (!in_view(ctl.map, track.points))
+      fit_bounds(ctl.map, leaflet.latLngBounds(track.points.map(to_coords)));
+  }, [ctl, selected]);
 
   useEffect(() => {
     if (ctl === null)

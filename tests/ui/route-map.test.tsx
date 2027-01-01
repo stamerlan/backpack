@@ -233,6 +233,22 @@ describe("route map", () => {
     expect(fit).toHaveBeenCalledTimes(2);
   });
 
+  it("shows the selected route only when it is out of view", () => {
+    const { "route-1": first } = tracks;
+    const far = { ...first!, points: [point(60, 18), point(60.1, 18.1)] };
+    const all = { "route-1": first!, far, hidden: { ...far, hidden: true } };
+    const view = mount_map({ tracks: all });
+    const map = fit.mock.contexts[0] as leaflet.Map;
+    /* Between the ends of the first route, close enough to see neither. */
+    act(() => { map.setView([53.05, 18.05], 16); });
+    fit.mockClear();
+    view.rerender(map_view({ tracks: all, selected: "route-1" }));
+    view.rerender(map_view({ tracks: all, selected: "hidden" }));
+    expect(fit).not.toHaveBeenCalled();
+    view.rerender(map_view({ tracks: all, selected: "far" }));
+    expect(map.getBounds().contains([60.05, 18.05])).toBe(true);
+  });
+
   it("stays where it is when a removed or a drawn route appears", () => {
     const { "route-1": first } = tracks;
     const view = mount_map({ tracks });
