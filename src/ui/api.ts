@@ -50,7 +50,7 @@ interface Api {
   redo(): void;
   end_step(): void;
   set_trip_info(card_id: string, title: string, notes: string): void;
-  set_hidden_poi(groups: string[]): void;
+  set_shown_poi(groups: string[]): void;
   load_area_poi(area: Area | null): void;
   set_marker(marker: Marker): void;
   remove_marker(id: string): void;

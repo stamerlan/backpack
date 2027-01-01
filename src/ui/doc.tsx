@@ -26,8 +26,8 @@
  *   - area_pois: All points of interest where the map is, empty while it is too
  *     far out. The map stays where it is in another trip, and so do they.
  *   - area_failed: Whether they could not be loaded.
- *   - hidden_poi: Groups of points of interest the map does not show, and the
- *     one of the markers if it does not show them. Saved in the trip file.
+ *   - shown_poi: Groups of points of interest the map shows, and the one of
+ *     the markers if it shows them. Saved in the trip file.
  *   - opened_key: Key of the point of interest or id of the marker whose
  *     details are open, or null. They are over the map, or in the sheet in the
  *     single layout.
@@ -193,8 +193,8 @@ export interface DocApi {
   set_area_poi(pois: Poi[]): void;
   /* Tell that they could not be loaded, or that this is over. */
   set_area_failed(failed: boolean): void;
-  /* Set which groups of points of interest the map does not show. */
-  set_hidden_poi(groups: string[]): void;
+  /* Set which groups of points of interest the map shows. */
+  set_shown_poi(groups: string[]): void;
   /* Set the markers, which closes the form of one: it would go on from what the
    * marker was before.
    */
@@ -441,7 +441,7 @@ export function Doc(props: {
   const [selected, set_selected] = useState<string | null>(null);
   const [area_pois, set_area_pois] = useState<Poi[]>([]);
   const [area_failed, set_area_failed] = useState(false);
-  const [hidden_poi, set_hidden_poi] = useState<string[]>([]);
+  const [shown_poi, set_shown_poi] = useState<string[]>([MARKERS_GROUP]);
   const [markers, set_markers] = useState<Marker[]>([]);
   const [passes, set_passes] = useState<Record<string, MarkerPass[]>>({});
   const [opened_key, set_opened_key] = useState<string | null>(null);
@@ -462,7 +462,7 @@ export function Doc(props: {
       set_choice_titles({});
       set_tracks({});
       set_selected(null);
-      set_hidden_poi([]);
+      set_shown_poi([MARKERS_GROUP]);
       set_markers([]);
       set_passes({});
       set_opened_key(null);
@@ -551,7 +551,7 @@ export function Doc(props: {
     },
     set_area_poi: set_area_pois,
     set_area_failed,
-    set_hidden_poi,
+    set_shown_poi,
     set_markers(all) {
       set_markers(all);
       set_editing(null);
@@ -702,8 +702,8 @@ export function Doc(props: {
     ? undefined
     : routes.find((card) => card.id === selected);
   const pois = useMemo(
-    () => list_pois(tracks, selected, hidden_poi, area_pois),
-    [tracks, selected, hidden_poi, area_pois],
+    () => list_pois(tracks, selected, shown_poi, area_pois),
+    [tracks, selected, shown_poi, area_pois],
   );
   const poi = pois.find(({ key }) => key === opened_key);
 
@@ -733,9 +733,9 @@ export function Doc(props: {
   }).sort((a, b) =>
     a.route_index - b.route_index || a.dist_m - b.dist_m
   ), [markers, passes, cards, tracks, dist_str, t]);
-  const markers_hidden = hidden_poi.includes(MARKERS_GROUP);
+  const markers_shown = shown_poi.includes(MARKERS_GROUP);
   const shown_markers = useMemo(
-    () => markers_hidden ? [] : marker_views, [markers_hidden, marker_views],
+    () => markers_shown ? marker_views : [], [markers_shown, marker_views],
   );
   const marker = shown_markers.find(({ id }) => id === opened_key);
   const marker_place = useMemo(
@@ -778,14 +778,14 @@ export function Doc(props: {
     api.remove_marker(id);
   }
 
-  function change_hidden(groups: string[]): void {
-    set_hidden_poi(groups);
-    api.set_hidden_poi(groups);
+  function change_shown(groups: string[]): void {
+    set_shown_poi(groups);
+    api.set_shown_poi(groups);
   }
 
   function show_markers(): void {
-    if (markers_hidden)
-      change_hidden(hidden_poi.filter((id) => id !== MARKERS_GROUP));
+    if (!markers_shown)
+      change_shown([...shown_poi, MARKERS_GROUP]);
   }
 
   function add_marker(at: Coord, kind = "other", name = ""): void {
@@ -1141,7 +1141,7 @@ export function Doc(props: {
             <div inert={is_drawing}>
               <MarkerList
                 markers={marker_views}
-                hidden={markers_hidden}
+                hidden={!markers_shown}
                 opened={opened_key}
                 on_open={(id) => {
                   show_markers();
@@ -1197,7 +1197,7 @@ export function Doc(props: {
         on_draw={add_point}
         on_view={load_area}
         on_move={on_move}
-        filter={<PoiFilter hidden={hidden_poi} on_change={change_hidden} />}
+        filter={<PoiFilter shown={shown_poi} on_change={change_shown} />}
       >
         {!details_in_sheet && details_card()}
       </RouteMap>

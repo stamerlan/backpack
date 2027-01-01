@@ -123,12 +123,12 @@ from .change import (
     SetChatTitle,
     SetChoiceTitle,
     SetDocInfo,
-    SetHiddenPoi,
     SetMarker,
     SetRouteColor,
     SetRouteHidden,
     SetRouteInfo,
     SetRouteTrack,
+    SetShownPoi,
 )
 
 __all__ = [
@@ -162,12 +162,12 @@ __all__ = [
     "SetChatTitle",
     "SetChoiceTitle",
     "SetDocInfo",
-    "SetHiddenPoi",
     "SetMarker",
     "SetRouteColor",
     "SetRouteHidden",
     "SetRouteInfo",
     "SetRouteTrack",
+    "SetShownPoi",
     "TrackPoint",
     "Trip",
 ]

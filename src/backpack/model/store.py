@@ -32,7 +32,7 @@ class State(Protocol):
     doc_id: str
     title: str
     notes: str
-    hidden_poi: tuple[str, ...]
+    shown_poi: tuple[str, ...]
     choice_titles: Mapping[str, str]
 
     def set_trip(self, trip: Trip) -> None: ...
@@ -61,9 +61,9 @@ class Store:
         self.doc_id = f"doc-{uuid4().hex}"
         self.title = ""
         self.notes = ""
-        # Groups of points of interest the map does not show, and "markers" if
-        # it does not show those of the user
-        self.hidden_poi: tuple[str, ...] = ()
+        # Groups of points of interest the map shows, and "markers" if it shows
+        # those of the user
+        self.shown_poi: tuple[str, ...] = ("markers",)
         # What the user called a choice, by its id. Replaced, never mutated
         self.choice_titles: Mapping[str, str] = {}
         self._routes: dict[str, RouteData] = {}

@@ -41,7 +41,7 @@ class Document:
         s = doc._store
         s.title = d.get("title", "")
         s.notes = d.get("notes", "")
-        s.hidden_poi = tuple(d.get("hidden_poi", []))
+        s.shown_poi = tuple(d.get("shown_poi", s.shown_poi))
         s.choice_titles = d.get("choice_titles", {})
         for r in d.get("routes", []):
             track = tuple(TrackPoint(**p) for p in r.get("track", []))
@@ -128,7 +128,7 @@ class Document:
             return {
                 "title": self._store.title,
                 "notes": self._store.notes,
-                "hidden_poi": list(self._store.hidden_poi),
+                "shown_poi": list(self._store.shown_poi),
                 "choice_titles": dict(self._store.choice_titles),
                 "routes": routes,
                 "markers": [asdict(m) for m in self._store.markers()],
@@ -165,9 +165,9 @@ class Document:
             return self._store.notes
 
     @property
-    def hidden_poi(self) -> tuple[str, ...]:
+    def shown_poi(self) -> tuple[str, ...]:
         with self._lock:
-            return self._store.hidden_poi
+            return self._store.shown_poi
 
     @property
     def choice_titles(self) -> Mapping[str, str]:

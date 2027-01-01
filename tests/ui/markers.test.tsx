@@ -269,6 +269,7 @@ describe("markers", () => {
       osm_tags: { tourism: "alpine_hut", name: "Heron Hut" },
       dist_m: 7000, off_m: 70,
     }]));
+    act_bridge(() => window.doc!.set_shown_poi(["sleep"]));
     fireEvent.click(on_map("Heron Hut")!);
     await userEvent.click(
       screen.getByRole("button", { name: t("marker.add") }),
@@ -323,14 +324,14 @@ describe("markers", () => {
     expect(on_map("Lunch")).toBeNull();
     expect(rows()).toHaveLength(1);
     await waitFor(() => expect(dispatch)
-      .toHaveBeenLastCalledWith("set_hidden_poi", ["markers"]));
+      .toHaveBeenLastCalledWith("set_shown_poi", []));
 
     await userEvent.click(
       screen.getByRole("button", { name: t("marker.show") }),
     );
     expect(on_map("Lunch")).toBeInTheDocument();
     await waitFor(() => expect(dispatch)
-      .toHaveBeenLastCalledWith("set_hidden_poi", []));
+      .toHaveBeenLastCalledWith("set_shown_poi", ["markers"]));
   });
 
   it("opens in the sheet of a small window", async () => {

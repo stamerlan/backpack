@@ -90,7 +90,7 @@ class Backpack:
             "redo": self.redo,
             "end_step": self.end_step,
             "set_trip_info": self.set_trip_info,
-            "set_hidden_poi": self.set_hidden_poi,
+            "set_shown_poi": self.set_shown_poi,
             "load_area_poi": self.load_area_poi,
             "set_marker": self.set_marker,
             "remove_marker": self.remove_marker,
@@ -301,7 +301,7 @@ class Backpack:
         self.ui.clear_notify()
         self.ui.clear_doc()
         self.ui.add_trip_card(f"trip-{uuid4().hex}", doc.title, doc.notes)
-        self.ui.set_hidden_poi(doc.hidden_poi)
+        self.ui.set_shown_poi(doc.shown_poi)
         for r in doc.routes():
             self._add_route_card(r)
         self.ui.set_choices(doc.routes(), doc.choice_titles)
@@ -710,9 +710,9 @@ class Backpack:
         with self.doc.edit(self.frontend, step=card_id) as ed:
             ed.apply(model.SetDocInfo(title=title, notes=notes))
 
-    async def set_hidden_poi(self, groups: list[str]) -> None:
+    async def set_shown_poi(self, groups: list[str]) -> None:
         with self.doc.edit(self.frontend) as ed:
-            ed.apply(model.SetHiddenPoi(tuple(groups)))
+            ed.apply(model.SetShownPoi(tuple(groups)))
 
     async def load_area_poi(self, area: dict[str, float] | None) -> None:
         """Show the POIs of the area the map is at, None to show none.

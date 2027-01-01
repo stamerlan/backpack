@@ -45,11 +45,11 @@ class SetDocInfo:
 
 
 @dataclass(frozen=True, slots=True)
-class SetHiddenPoi:
+class SetShownPoi:
     groups: tuple[str, ...]
 
     def apply(self, state: State) -> None:
-        state.hidden_poi = self.groups
+        state.shown_poi = self.groups
 
 
 @dataclass(frozen=True, slots=True)

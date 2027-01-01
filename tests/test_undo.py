@@ -11,8 +11,8 @@ from backpack.core import Backpack
 from backpack.model import (
     AddChat, AddRoute, ChatData, Document, Marker, MoveRoute, PickRoutes,
     RemoveMarker, RemoveRoute, RouteData, SetAlternative, SetChoiceTitle,
-    SetDocInfo, SetHiddenPoi, SetMarker, SetRouteColor, SetRouteHidden,
-    SetRouteInfo, SetRouteTrack, TrackPoint,
+    SetDocInfo, SetMarker, SetRouteColor, SetRouteHidden, SetRouteInfo,
+    SetRouteTrack, SetShownPoi, TrackPoint,
 )
 from backpack.model.change import Change
 from backpack.storage import Storage
@@ -101,7 +101,7 @@ def test_typing_is_one_step_until_it_ends() -> None:
     for title in ("Lake 2", "Lake 23"):
         edit(doc, SetRouteInfo("a", title=title), step="a")
     # Chats come in at any time and are no part of the history
-    edit(doc, AddChat(ChatData()), SetHiddenPoi(("water",)))
+    edit(doc, AddChat(ChatData()), SetShownPoi(("water",)))
     edit(doc, SetRouteInfo("a", title="Lake 234"), step="a")
     edit(doc, SetRouteInfo("b", title="Hut"), step="b")
     titles = list[str]()
@@ -109,7 +109,7 @@ def test_typing_is_one_step_until_it_ends() -> None:
         doc.undo(None)
         titles.append(doc.routes()[0].title)
     assert titles == ["Lake 234", "Lake", ""]
-    assert len(doc.chats()) == 1 and doc.hidden_poi == ("water",)
+    assert len(doc.chats()) == 1 and doc.shown_poi == ("water",)
 
 
 def test_an_edit_after_an_undo_does_not_join_the_step_before() -> None:

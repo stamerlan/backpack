@@ -868,6 +868,7 @@ describe("document view", () => {
       act_bridge(() => {
         window.doc!.add_route_card("route-1", "To the lake", "", [], null);
         window.doc!.set_route_poi("route-1", [hut]);
+        window.doc!.set_shown_poi(["sleep"]);
       });
       return view;
     }
@@ -911,8 +912,8 @@ describe("document view", () => {
     });
 
     describe("filter", () => {
-      function filter_button(key = "poi.filter"): HTMLElement {
-        return screen.getByRole("button", { name: t(key) });
+      function filter_button(): HTMLElement {
+        return screen.getByRole("button", { name: t("poi.filter") });
       }
 
       it("hides and shows a group and reports it", async () => {
@@ -927,20 +928,25 @@ describe("document view", () => {
         await user.click(group);
         expect(group).not.toBeChecked();
         expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
-        expect(dispatch).toHaveBeenLastCalledWith("set_hidden_poi", ["sleep"]);
+        expect(dispatch).toHaveBeenLastCalledWith("set_shown_poi", []);
 
         await user.click(group);
         expect(screen.getByLabelText("Heron Hut")).toBeInTheDocument();
-        expect(dispatch).toHaveBeenLastCalledWith("set_hidden_poi", []);
+        expect(dispatch).toHaveBeenLastCalledWith("set_shown_poi", ["sleep"]);
       });
 
-      it("follows the opened trip", () => {
+      it("shows only the markers until the user picks more", () => {
         mount_trip("side");
-        act_bridge(() => window.doc!.set_hidden_poi(["sleep"]));
-        expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
-        expect(filter_button("poi.filter_active")).toBeInTheDocument();
         act_bridge(() => window.doc!.clear());
-        expect(filter_button()).toBeInTheDocument();
+        act_bridge(() => {
+          window.doc!.add_route_card("route-1", "To the lake", "", [], null);
+          window.doc!.set_route_poi("route-1", [hut]);
+        });
+        expect(screen.queryByLabelText("Heron Hut")).not.toBeInTheDocument();
+        expect(filter_button()).not.toHaveClass("active");
+        act_bridge(() => window.doc!.set_shown_poi(["sleep"]));
+        expect(screen.getByLabelText("Heron Hut")).toBeInTheDocument();
+        expect(filter_button()).toHaveClass("active");
       });
     });
 
@@ -948,6 +954,7 @@ describe("document view", () => {
       mount_trip("side");
       act_bridge(() => {
         window.doc!.clear();
+        window.doc!.set_shown_poi(["sleep"]);
         window.doc!.set_area_poi([hut]);
       });
       fireEvent.click(screen.getByLabelText("Heron Hut"));

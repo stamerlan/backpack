@@ -7,7 +7,9 @@ import {
   type TrackPoint,
 } from "../../src/ui/route-map";
 import type { Drawing } from "../../src/ui/draw-bar";
-import { list_pois, type Poi, type RoutePoi } from "../../src/ui/poi";
+import {
+  POI_GROUPS, list_pois, type Poi, type RoutePoi,
+} from "../../src/ui/poi";
 import { reset_locale, set_locale, t } from "./test-utils";
 
 /* Leaflet looks for this method, which jsdom lacks, when it is imported and
@@ -57,8 +59,10 @@ function map_view(
     drawing?: Drawing; area?: Poi[]; pois_failed?: boolean;
   },
 ) {
-  const pois =
-    list_pois(props.tracks, props.selected ?? null, [], props.area ?? []);
+  const pois = list_pois(
+    props.tracks, props.selected ?? null, POI_GROUPS.map(({ id }) => id),
+    props.area ?? [],
+  );
   return (
     <RouteMap
       tracks={props.tracks}

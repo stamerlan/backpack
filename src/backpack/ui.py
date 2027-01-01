@@ -186,9 +186,9 @@ class UI:
     def set_trip_card(self, title: str, notes: str) -> "Future[Any]":
         return self._exec_script("doc.set_trip_card", (title, notes))
 
-    def set_hidden_poi(self, groups: Iterable[str]) -> "Future[Any]":
-        """Set which groups of points of interest the map does not show."""
-        return self._exec_script("doc.set_hidden_poi", (list(groups),))
+    def set_shown_poi(self, groups: Iterable[str]) -> "Future[Any]":
+        """Set which groups of points of interest the map shows."""
+        return self._exec_script("doc.set_shown_poi", (list(groups),))
 
     def set_markers(self, markers: "Iterable[Marker]") -> "Future[Any]":
         return self._exec_script("doc.set_markers", (list(markers),))

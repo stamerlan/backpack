@@ -202,8 +202,7 @@
     "close": "Close details",
     "unnamed": "Unnamed",
     "group": "Points of interest: {{n}}",
-    "filter": "Filter the map",
-    "filter_active": "Filter the map (some places are hidden)",
+    "filter": "Places to show",
     "groups": {
       "water": "Water",
       "sleep": "Huts and campsites",

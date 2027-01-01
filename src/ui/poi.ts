@@ -92,10 +92,10 @@ export type MapPoi =
  * picked show as near it while it is selected. One near several routes belongs
  * to the selected route if that is among them, or else to the first. Lakes and
  * ponds are left out, since the base map draws them already, and so are the
- * points of the hidden groups.
+ * points of the groups that are not shown.
  */
 export function list_pois(
-  tracks: RouteTracks, selected: string | null, hidden: string[], area: Poi[],
+  tracks: RouteTracks, selected: string | null, shown: string[], area: Poi[],
 ): MapPoi[] {
   const pois = new Map<string, MapPoi>();
   const near = Object.entries(tracks)
@@ -111,7 +111,7 @@ export function list_pois(
         && (poi.route_id === null || poi.route_id !== selected)))
       continue;
     const kind = POI_KINDS.find(({ test }) => test(poi.osm_tags))!;
-    if (!hidden.includes(kind.group))
+    if (shown.includes(kind.group))
       pois.set(key, { ...poi, key, kind });
   }
   return [...pois.values()];

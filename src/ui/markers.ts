@@ -42,7 +42,7 @@ export const MARKER_KINDS = [
   { id: "other", icon: "marker-other" },
 ];
 
-/* The entry of the map filter that hides the markers, next to the groups of
+/* The entry of the map filter that shows the markers, next to the groups of
  * points of interest. Saved in trip files too.
  */
 export const MARKERS_GROUP = "markers";
