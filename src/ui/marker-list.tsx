@@ -1,25 +1,32 @@
 /* The markers of the trip, in the order the routes pass them. Those on no route
- * are the last.
+ * are the last. The details of one open under its row.
  *
  * Properties:
  *   - markers: The markers to list, sorted.
  *   - hidden: Whether the map does not show them.
  *   - opened: Id of the marker whose details are open, or null.
- *   - on_open: Opens the details of a marker, or closes them with null.
+ *   - expanded: Whether they are open here, not on the map.
+ *   - on_open: Opens the details of a marker here, or closes them with null.
  *   - on_hide: Hides all markers from the map, or shows them again.
+ *   - on_change: Reports the opened marker with every change.
+ *   - on_remove: Deletes the opened marker, once the user has confirmed it.
  */
 import { Button, mergeClasses } from "@fluentui/react-components";
 import { useTranslation } from "react-i18next";
 import { icon } from "./icon";
-import { kind_of, type MarkerView } from "./markers";
+import { MarkerDetails, MarkerText } from "./marker-details";
+import type { Marker, MarkerView } from "./markers";
 import "./marker-list.css";
 
 export function MarkerList(props: {
   markers: MarkerView[];
   hidden: boolean;
   opened: string | null;
+  expanded: boolean;
   on_open: (id: string | null) => void;
   on_hide: () => void;
+  on_change: (marker: Marker) => void;
+  on_remove: () => void;
 }) {
   const { t } = useTranslation();
   const { markers, hidden } = props;
@@ -42,22 +49,41 @@ export function MarkerList(props: {
       <ul className={mergeClasses(hidden && "hidden-markers")}>
         {markers.map((marker) => {
           const opened = marker.id === props.opened;
+          const expanded = opened && props.expanded;
           return (
-            <li key={marker.id}>
-              <button
-                type="button"
-                className={mergeClasses("marker-row", opened && "opened")}
-                aria-expanded={opened}
-                onClick={() => props.on_open(opened ? null : marker.id)}
+            <li
+              key={marker.id}
+              id={marker.id}
+              className={mergeClasses(
+                "marker-row", opened && "opened", expanded && "expanded",
+              )}
+            >
+              {/* Clicks on the button and on the text over it both end up
+                * here.
+                */}
+              <div
+                className="route-row-main"
+                onClick={() => props.on_open(expanded ? null : marker.id)}
               >
-                <span className="marker-dot">
-                  {icon(kind_of(marker).icon, 15)}
-                </span>
-                <span className="marker-row-text">
-                  <strong title={marker.title}>{marker.title}</strong>
-                  <span title={marker.place}>{marker.place}</span>
-                </span>
-              </button>
+                <button
+                  type="button"
+                  className="route-row-select"
+                  aria-label={marker.title}
+                  aria-expanded={expanded}
+                />
+                <MarkerText
+                  marker={marker}
+                  editable={expanded}
+                  on_change={props.on_change}
+                />
+              </div>
+              {expanded && (
+                <MarkerDetails
+                  marker={marker}
+                  on_change={props.on_change}
+                  on_remove={props.on_remove}
+                />
+              )}
             </li>
           );
         })}

@@ -624,14 +624,7 @@ export function RouteMap(props: {
   const has_area = useRef(false);
   const drew = useRef(false);
   const [ctl, set_ctl] = useState<MapCtl | null>(null);
-  const [card] = useState(() => {
-    const el = document.createElement("div");
-    /* A click that replaces the details takes its target out of the popup, and
-     * Leaflet would take it for a click on the map, which closes them.
-     */
-    leaflet.DomEvent.on(el, "click", leaflet.DomEvent.stopPropagation);
-    return el;
-  });
+  const [card] = useState(() => document.createElement("div"));
   const [tiles_failed, set_tiles_failed] = useState(false);
   const [menu, set_menu] =
     useState<Coord & { x: number; y: number } | null>(null);
@@ -819,11 +812,10 @@ export function RouteMap(props: {
   const lat = opened?.lat;
   const long = opened?.long;
   const is_marker = markers.some(({ id }) => id === opened_key);
-  const can_move = on_move !== null;
   useEffect(() => { opened_at.current = opened; }, [opened]);
 
   /* A marker opened in the list can be anywhere. The details over the map bring
-   * it into view, those in the sheet do not.
+   * it into view, those in the panel do not.
    */
   useEffect(() => {
     if (ctl === null || has_card || lat === undefined || long === undefined)
@@ -835,9 +827,7 @@ export function RouteMap(props: {
   useEffect(() => {
     if (ctl === null || !has_card || lat === undefined || long === undefined)
       return;
-    /* Clear of the marker, and of the map controls when it pans. Built again
-     * when the form takes the place of the details, which are not as tall.
-     */
+    /* Clear of the marker, and of the map controls when it pans. */
     const popup = leaflet.popup({
       className: "route-map-card",
       closeButton: false,
@@ -853,9 +843,7 @@ export function RouteMap(props: {
       popup.off("remove", close);
       popup.remove();
     };
-  }, [
-    ctl, card, has_card, opened_key, is_marker, can_move, lat, long, on_open,
-  ]);
+  }, [ctl, card, has_card, opened_key, is_marker, lat, long, on_open]);
 
   useImperativeHandle(props.ref, () => ({
     set_hover(point) {

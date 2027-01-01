@@ -3,8 +3,9 @@
  */
 import * as leaflet from "leaflet";
 import type { TFunction } from "i18next";
-import { dist_str } from "./i18n";
+import { dist_str, elev_str } from "./i18n";
 import { place_label, put_marker } from "./poi";
+import { ON_ROUTE_M } from "./poi-card";
 import type { Coord } from "./route-map";
 import "./markers.css";
 
@@ -28,6 +29,7 @@ export interface MarkerPass {
 export interface MarkerView extends Marker {
   title: string;
   place: string;    /* where it is along a route */
+  pass: MarkerPass | undefined;   /* where that route passes it first */
 }
 
 /* Each has a name in the catalog under marker.kind.<id>. The ids are saved in
@@ -55,6 +57,17 @@ export function kind_of(marker: Marker): (typeof MARKER_KINDS)[number] {
 
 export function marker_title(marker: Marker, t: TFunction): string {
   return marker.name.trim() || t(`marker.kind.${kind_of(marker).id}`);
+}
+
+/* What kind of place it is, and how high where a route passes it. Only the
+ * route knows that, and a slope near it can be steep.
+ */
+export function kind_str(
+  marker: Marker, pass: MarkerPass | undefined, t: TFunction,
+): string {
+  const kind = t(`marker.kind.${kind_of(marker).id}`);
+  return pass !== undefined && pass.off_m < ON_ROUTE_M
+    ? `${kind}, ${elev_str(pass.elev_m)}` : kind;
 }
 
 /* The passes of the first of the routes that passes the marker at all. */
@@ -127,19 +140,10 @@ export function draw_markers(
       continue;
     }
 
-    /* A click that did not become a drag must not close the form. */
-    marker.on("preclick", leaflet.DomEvent.stopPropagation);
     marker.dragging!.enable();
-    const box = marker.getElement()!.closest(".route-map")!;
-    marker.on("dragstart", () => box.classList.add("moving-marker"));
     marker.on("dragend", () => {
-      box.classList.remove("moving-marker");
-      /* The move draws the markers again. The click that ends the drag comes
-       * right after this and has to find the same marker, or it goes to the map
-       * and closes the form.
-       */
       const { lat, lng } = marker.getLatLng().wrap();
-      setTimeout(() => on_move({ lat, long: lng }));
+      on_move({ lat, long: lng });
     });
   }
 }

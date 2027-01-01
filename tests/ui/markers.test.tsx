@@ -8,7 +8,6 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { flushSync } from "react-dom";
 import userEvent from "@testing-library/user-event";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import * as leaflet from "leaflet";
@@ -62,13 +61,21 @@ describe("markers", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
   function mount(layout: Layout = "side", ...markers: Marker[]) {
+    return mount_with({ layout }, ...markers);
+  }
+
+  function mount_with(
+    { layout = "side", on_show_panel = () => {} }:
+      { layout?: Layout; on_show_panel?: () => void },
+    ...markers: Marker[]
+  ) {
     const view = render(
       <FluentProvider theme={webLightTheme}>
         <Doc
           layout={layout}
           panel_open
           on_title_change={() => {}}
-          on_show_panel={() => {}}
+          on_show_panel={on_show_panel}
         />
         <DialogHost />
       </FluentProvider>,
@@ -104,26 +111,26 @@ describe("markers", () => {
     await userEvent.click(
       await screen.findByRole("menuitem", { name: t("marker.add_here") }),
     );
-    return screen.getByRole("form", { name: t("marker.new_title") });
   }
 
-  async function edit_lunch() {
-    fireEvent.click(on_map("Lunch")!);
-    await userEvent.click(
-      screen.getByRole("button", { name: t("marker.edit") }),
-    );
-    return screen.getByRole("form", { name: t("marker.edit_title") });
+  /* The button of a marker in the list. */
+  function row(name: string): HTMLElement {
+    return within(screen.getByRole("region", { name: t("marker.list") }))
+      .getByRole("button", { name });
+  }
+
+  /* The title of the marker that is open in the panel, null if none is. */
+  function title_field(kind: string): HTMLInputElement | null {
+    return document.querySelector(".side-panel")!
+      .querySelector(`input[placeholder="${t(`marker.kind.${kind}`)}"]`);
   }
 
   it("adds one where the map was right-clicked", async () => {
     mount();
-    const form = await add_here();
-    const name = within(form).getByLabelText(t("marker.name"));
-    await userEvent.type(name, "Tarn");
-    await userEvent.click(within(form).getByLabelText(t("marker.kind.camp")));
-    await userEvent.type(name, "{Enter}");
-
-    expect(form).not.toBeInTheDocument();
+    await add_here();
+    expect(title_field("other")).toHaveFocus();
+    await userEvent.keyboard("Tarn");
+    await userEvent.click(screen.getByLabelText(t("marker.kind.camp")));
     expect(on_map("Tarn")).toBeInTheDocument();
     await waitFor(() => expect(calls().at(-1)).toEqual(["set_marker", {
       id: expect.any(String), lat: expect.closeTo(53.05, 1),
@@ -133,115 +140,79 @@ describe("markers", () => {
       .toBe(1);
   });
 
-  it("takes a new one back on cancel", async () => {
-    mount();
-    const form = await add_here();
-    await userEvent.type(within(form).getByLabelText(t("marker.name")), "Tarn");
-    await userEvent.click(
-      within(form).getByRole("button", { name: t("dialog.cancel") }),
-    );
-    expect(form).not.toBeInTheDocument();
-    expect(rows()).toEqual([]);
-    expect(on_map("Tarn")).toBeNull();
-    const { id } = calls()[0]![1] as Marker;
-    await waitFor(() =>
-      expect(calls().at(-1)).toEqual(["remove_marker", id]));
-  });
-
-  it("restores what it was before the edit on cancel", async () => {
+  it("opens under its row and is edited there", async () => {
     mount("side", lunch);
-    const form = await edit_lunch();
-    await userEvent.type(within(form).getByLabelText(t("marker.name")), "!");
-    await userEvent.type(within(form).getByLabelText(t("marker.note")), "?");
-    await userEvent.click(within(form).getByLabelText(t("marker.kind.water")));
+    await userEvent.click(row("Lunch"));
+    expect(row("Lunch")).toHaveAttribute("aria-expanded", "true");
+    expect(document.querySelector(".leaflet-popup")).toBeNull();
+    await userEvent.type(title_field("food")!, "!");
+    await userEvent.type(screen.getByLabelText(t("marker.note")), "?");
+    await userEvent.click(screen.getByLabelText(t("marker.kind.water")));
     expect(on_map("Lunch!")).toBeInTheDocument();
     await waitFor(() => expect(calls().at(-1)).toEqual(["set_marker", {
       ...lunch, name: "Lunch!", notes: "Flat rocks?", kind: "water",
     }]));
-
-    await userEvent.click(
-      within(form).getByRole("button", { name: t("dialog.cancel") }),
-    );
-    expect(screen.getByRole("region", { name: t("marker.label") }))
-      .toHaveTextContent("Flat rocks");
-    expect(on_map("Lunch")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(calls().at(-1)).toEqual(["set_marker", lunch]));
+    await userEvent.click(row("Lunch!"));
+    expect(title_field("water")).toBeNull();
   });
 
-  /* A browser lets React update before the click has bubbled up to the map,
-   * which then sees it come from a button that is no longer in the popup.
-   */
-  it("keeps the details open when a click there replaces them", () => {
-    mount("side", lunch);
+  it("goes from the map to the panel to be edited", async () => {
+    const on_show_panel = vi.fn();
+    mount_with({ on_show_panel }, lunch);
     fireEvent.click(on_map("Lunch")!);
-    const click = (name: string): void => {
-      const button = screen.getByRole("button", { name });
-      button.closest(".leaflet-popup-content")!
-        .addEventListener("click", () => flushSync(() => {}));
-      fireEvent.click(button);
-    };
-    click(t("marker.edit"));
-    expect(screen.getByRole("form", { name: t("marker.edit_title") }))
-      .toBeInTheDocument();
-    click(t("dialog.cancel"));
-    expect(screen.getByRole("region", { name: t("marker.label") }))
-      .toBeInTheDocument();
-  });
-
-  it("cancels only what was done since the form opened", async () => {
-    mount("side", lunch);
-    const form = await edit_lunch();
-    await userEvent.type(within(form).getByLabelText(t("marker.name")), "!");
-    await userEvent.click(
-      within(form).getByRole("button", { name: t("marker.done") }),
-    );
+    expect(row("Lunch")).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(
       screen.getByRole("button", { name: t("marker.edit") }),
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: t("dialog.cancel") }),
-    );
-    expect(on_map("Lunch!")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: t("marker.label") }))
+      .not.toBeInTheDocument();
+    expect(title_field("food")).toHaveFocus();
+    expect(on_show_panel).toHaveBeenCalled();
   });
 
-  it("can be dragged only while its form is open", async () => {
+  it("can be dragged only while it is open in the panel", async () => {
     const enable = vi.spyOn(leaflet.Handler.prototype, "enable");
-    const of_marker = (): number =>
-      enable.mock.contexts
-        .filter((handler) => "_marker" in (handler as object)).length;
+    const handlers = () => enable.mock.contexts
+      .filter((handler) => "_marker" in (handler as object));
     mount("side", lunch);
     fireEvent.click(on_map("Lunch")!);
-    expect(of_marker()).toBe(0);
-    await userEvent.click(
-      screen.getByRole("button", { name: t("marker.edit") }),
-    );
-    expect(of_marker()).toBeGreaterThan(0);
+    expect(handlers()).toEqual([]);
+    await userEvent.click(row("Lunch"));
+    const { _marker: marker } =
+      handlers().at(-1) as unknown as { _marker: leaflet.Marker };
     enable.mockRestore();
+
+    act(() => { marker.setLatLng([53.03, 18.03]).fire("dragend"); });
+    await waitFor(() => expect(dispatch.mock.calls.slice(-2)).toEqual([
+      ["end_step"], ["set_marker", {
+        ...lunch, lat: 53.03, long: expect.closeTo(18.03),
+      }],
+    ]));
+    expect(title_field("food")).toBeInTheDocument();
   });
 
-  it("makes a step to undo of each edit in the form", async () => {
-    const user = userEvent.setup();
+  it("makes a step to undo of each field", async () => {
     mount("side", lunch);
-    await edit_lunch();
-    await user.type(screen.getByLabelText(t("marker.name")), "!");
-    await user.type(screen.getByLabelText(t("marker.note")), "?");
-    await user.click(screen.getByText(t("marker.done")));
-    expect(dispatch.mock.calls.map(([name]) => name))
-      .toEqual(["end_step", "set_marker", "set_marker"]);
+    await userEvent.click(row("Lunch"));
+    await userEvent.type(title_field("food")!, "!");
+    await userEvent.type(screen.getByLabelText(t("marker.note")), "?");
+    await waitFor(() => expect(dispatch.mock.calls.map(([name]) => name))
+      .toEqual(["end_step", "set_marker", "end_step", "set_marker"]));
   });
 
-  it("closes the form when an undo changes the markers", async () => {
+  it("stays open when an undo changes the markers", async () => {
     mount("side", lunch);
-    await edit_lunch();
+    await userEvent.click(row("Lunch"));
     act_bridge(() => window.doc!.set_markers([{ ...lunch, name: "Dinner" }]));
-    expect(screen.queryByLabelText(t("marker.name"))).not.toBeInTheDocument();
-    expect(screen.getByText(t("marker.edit"))).toBeInTheDocument();
+    expect(title_field("food")).toHaveValue("Dinner");
+    act_bridge(() => window.doc!.set_markers([]));
+    act_bridge(() => window.doc!.set_markers([lunch]));
+    expect(title_field("food")).toBeNull();
   });
 
   it("deletes one only after a confirmation", async () => {
     mount("side", lunch);
-    fireEvent.click(on_map("Lunch")!);
+    await userEvent.click(row("Lunch"));
     const remove = screen.getByRole("button", { name: t("marker.delete") });
     /* The first dialog takes most of the default second to open. */
     const find_dialog = () =>
@@ -281,8 +252,7 @@ describe("markers", () => {
       id: expect.any(String), lat: 53.02, long: 18.02, kind: "camp",
       name: "Heron Hut", notes: "",
     }]]));
-    expect(screen.getByRole("form", { name: t("marker.new_title") }))
-      .toBeInTheDocument();
+    expect(title_field("camp")).toHaveValue("Heron Hut");
   });
 
   it("lists them along the routes, those on none at the end", () => {
@@ -366,15 +336,24 @@ describe("markers", () => {
 
   it("opens in the sheet of a small window", async () => {
     const { container } = mount("single", lunch);
-    await userEvent.click(within(
-      screen.getByRole("region", { name: t("marker.list") }),
-    ).getByRole("button", { name: /^Lunch/ }));
+    const list = container.querySelector(".doc-stack");
+    await userEvent.click(row("Lunch"));
+    const pane = screen.getByRole("region", { name: t("marker.selected") });
+    expect(container.querySelector(".side-panel")).toContainElement(pane);
+    expect(list).not.toBeVisible();
+    await userEvent.type(title_field("food")!, "!");
+    await userEvent.click(screen.getByLabelText(t("poi.close")));
+    expect(list).toBeVisible();
+
+    fireEvent.click(on_map("Lunch!")!);
     expect(container.querySelector(".side-panel")).toContainElement(
       screen.getByRole("region", { name: t("marker.label") }),
     );
-    expect(container.querySelector(".doc-stack")).not.toBeVisible();
-    await userEvent.click(screen.getByLabelText(t("poi.close")));
-    expect(container.querySelector(".doc-stack")).toBeVisible();
+    expect(list).not.toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("marker.edit") }),
+    );
+    expect(title_field("food")).toHaveFocus();
   });
 
   it("shows a kind of a newer version as other", () => {

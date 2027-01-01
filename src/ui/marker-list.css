@@ -32,49 +32,21 @@
 }
 
 .marker-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 2px 8px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--borderRadiusMedium);
-  background: transparent;
-  color: var(--colorNeutralForeground1);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
-.marker-row:hover {
-  background: var(--colorNeutralBackground1Hover);
+.marker-row .route-row-main {
+  padding: 0 8px;
 }
 
 .marker-row.opened {
   background: var(--colorBrandBackground2);
 }
 
-.marker-row-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.marker-row-text > * {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.marker-row-text > strong {
-  font-size: var(--fontSizeBase300);
-  line-height: var(--lineHeightBase300);
-  font-weight: var(--fontWeightSemibold);
-}
-
-.marker-row-text > span {
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase200);
-  line-height: var(--lineHeightBase200);
+/* As the selected route. */
+.marker-row.expanded {
+  border-color: var(--colorBrandStroke1);
+  background: var(--colorNeutralBackground1);
+  box-shadow: 0 0 0 1px var(--colorBrandStroke1);
 }

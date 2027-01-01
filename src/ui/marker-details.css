@@ -1,23 +1,26 @@
-.marker-form {
+.marker-details {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  padding: 4px 12px 8px;
 }
 
-.marker-form h2 {
-  margin: 0;
-  font-size: var(--fontSizeBase400);
-  line-height: 20px;
-  font-weight: var(--fontWeightSemibold);
+.marker-place {
+  overflow: hidden;
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.marker-form-kinds {
+.marker-kinds {
   display: flex;
   gap: 4px;
   margin-bottom: 4px;
 }
 
-.marker-form-kinds label {
+.marker-kinds label {
   flex: 1 1 0;
   position: relative;
   display: flex;
@@ -29,22 +32,22 @@
   cursor: pointer;
 }
 
-.marker-form-kinds label:hover {
+.marker-kinds label:hover {
   background: var(--colorNeutralBackground1Hover);
 }
 
-.marker-form-kinds label.checked {
+.marker-kinds label.checked {
   border-color: var(--colorBrandStroke1);
   background: var(--colorBrandBackground2);
   color: var(--colorBrandForeground2);
 }
 
-.marker-form-kinds label:focus-within {
+.marker-kinds label:focus-within {
   outline: 2px solid var(--colorStrokeFocus2);
 }
 
 /* Lies under the icon, which stands for it. */
-.marker-form-kinds input {
+.marker-kinds input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -52,20 +55,14 @@
   cursor: pointer;
 }
 
-.marker-form-hint {
+.marker-hint {
   color: var(--colorNeutralForeground2);
   font-size: var(--fontSizeBase200);
   line-height: var(--lineHeightBase200);
 }
 
-.marker-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
 @media (pointer: coarse) {
-  .marker-form-kinds label {
+  .marker-kinds label {
     height: 44px;
   }
 }

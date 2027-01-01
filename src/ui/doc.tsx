@@ -29,16 +29,12 @@
  *   - area_failed: Whether they could not be loaded.
  *   - shown_poi: Groups of points of interest the map shows, and the one of
  *     the markers if it shows them. Saved in the trip file.
- *   - opened_key: Key of the point of interest or id of the marker whose
- *     details are open, or null. They are over the map, or in the sheet in the
- *     single layout.
+ *   - details: The point of interest or the marker whose details are open, or
+ *     null. In the single layout they are in the sheet either way.
  *   - drawing: The route being drawn, null while there is none. The rest of the
  *     list is out of reach until it is done.
  *   - straight: Whether its next points are connected by straight lines.
- *   - renaming: Id of a route that was just drawn, until its title has the
- *     focus.
- *   - editing: Set while the form is open for the marker, which can be moved
- *     then. Holds what the marker was before, or null if it is new.
+ *   - renaming: Id of a route or marker whose title is to get the focus.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *   - profile: Handle of the selected route's elevation profile, for echoing
  *     the point under the mouse on the map. Null while the profile is closed.
@@ -99,8 +95,8 @@ import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
 import { icon } from "./icon";
 import { MarkerCard } from "./marker-card";
-import { MarkerForm } from "./marker-form";
 import { MarkerList } from "./marker-list";
+import { MarkerPane } from "./marker-pane";
 import {
   MARKERS_GROUP,
   first_passes,
@@ -199,9 +195,6 @@ export interface DocApi {
   set_area_failed(failed: boolean): void;
   /* Set which groups of points of interest the map shows. */
   set_shown_poi(groups: string[]): void;
-  /* Set the markers, which closes the form of one: it would go on from what the
-   * marker was before.
-   */
   set_markers(markers: Marker[]): void;
   /* Set where the routes pass a marker, which may be gone by then. */
   set_marker_passes(id: string, passes: MarkerPass[]): void;
@@ -222,6 +215,14 @@ export interface DocApi {
     routes: { id: string; choice: string | null; picked: boolean }[],
     titles: Record<string, string>,
   ): void;
+}
+
+/* What details are open: over the map, or in the panel, where a marker can be
+ * changed and moved.
+ */
+interface Details {
+  key: string;    /* of the point of interest, or the id of the marker */
+  at: "map" | "panel";
 }
 
 /* What the list shows and drags as one item: a route, or all routes of a
@@ -448,12 +449,10 @@ export function Doc(props: {
   const [shown_poi, set_shown_poi] = useState<string[]>([MARKERS_GROUP]);
   const [markers, set_markers] = useState<Marker[]>([]);
   const [passes, set_passes] = useState<Record<string, MarkerPass[]>>({});
-  const [opened_key, set_opened_key] = useState<string | null>(null);
+  const [details, set_details] = useState<Details | null>(null);
   const [drawing, set_drawing] = useState<Drawing | null>(null);
   const [straight, set_straight] = useState(false);
   const [renaming, set_renaming] = useState<string | null>(null);
-  const [editing, set_editing] =
-    useState<{ before: Marker | null } | null>(null);
   const map = useRef<RouteMapApi>(null);
   const profile = useRef<RouteProfileApi>(null);
 
@@ -468,8 +467,7 @@ export function Doc(props: {
       set_selected(null);
       set_markers([]);
       set_passes({});
-      set_opened_key(null);
-      set_editing(null);
+      set_details(null);
       set_drawing(null);
       set_renaming(null);
     },
@@ -555,10 +553,7 @@ export function Doc(props: {
     set_area_poi: set_area_pois,
     set_area_failed,
     set_shown_poi,
-    set_markers(all) {
-      set_markers(all);
-      set_editing(null);
-    },
+    set_markers,
     set_marker_passes(id, places) {
       set_passes((all) => ({ ...all, [id]: places }));
     },
@@ -648,14 +643,18 @@ export function Doc(props: {
     set_renaming(null);
   }, [renaming, drawing]);
 
-  /* What is typed in a field until the user leaves it is one step to undo. The
-   * form of a marker is one in whole.
-   */
+  /* As a route, which opens its details under its row too. */
+  useEffect(() => {
+    if (details?.at === "panel")
+      document.getElementById(details.key)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [details]);
+
+  /* What is typed in a field until the user leaves it is one step to undo. */
   useEffect(() => {
     const on_focus = ({ target }: FocusEvent): void => {
       if (target instanceof Element
-        && target.matches(".side-panel :is(input, textarea)")
-        && target.closest(".marker-form") === null)
+        && target.matches(".side-panel :is(input, textarea)"))
         api.end_step();
     };
     window.addEventListener("focusin", on_focus);
@@ -687,10 +686,8 @@ export function Doc(props: {
   }, [is_drawing]);
 
   /* The map keeps this between renders too. */
-  const open_details = useCallback((key: string | null): void => {
-    set_opened_key(key);
-    set_editing(null);
-  }, []);
+  const open_details = useCallback((key: string | null): void =>
+    set_details(key === null ? null : { key, at: "map" }), []);
 
   /* Kept between renders, since the map redraws the routes for a new one. */
   const hover_profile = useCallback(
@@ -708,6 +705,8 @@ export function Doc(props: {
     () => list_pois(tracks, selected, shown_poi, area_pois),
     [tracks, selected, shown_poi, area_pois],
   );
+  const opened_key = details?.key ?? null;
+  const in_panel = details?.at === "panel";
   const poi = pois.find(({ key }) => key === opened_key);
 
   function route_title(id: string): string {
@@ -730,11 +729,12 @@ export function Doc(props: {
       ...marker,
       title: marker_title(marker, t),
       place: place_str(near, route_title, t, i18n.language),
+      pass: near[0],
       route_index: at === -1 ? routes.length : at,
-      dist_m: near[0]?.dist_m ?? 0,
     };
   }).sort((a, b) =>
-    a.route_index - b.route_index || a.dist_m - b.dist_m
+    a.route_index - b.route_index
+      || (a.pass?.dist_m ?? 0) - (b.pass?.dist_m ?? 0)
   ), [markers, passes, cards, tracks, dist_str, t]);
   const markers_shown = shown_poi.includes(MARKERS_GROUP);
   const shown_markers = useMemo(
@@ -775,10 +775,11 @@ export function Doc(props: {
     api.set_marker(stored);
   }
 
-  function remove_marker(id: string): void {
-    set_markers((all) => all.filter((other) => other.id !== id));
+  function remove_marker(): void {
+    set_markers((all) => all.filter(({ id }) => id !== opened_key));
     open_details(null);
-    api.remove_marker(id);
+    api.end_step();
+    api.remove_marker(opened_key!);
   }
 
   function change_shown(groups: string[]): void {
@@ -791,12 +792,17 @@ export function Doc(props: {
       change_shown([...shown_poi, MARKERS_GROUP]);
   }
 
+  function open_in_panel(id: string): void {
+    show_markers();
+    set_details({ key: id, at: "panel" });
+    props.on_show_panel();
+  }
+
   function add_marker(at: Coord, kind = "other", name = ""): void {
     const id = `marker-${crypto.randomUUID()}`;
     set_marker({ id, lat: at.lat, long: at.long, kind, name, notes: "" });
-    show_markers();
-    set_opened_key(id);
-    set_editing({ before: null });
+    open_in_panel(id);
+    set_renaming(id);
   }
 
   function start_drawing(id: string | null): void {
@@ -845,19 +851,11 @@ export function Doc(props: {
 
   /* Kept between renders, since the map redraws the markers for a new one. */
   const on_move = useMemo(() =>
-    marker === undefined || editing === null ? null : ({ lat, long }: Coord) =>
-      set_marker({ ...marker, lat, long }),
-  [marker, editing]);
-
-  function cancel_edit(id: string): void {
-    const before = editing!.before;
-    if (before === null) {
-      remove_marker(id);
-    } else {
-      set_marker(before);
-      set_editing(null);
-    }
-  }
+    marker === undefined || !in_panel ? null : ({ lat, long }: Coord) => {
+      api.end_step();
+      set_marker({ ...marker, lat, long });
+    },
+  [marker, in_panel]);
 
   function details_card(): ReactNode {
     if (poi !== undefined)
@@ -873,19 +871,8 @@ export function Doc(props: {
           on_close={() => open_details(null)}
         />
       );
-    if (marker === undefined)
+    if (marker === undefined || in_panel)
       return null;
-    if (editing !== null)
-      return (
-        <MarkerForm
-          key={marker.id}
-          marker={marker}
-          is_new={editing.before === null}
-          on_change={set_marker}
-          on_done={() => set_editing(null)}
-          on_cancel={() => cancel_edit(marker.id)}
-        />
-      );
     const near = first_passes(
       passes[marker.id] ?? [], [selected ?? "", ...place_on],
     );
@@ -895,12 +882,8 @@ export function Doc(props: {
         place={place_str(near, route_title, t, i18n.language)}
         pass={near[0]}
         on_edit={() => {
-          api.end_step();
-          set_editing({ before: marker });
-        }}
-        on_remove={() => {
-          api.end_step();
-          remove_marker(marker.id);
+          open_in_panel(marker.id);
+          set_renaming(marker.id);
         }}
         on_close={() => open_details(null)}
       />
@@ -1157,18 +1140,28 @@ export function Doc(props: {
                 markers={marker_views}
                 hidden={!markers_shown}
                 opened={opened_key}
-                on_open={(id) => {
-                  show_markers();
-                  open_details(id);
-                }}
+                expanded={in_panel && props.layout !== "single"}
+                on_open={(id) =>
+                  id === null ? open_details(null) : open_in_panel(id)}
                 on_hide={() => change_shown(markers_shown
                   ? shown_poi.filter((id) => id !== MARKERS_GROUP)
                   : [...shown_poi, MARKERS_GROUP])}
+                on_change={set_marker}
+                on_remove={remove_marker}
               />
             </div>
           )}
         </div>
-        {details_in_sheet && <div className="doc-poi">{details_card()}</div>}
+        {details_in_sheet && (marker !== undefined && in_panel ? (
+          <MarkerPane
+            marker={marker}
+            on_back={() => open_details(null)}
+            on_change={set_marker}
+            on_remove={remove_marker}
+          />
+        ) : (
+          <div className="doc-poi">{details_card()}</div>
+        ))}
         {draw_in_sheet && draw_row()}
         {opened && !details_in_sheet && !draw_in_sheet && (
           <RoutePane

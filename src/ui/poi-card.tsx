@@ -10,6 +10,7 @@
  */
 import { Button } from "@fluentui/react-components";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { dist_str, elev_str } from "./i18n";
 import { icon } from "./icon";
 import { poi_elev, poi_name, type MapPoi } from "./poi";
@@ -58,6 +59,13 @@ export function CardHead(props: {
   );
 }
 
+/* How far a place is from a route. */
+export function off_str(off_m: number, t: TFunction): string {
+  return off_m < ON_ROUTE_M
+    ? t("poi.on_route")
+    : t("poi.off_route", { dist: elev_str(off_m) });
+}
+
 /* Where a place is along a route, and how far from it. */
 export function CardPlace(props: { place: string; off_m: number | null }) {
   const { t } = useTranslation();
@@ -66,11 +74,7 @@ export function CardPlace(props: { place: string; off_m: number | null }) {
     <div>
       {props.place}
       {off_m !== null && (
-        <div className="poi-card-off">
-          {off_m < ON_ROUTE_M
-            ? t("poi.on_route")
-            : t("poi.off_route", { dist: elev_str(off_m) })}
-        </div>
+        <div className="poi-card-off">{off_str(off_m, t)}</div>
       )}
     </div>
   );

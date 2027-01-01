@@ -47,11 +47,6 @@
   }
 }
 
-/* The form would cover the place the marker is dragged to. */
-.route-map.moving-marker .route-map-card {
-  visibility: hidden;
-}
-
 /* The same marker away from the map, in the list and on the profile. */
 .marker-dot {
   flex: none;
