@@ -328,6 +328,20 @@ describe("markers", () => {
     expect(zoom_to).toBeDisabled();
   });
 
+  it("hides them from the list and shows them again", async () => {
+    mount("side", lunch);
+    await userEvent.click(
+      screen.getByRole("button", { name: t("marker.hide") }),
+    );
+    expect(on_map("Lunch")).toBeNull();
+    await waitFor(() => expect(dispatch)
+      .toHaveBeenLastCalledWith("set_shown_poi", []));
+    await userEvent.click(
+      screen.getByRole("button", { name: t("marker.show") }),
+    );
+    expect(on_map("Lunch")).toBeInTheDocument();
+  });
+
   it("hides them with the filter and shows them from the list", async () => {
     mount("side", lunch);
     await userEvent.click(
@@ -354,7 +368,7 @@ describe("markers", () => {
     const { container } = mount("single", lunch);
     await userEvent.click(within(
       screen.getByRole("region", { name: t("marker.list") }),
-    ).getByRole("button"));
+    ).getByRole("button", { name: /^Lunch/ }));
     expect(container.querySelector(".side-panel")).toContainElement(
       screen.getByRole("region", { name: t("marker.label") }),
     );

@@ -6,7 +6,7 @@
  *   - hidden: Whether the map does not show them.
  *   - opened: Id of the marker whose details are open, or null.
  *   - on_open: Opens the details of a marker, or closes them with null.
- *   - on_show: Shows the markers on the map again.
+ *   - on_hide: Hides all markers from the map, or shows them again.
  */
 import { Button, mergeClasses } from "@fluentui/react-components";
 import { useTranslation } from "react-i18next";
@@ -19,21 +19,23 @@ export function MarkerList(props: {
   hidden: boolean;
   opened: string | null;
   on_open: (id: string | null) => void;
-  on_show: () => void;
+  on_hide: () => void;
 }) {
   const { t } = useTranslation();
   const { markers, hidden } = props;
+  const hide_label = t(hidden ? "marker.show" : "marker.hide");
   return (
     <section className="marker-list" aria-label={t("marker.list")}>
       <div className="marker-list-head">
         <h2>{t("marker.list")}</h2>
-        {hidden && (
-          <>
-            <span>{t("marker.hidden")}</span>
-            <Button appearance="subtle" size="small" onClick={props.on_show}>
-              {t("marker.show")}
-            </Button>
-          </>
+        {markers.length > 0 && (
+          <Button
+            appearance="subtle"
+            title={hide_label}
+            aria-label={hide_label}
+            icon={icon(hidden ? "eye-off" : "eye", 16)}
+            onClick={props.on_hide}
+          />
         )}
       </div>
       {markers.length === 0 && <p>{t("marker.empty")}</p>}

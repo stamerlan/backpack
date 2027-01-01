@@ -1161,7 +1161,9 @@ export function Doc(props: {
                   show_markers();
                   open_details(id);
                 }}
-                on_show={show_markers}
+                on_hide={() => change_shown(markers_shown
+                  ? shown_poi.filter((id) => id !== MARKERS_GROUP)
+                  : [...shown_poi, MARKERS_GROUP])}
               />
             </div>
           )}

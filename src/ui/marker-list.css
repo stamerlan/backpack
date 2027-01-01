@@ -1,11 +1,8 @@
 .marker-list-head {
   display: flex;
   align-items: center;
-  gap: 4px;
   min-height: 32px;
-  padding: 0 4px;
-  color: var(--colorNeutralForeground2);
-  font-size: var(--fontSizeBase200);
+  padding: 0 5px 0 4px;
 }
 
 .marker-list h2 {
