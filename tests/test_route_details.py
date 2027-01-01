@@ -434,6 +434,39 @@ def test_inflight_dedup_avoids_double_fetch(
     cache.close()
 
 
+def test_a_shared_fetch_that_fails_is_not_cached(tmp_path: "Path") -> None:
+    """Tiles must not be cached as empty when another load failed on them."""
+    cache = PoiCache(tmp_path / "poi.sqlite3")
+    rd = RouteDetails(cache=cache)
+    entered = threading.Event()
+    gate = threading.Event()
+
+    def failing_query(
+        ql: str, timeout_s: float = 90, retries: int = 3
+    ) -> overpy.Result:
+        entered.set()
+        gate.wait(5)
+        raise OSError("offline")
+
+    rd._overpass.query = failing_query  # type: ignore[method-assign]
+    tiles = frozenset({tile_of(48.0, 24.0)})
+
+    async def run() -> list[object]:
+        first = asyncio.ensure_future(rd.load_tiles(tiles))
+        await asyncio.to_thread(entered.wait, 5)
+        second = asyncio.ensure_future(rd.load_tiles(tiles))
+        await asyncio.sleep(0.1)    # until it waits for the first
+        gate.set()
+        return list(await asyncio.gather(
+            first, second, return_exceptions=True
+        ))
+
+    assert [type(r) for r in asyncio.run(run())] == [OSError, OSError]
+    assert cache.get(tiles, filters_hash(POI_FILTERS))[1] == tiles
+    rd.cancel()
+    cache.close()
+
+
 def test_load_tiles_returns_every_poi_of_the_tiles() -> None:
     rd, captured = make_rd(result_from(
         node(1, 48.0, 24.0, natural="peak"),

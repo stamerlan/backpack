@@ -196,16 +196,10 @@ class RouteDetails:
                         fut_owned.set_exception(exc)
             raise
 
-        # Collect results from tiles another worker was fetching.
+        # Collect results from tiles another worker was fetching. Its failure is
+        # ours too: an empty tile would be cached as one without POIs.
         for tile, fut_ext in waited.items():
-            try:
-                result[tile] = fut_ext.result()
-            except CancelledError:
-                raise
-            except Exception:
-                # Treat a peer failure as a miss - the tile simply
-                # won't contribute POIs this time.
-                result[tile] = []
+            result[tile] = fut_ext.result()
 
         return result
 
