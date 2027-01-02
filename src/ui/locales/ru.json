@@ -192,10 +192,11 @@
       "satellite": "Спутник"
     },
     "attribution": {
-      "opentopo": "Данные карты: (C) участники OpenStreetMap, SRTM | Стиль карты: (C) OpenTopoMap (CC-BY-SA)",
-      "osm": "(C) участники OpenStreetMap",
-      "cyclosm": "CyclOSM | (C) участники OpenStreetMap",
-      "satellite": "Тайлы (C) Esri, Maxar, Earthstar Geographics"
+      "opentopo": "Данные карты: (C) участники {{osm}}, SRTM | Стиль карты: (C) OpenTopoMap (CC-BY-SA)",
+      "osm": "(C) участники {{osm}}",
+      "cyclosm": "CyclOSM | (C) участники {{osm}}",
+      "satellite": "Тайлы (C) Esri, Maxar, Earthstar Geographics | Данные карты: (C) участники {{osm}}",
+      "fix": "Исправить карту"
     }
   },
   "poi": {

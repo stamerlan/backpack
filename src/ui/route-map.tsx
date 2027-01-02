@@ -389,15 +389,25 @@ function create_map(
  * switcher is rebuilt in order so a language switch keeps the layers stable,
  * and the visible layer's attribution is swapped in place; Leaflet handles
  * the rest as the user toggles layers, reading the updated layer options.
+ *
+ * Every layer credits OpenStreetMap, even one without its data: the trails and
+ * the points of interest over it come from there. The servers of both ask for
+ * the link to report errors in the map.
  */
 function apply_locale(ctl: MapCtl, t: TFunction): void {
   ctl.fit.title = t("route_map.fit");
   ctl.fit.setAttribute("aria-label", ctl.fit.title);
+  const osm_link = (page: string, label: string) =>
+    `<a href="https://www.openstreetmap.org/${page}" target="_blank" ` +
+    `rel="noreferrer">${label}</a>`;
+  const osm = osm_link("copyright", "OpenStreetMap");
+  const fix = osm_link("fixthemap", t("route_map.attribution.fix"));
   for (const tile of ctl.tiles)
     ctl.layers.removeLayer(tile.layer);
   for (const tile of ctl.tiles) {
     const label = t(`route_map.layer.${tile.spec.id}`);
-    const attribution = t(`route_map.attribution.${tile.spec.id}`);
+    const credits = t(`route_map.attribution.${tile.spec.id}`, { osm });
+    const attribution = `${credits} | ${fix}`;
     ctl.layers.addBaseLayer(tile.layer, label);
     if (ctl.map.hasLayer(tile.layer)) {
       if (tile.attribution !== "")

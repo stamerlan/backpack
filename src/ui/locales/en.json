@@ -192,10 +192,11 @@
       "satellite": "Satellite"
     },
     "attribution": {
-      "opentopo": "Map data: (C) OpenStreetMap contributors, SRTM | Map style: (C) OpenTopoMap (CC-BY-SA)",
-      "osm": "(C) OpenStreetMap contributors",
-      "cyclosm": "CyclOSM | (C) OpenStreetMap contributors",
-      "satellite": "Tiles (C) Esri, Maxar, Earthstar Geographics"
+      "opentopo": "Map data: (C) {{osm}} contributors, SRTM | Map style: (C) OpenTopoMap (CC-BY-SA)",
+      "osm": "(C) {{osm}} contributors",
+      "cyclosm": "CyclOSM | (C) {{osm}} contributors",
+      "satellite": "Tiles (C) Esri, Maxar, Earthstar Geographics | Map data: (C) {{osm}} contributors",
+      "fix": "Fix the map"
     }
   },
   "poi": {

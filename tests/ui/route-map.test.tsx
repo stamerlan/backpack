@@ -474,6 +474,17 @@ describe("route map", () => {
       expect(on_open).toHaveBeenLastCalledWith(null);
     });
 
+    it.each(["opentopo", "osm", "cyclosm", "satellite"])(
+      "credits OpenStreetMap on the %s layer", (layer) => {
+        mount_map({ tracks });
+        fireEvent.click(screen.getByLabelText(t(`route_map.layer.${layer}`)));
+        expect(screen.getByRole("link", { name: "OpenStreetMap" }))
+          .toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+        expect(screen.getByRole("link", { name: "Fix the map" }))
+          .toHaveAttribute("href", "https://www.openstreetmap.org/fixthemap");
+      },
+    );
+
     it("keeps the opened marker clear of the attribution", () => {
       const { container } = mount_map({
         tracks: with_pois(spring(1, 18, "Cold Spring")), opened: "n1",
