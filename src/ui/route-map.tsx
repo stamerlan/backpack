@@ -624,6 +624,7 @@ export function RouteMap(props: {
   const is_picking = on_pick !== null;
   const host = useRef<HTMLDivElement>(null);
   const opened_at = useRef<Coord | undefined>(undefined);
+  const popup = useRef<leaflet.Popup | null>(null);
   const pointer = useRef<Coord | null>(null);
   const has_area = useRef(false);
   const drew = useRef(false);
@@ -835,21 +836,24 @@ export function RouteMap(props: {
   useEffect(() => {
     if (ctl === null || !has_card || lat === undefined || long === undefined)
       return;
-    /* Clear of the marker, and of the map controls when it pans. */
-    const popup = leaflet.popup({
+    /* Clear of the marker, and both of the map controls when it pans. */
+    const above = is_marker ? PIN_HEIGHT : 14;
+    const shown = leaflet.popup({
       className: "route-map-card",
       closeButton: false,
       minWidth: 264,
       maxWidth: 264,
-      offset: [0, is_marker ? -PIN_HEIGHT : -14],
+      offset: [0, -above],
       autoPanPaddingTopLeft: [12, 12],
-      autoPanPaddingBottomRight: [56, 48],
+      autoPanPaddingBottomRight: [56, 48 + above],
     }).setLatLng([lat, long]).setContent(card).openOn(ctl.map);
     const close = (): void => on_open(null);
-    popup.on("remove", close);
+    shown.on("remove", close);
+    popup.current = shown;
     return () => {
-      popup.off("remove", close);
-      popup.remove();
+      popup.current = null;
+      shown.off("remove", close);
+      shown.remove();
     };
   }, [ctl, card, has_card, opened_key, is_marker, lat, long, on_open]);
 
@@ -864,6 +868,9 @@ export function RouteMap(props: {
           ctl.map, leaflet.latLngBounds(points.map(to_coords)),
           Math.max(PLACE_ZOOM, ctl.map.getZoom()),
         );
+      /* A place in the middle of a low map leaves no room for its details. */
+      if (points.length === 1)
+        popup.current?.update();
     },
   }), [ctl]);
 
