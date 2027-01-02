@@ -260,7 +260,7 @@
     "delete_confirm_text": "This removes the marker and its note from the trip.",
     "note": "Note",
     "kinds": "Type",
-    "move_hint": "Drag the marker on the map to move it.",
+    "move_hint": "Drag the marker to move it",
     "kind": {
       "camp": "Camp",
       "food": "Food",

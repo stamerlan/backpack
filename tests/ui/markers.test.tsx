@@ -217,7 +217,9 @@ describe("markers", () => {
     await userEvent.type(screen.getByLabelText(t("marker.note")), "?");
     await userEvent.click(screen.getByLabelText(t("marker.kind.water")));
     expect(on_map("Lunch!")).toBeInTheDocument();
-    expect(card()).toHaveTextContent("Lunch!WaterNot on a routeFlat rocks?");
+    expect(card()).toHaveTextContent(
+      "Lunch!WaterNot on a routeFlat rocks?Drag",
+    );
     await waitFor(() => expect(calls().at(-1)).toEqual(["set_marker", {
       ...lunch, name: "Lunch!", notes: "Flat rocks?", kind: "water",
     }]));

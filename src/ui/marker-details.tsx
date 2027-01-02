@@ -168,7 +168,6 @@ export function MarkerDetails(props: {
         onChange={(_event, { value }) =>
           props.on_change({ ...marker, notes: value })}
       />
-      <div className="marker-hint">{t("marker.move_hint")}</div>
       <div className="route-row-actions">
         <Button
           appearance="subtle"

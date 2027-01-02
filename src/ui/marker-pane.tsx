@@ -50,6 +50,9 @@ export function MarkerPane(props: {
         on_zoom={props.on_zoom}
         on_change={props.on_change}
       />
+      <div className="marker-hint marker-pane-hint">
+        {t("marker.move_hint")}
+      </div>
     </section>
   );
 }

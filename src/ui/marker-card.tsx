@@ -42,6 +42,7 @@ export function MarkerCard(props: {
       {marker.notes.trim() !== "" && (
         <div className="marker-card-note">{marker.notes}</div>
       )}
+      <div className="marker-hint">{t("marker.move_hint")}</div>
       <div className="poi-card-actions">
         {props.on_edit !== null && (
           <Button
