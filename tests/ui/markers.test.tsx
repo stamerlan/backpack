@@ -71,15 +71,16 @@ describe("markers", () => {
   }
 
   function mount_with(
-    { layout = "side", on_show_panel = () => {} }:
-      { layout?: Layout; on_show_panel?: () => void },
+    { layout = "side", panel_open = true, on_show_panel = () => {} }: {
+      layout?: Layout; panel_open?: boolean; on_show_panel?: () => void;
+    },
     ...markers: Marker[]
   ) {
     const view = render(
       <FluentProvider theme={webLightTheme}>
         <Doc
           layout={layout}
-          panel_open
+          panel_open={panel_open}
           on_title_change={() => {}}
           on_show_panel={on_show_panel}
         />
@@ -123,6 +124,11 @@ describe("markers", () => {
   function row(name: string): HTMLElement {
     return within(screen.getByRole("region", { name: t("marker.list") }))
       .getByRole("button", { name });
+  }
+
+  /* The details over the map. */
+  function card(): HTMLElement | null {
+    return screen.queryByRole("region", { name: t("marker.label") });
   }
 
   /* The title of the marker that is open in the panel, null if none is. */
@@ -173,21 +179,36 @@ describe("markers", () => {
 
     await userEvent.click(add);
     click_map();
-    click_map();
     expect(bar()).not.toBeInTheDocument();
     expect(title_field("other")).toHaveFocus();
+    click_map();
     await waitFor(() => expect(calls()).toHaveLength(1));
   });
 
-  it("opens under its row and is edited there", async () => {
+  it("opens over the map and under its row from both", async () => {
+    mount("side", lunch);
+    for (const open of [
+      () => userEvent.click(row("Lunch")),
+      () => fireEvent.click(on_map("Lunch")!),
+    ]) {
+      await open();
+      expect(card()).toHaveTextContent("Flat rocks");
+      expect(row("Lunch")).toHaveAttribute("aria-expanded", "true");
+      expect(title_field("food")).toHaveValue("Lunch");
+      await userEvent.click(row("Lunch"));
+      expect(card()).toBeNull();
+      expect(title_field("food")).toBeNull();
+    }
+  });
+
+  it("is edited under its row", async () => {
     mount("side", lunch);
     await userEvent.click(row("Lunch"));
-    expect(row("Lunch")).toHaveAttribute("aria-expanded", "true");
-    expect(document.querySelector(".leaflet-popup")).toBeNull();
     await userEvent.type(title_field("food")!, "!");
     await userEvent.type(screen.getByLabelText(t("marker.note")), "?");
     await userEvent.click(screen.getByLabelText(t("marker.kind.water")));
     expect(on_map("Lunch!")).toBeInTheDocument();
+    expect(card()).toHaveTextContent("Lunch!WaterNot on a routeFlat rocks?");
     await waitFor(() => expect(calls().at(-1)).toEqual(["set_marker", {
       ...lunch, name: "Lunch!", notes: "Flat rocks?", kind: "water",
     }]));
@@ -195,17 +216,14 @@ describe("markers", () => {
     expect(title_field("water")).toBeNull();
   });
 
-  it("goes from the map to the panel to be edited", async () => {
+  it("leads from the map to a closed panel", async () => {
     const on_show_panel = vi.fn();
-    mount_with({ on_show_panel }, lunch);
+    mount_with({ on_show_panel, panel_open: false }, lunch);
     fireEvent.click(on_map("Lunch")!);
-    expect(row("Lunch")).toHaveAttribute("aria-expanded", "false");
+    expect(on_show_panel).not.toHaveBeenCalled();
     await userEvent.click(
       screen.getByRole("button", { name: t("marker.edit") }),
     );
-    expect(screen.queryByRole("region", { name: t("marker.label") }))
-      .not.toBeInTheDocument();
-    expect(title_field("food")).toHaveFocus();
     expect(on_show_panel).toHaveBeenCalled();
   });
 
@@ -216,8 +234,7 @@ describe("markers", () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     const flag = screen.getByRole("button", { name: "Flag Lunch" });
     await userEvent.click(flag);
-    expect(screen.getByRole("region", { name: t("marker.label") }))
-      .toBeInTheDocument();
+    expect(card()).toBeInTheDocument();
     expect(scroll).not.toHaveBeenCalled();
     await userEvent.click(flag);
 
@@ -226,14 +243,13 @@ describe("markers", () => {
     scroll.mockRestore();
   });
 
-  it("can be dragged only while it is open in the panel", async () => {
+  it("can be dragged only while it is open", async () => {
     const enable = vi.spyOn(leaflet.Handler.prototype, "enable");
     const handlers = () => enable.mock.contexts
       .filter((handler) => "_marker" in (handler as object));
     mount("side", lunch);
-    fireEvent.click(on_map("Lunch")!);
     expect(handlers()).toEqual([]);
-    await userEvent.click(row("Lunch"));
+    fireEvent.click(on_map("Lunch")!);
     const { _marker: marker } =
       handlers().at(-1) as unknown as { _marker: leaflet.Marker };
     enable.mockRestore();
@@ -332,12 +348,11 @@ describe("markers", () => {
       "m1", [pass("r1", 3.8), pass("r2", 1, 70)],
     ));
     fireEvent.click(on_map("Lunch")!);
-    const card = screen.getByRole("region", { name: t("marker.label") });
-    expect(card).toHaveTextContent(
+    expect(card()).toHaveTextContent(
       "Food, 2,059 m3.80 km into North PassOn the routeFlat rocks"
     );
     await userEvent.click(screen.getByRole("button", { name: "Grey Peak" }));
-    expect(card).toHaveTextContent(
+    expect(card()).toHaveTextContent(
       "Food1.00 km into Grey Peak70 m off the route"
     );
   });
@@ -419,14 +434,9 @@ describe("markers", () => {
     expect(list).toBeVisible();
 
     fireEvent.click(on_map("Lunch!")!);
-    expect(container.querySelector(".side-panel")).toContainElement(
-      screen.getByRole("region", { name: t("marker.label") }),
-    );
+    expect(title_field("food")).toHaveValue("Lunch!");
+    expect(card()).toBeNull();
     expect(list).not.toBeVisible();
-    await userEvent.click(
-      screen.getByRole("button", { name: t("marker.edit") }),
-    );
-    expect(title_field("food")).toHaveFocus();
   });
 
   it("shows a kind of a newer version as other", () => {

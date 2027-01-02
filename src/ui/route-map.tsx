@@ -32,8 +32,7 @@
  *     the map has moved. Null once it is too far out for that or none are to
  *     show. Retry is set if the user asks for them again after they could not
  *     be loaded.
- *   - on_move: Reports the place the opened marker was dragged to. Null while
- *     it stays where it is.
+ *   - on_move: Reports the place the opened marker was dragged to.
  *
  * State:
  *   - ctl: The Leaflet handles, null until the host has a size.
@@ -612,7 +611,7 @@ export function RouteMap(props: {
   on_start: (at: Coord) => void;
   on_pick: ((at: Coord) => void) | null;
   on_view: (area: Area | null, retry: boolean) => void;
-  on_move: ((at: Coord) => void) | null;
+  on_move: (at: Coord) => void;
   filter?: ReactNode;
   children?: ReactNode;
   ref?: Ref<RouteMapApi>;

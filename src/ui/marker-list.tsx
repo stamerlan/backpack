@@ -5,8 +5,7 @@
  *   - markers: The markers to list, sorted.
  *   - hidden: Whether the map does not show them.
  *   - opened: Id of the marker whose details are open, or null.
- *   - expanded: Whether they are open here, not on the map.
- *   - on_open: Opens the details of a marker here, or closes them with null.
+ *   - on_open: Opens the details of a marker, or closes them with null.
  *   - on_add: Lets the user pick the place of a new marker.
  *   - on_hide: Hides all markers from the map, or shows them again.
  *   - on_zoom: Shows the opened marker on the map close up.
@@ -24,7 +23,6 @@ export function MarkerList(props: {
   markers: MarkerView[];
   hidden: boolean;
   opened: string | null;
-  expanded: boolean;
   on_open: (id: string | null) => void;
   on_add: () => void;
   on_hide: () => void;
@@ -53,35 +51,32 @@ export function MarkerList(props: {
       <ul className={mergeClasses(hidden && "hidden-markers")}>
         {markers.map((marker) => {
           const opened = marker.id === props.opened;
-          const expanded = opened && props.expanded;
           return (
             <li
               key={marker.id}
               id={marker.id}
-              className={mergeClasses(
-                "marker-row", opened && "opened", expanded && "expanded",
-              )}
+              className={mergeClasses("marker-row", opened && "opened")}
             >
               {/* Clicks on the button and on the text over it both end up
                 * here.
                 */}
               <div
                 className="route-row-main"
-                onClick={() => props.on_open(expanded ? null : marker.id)}
+                onClick={() => props.on_open(opened ? null : marker.id)}
               >
                 <button
                   type="button"
                   className="route-row-select"
                   aria-label={marker.title}
-                  aria-expanded={expanded}
+                  aria-expanded={opened}
                 />
                 <MarkerText
                   marker={marker}
-                  editable={expanded}
+                  editable={opened}
                   on_change={props.on_change}
                 />
               </div>
-              {expanded && (
+              {opened && (
                 <MarkerDetails
                   marker={marker}
                   on_zoom={props.on_zoom}

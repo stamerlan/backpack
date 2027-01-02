@@ -82,7 +82,7 @@ function map_view(
       on_hover={on_hover}
       on_open={on_open}
       on_add={() => {}}
-      on_move={null}
+      on_move={() => {}}
     />
   );
 }

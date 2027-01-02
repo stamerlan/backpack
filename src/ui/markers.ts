@@ -104,15 +104,15 @@ const PIN =
   "M17 41C17 41 2 27.5 2 17a15 15 0 0 1 30 0C32 27.5 17 41 17 41z";
 
 /* Draws the markers in place of those in the layer, over all points of
- * interest. The one that can be moved is the opened one while on_move is set.
- * Without on_open they only show their names.
+ * interest. Only the opened one can be moved. Without on_open they only show
+ * their names.
  */
 export function draw_markers(
   layer: leaflet.LayerGroup,
   markers: MarkerView[],
   opened: string | null,
   on_open: ((key: string | null) => void) | null,
-  on_move: ((at: Coord) => void) | null,
+  on_move: (at: Coord) => void,
 ): void {
   layer.clearLayers();
   for (const view of markers) {
@@ -129,14 +129,13 @@ export function draw_markers(
     }, is_opened ? 4000 : 3000, view.title, on_open !== null);
     /* Without a listener a right click would offer to add a marker here. */
     marker.on("contextmenu", () => {});
-    if (!is_opened || on_move === null) {
+    if (!is_opened) {
       if (on_open !== null)
-        marker.on("click", () => on_open(is_opened ? null : view.id));
-      if (!is_opened)
-        marker.bindTooltip(() => place_label(view.title, view.place), {
-          className: "poi-label", direction: "top", offset: [0, -PIN_HEIGHT],
-          opacity: 1,
-        });
+        marker.on("click", () => on_open(view.id));
+      marker.bindTooltip(() => place_label(view.title, view.place), {
+        className: "poi-label", direction: "top", offset: [0, -PIN_HEIGHT],
+        opacity: 1,
+      });
       continue;
     }
 

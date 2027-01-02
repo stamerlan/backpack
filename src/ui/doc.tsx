@@ -30,7 +30,7 @@
  *   - shown_poi: Groups of points of interest the map shows, and the one of
  *     the markers if it shows them. Saved in the trip file.
  *   - details: The point of interest or the marker whose details are open, or
- *     null. In the single layout they are in the sheet either way.
+ *     null. In the single layout they are only in the sheet.
  *   - drawing: The route being drawn, null while there is none. The rest of the
  *     list is out of reach until it is done.
  *   - straight: Whether its next points are connected by straight lines.
@@ -218,12 +218,12 @@ export interface DocApi {
   ): void;
 }
 
-/* What details are open and where that was done. In the panel a marker can be
- * changed and moved. From the map and the profile they open over the map.
+/* What details are open. Those of a marker are in the panel, where it can be
+ * changed, and over the map.
  */
 interface Details {
   key: string;    /* of the point of interest, or the id of the marker */
-  at: "map" | "profile" | "panel";
+  from_profile: boolean;
 }
 
 /* What the list shows and drags as one item: a route, or all routes of a
@@ -648,7 +648,7 @@ export function Doc(props: {
 
   /* As a route. The profile must not move away from under the mouse. */
   useEffect(() => {
-    if (details !== null && details.at !== "profile")
+    if (details !== null && !details.from_profile)
       document.getElementById(details.key)
         ?.scrollIntoView({ block: "nearest" });
   }, [details]);
@@ -699,7 +699,7 @@ export function Doc(props: {
 
   /* The map keeps this between renders too. */
   const open_details = useCallback((key: string | null): void =>
-    set_details(key === null ? null : { key, at: "map" }), []);
+    set_details(key === null ? null : { key, from_profile: false }), []);
 
   /* Kept between renders, since the map redraws the routes for a new one. */
   const hover_profile = useCallback(
@@ -718,7 +718,6 @@ export function Doc(props: {
     [tracks, selected, shown_poi, area_pois],
   );
   const opened_key = details?.key ?? null;
-  const in_panel = details?.at === "panel";
   const poi = pois.find(({ key }) => key === opened_key);
 
   function route_title(id: string): string {
@@ -774,7 +773,7 @@ export function Doc(props: {
         label: view.title,
         opened: view.id === opened_key,
         on_click: () => set_details(
-          view.id === opened_key ? null : { key: view.id, at: "profile" },
+          view.id === opened_key ? null : { key: view.id, from_profile: true },
         ),
       }))
   ), [shown_markers, passes, selected, opened_key]);
@@ -805,17 +804,17 @@ export function Doc(props: {
       change_shown([...shown_poi, MARKERS_GROUP]);
   }
 
-  function open_in_panel(id: string): void {
-    show_markers();
-    set_details({ key: id, at: "panel" });
+  function rename_marker(id: string): void {
     props.on_show_panel();
+    set_renaming(id);
   }
 
   function add_marker(at: Coord, kind = "other", name = ""): void {
     const id = `marker-${crypto.randomUUID()}`;
     set_marker({ id, lat: at.lat, long: at.long, kind, name, notes: "" });
-    open_in_panel(id);
-    set_renaming(id);
+    show_markers();
+    open_details(id);
+    rename_marker(id);
   }
 
   function start_drawing(id: string | null): void {
@@ -864,12 +863,10 @@ export function Doc(props: {
   }
 
   /* Kept between renders, since the map redraws the markers for a new one. */
-  const on_move = useMemo(() =>
-    marker === undefined || !in_panel ? null : ({ lat, long }: Coord) => {
-      api.end_step();
-      set_marker({ ...marker, lat, long });
-    },
-  [marker, in_panel]);
+  const on_move = useCallback(({ lat, long }: Coord): void => {
+    api.end_step();
+    set_marker({ ...marker!, lat, long });
+  }, [marker]);
 
   function details_card(): ReactNode {
     if (poi !== undefined)
@@ -885,7 +882,7 @@ export function Doc(props: {
           on_close={() => open_details(null)}
         />
       );
-    if (marker === undefined || in_panel)
+    if (marker === undefined)
       return null;
     const near = first_passes(
       passes[marker.id] ?? [], [selected ?? "", ...place_on],
@@ -895,10 +892,7 @@ export function Doc(props: {
         marker={marker}
         place={place_str(near, route_title, t, i18n.language)}
         pass={near[0]}
-        on_edit={() => {
-          open_in_panel(marker.id);
-          set_renaming(marker.id);
-        }}
+        on_edit={props.panel_open ? null : () => rename_marker(marker.id)}
         on_close={() => open_details(null)}
       />
     );
@@ -1153,10 +1147,11 @@ export function Doc(props: {
               <MarkerList
                 markers={marker_views}
                 hidden={!markers_shown}
-                opened={opened_key}
-                expanded={in_panel && props.layout !== "single"}
-                on_open={(id) =>
-                  id === null ? open_details(null) : open_in_panel(id)}
+                opened={props.layout === "single" ? null : opened_key}
+                on_open={(id) => {
+                  show_markers();
+                  open_details(id);
+                }}
                 on_add={() => {
                   open_details(null);
                   set_placing(true);
@@ -1171,7 +1166,7 @@ export function Doc(props: {
             </div>
           )}
         </div>
-        {details_in_sheet && (marker !== undefined && in_panel ? (
+        {details_in_sheet && (marker !== undefined ? (
           <MarkerPane
             marker={marker}
             on_back={() => open_details(null)}

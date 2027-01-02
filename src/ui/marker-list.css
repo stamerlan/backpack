@@ -47,12 +47,8 @@
   padding: 0 8px;
 }
 
-.marker-row.opened {
-  background: var(--colorBrandBackground2);
-}
-
 /* As the selected route. */
-.marker-row.expanded {
+.marker-row.opened {
   border-color: var(--colorBrandStroke1);
   background: var(--colorNeutralBackground1);
   box-shadow: 0 0 0 1px var(--colorBrandStroke1);

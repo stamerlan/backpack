@@ -1,10 +1,11 @@
-/* The details of a marker, shown where those of a point of interest are.
+/* The details of a marker over the map, next to it.
  *
  * Properties:
  *   - marker: The marker to describe.
  *   - place: Where it is along a route.
  *   - pass: Where that route passes it first, if any does.
- *   - on_edit: Opens the marker in the panel, where it can be changed.
+ *   - on_edit: Shows the panel, where the marker can be changed. Null while it
+ *     is shown.
  *   - on_close: Closes the card.
  */
 import { Button } from "@fluentui/react-components";
@@ -23,7 +24,7 @@ export function MarkerCard(props: {
   marker: MarkerView;
   place: string;
   pass: MarkerPass | undefined;
-  on_edit: () => void;
+  on_edit: (() => void) | null;
   on_close: () => void;
 }) {
   const { t } = useTranslation();
@@ -41,16 +42,18 @@ export function MarkerCard(props: {
       {marker.notes.trim() !== "" && (
         <div className="marker-card-note">{marker.notes}</div>
       )}
-      <div className="poi-card-actions">
-        <Button
-          appearance="subtle"
-          size="small"
-          icon={icon("edit", 16)}
-          onClick={props.on_edit}
-        >
-          {t("marker.edit")}
-        </Button>
-      </div>
+      {props.on_edit !== null && (
+        <div className="poi-card-actions">
+          <Button
+            appearance="subtle"
+            size="small"
+            icon={icon("edit", 16)}
+            onClick={props.on_edit}
+          >
+            {t("marker.edit")}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

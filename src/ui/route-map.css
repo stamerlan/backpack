@@ -164,6 +164,13 @@
 .route-map-card .leaflet-popup-content {
   margin: 12px 14px;
 }
+/* It would stay behind until the marker is dropped. */
+.route-map:has(
+  .marker-mark.opened.leaflet-drag-target,
+  .marker-mark.opened .leaflet-drag-target
+) .route-map-card {
+  visibility: hidden;
+}
 
 @media (pointer: coarse) {
   .route-map .leaflet-bar a {
