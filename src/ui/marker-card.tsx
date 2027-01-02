@@ -4,11 +4,12 @@
  *   - marker: The marker to describe.
  *   - place: Where it is along a route.
  *   - pass: Where that route passes it first, if any does.
+ *   - actions: The buttons that close it.
  *   - on_edit: Shows the panel, where the marker can be changed. Null while it
  *     is shown.
- *   - on_close: Closes the card.
  */
 import { Button } from "@fluentui/react-components";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { icon } from "./icon";
 import {
@@ -24,8 +25,8 @@ export function MarkerCard(props: {
   marker: MarkerView;
   place: string;
   pass: MarkerPass | undefined;
+  actions: ReactNode;
   on_edit: (() => void) | null;
-  on_close: () => void;
 }) {
   const { t } = useTranslation();
   const { marker, pass } = props;
@@ -36,14 +37,13 @@ export function MarkerCard(props: {
         icon={kind_of(marker).icon}
         title={marker.title}
         about={kind_str(marker, pass, t)}
-        on_close={props.on_close}
       />
       <CardPlace place={props.place} off_m={pass?.off_m ?? null} />
       {marker.notes.trim() !== "" && (
         <div className="marker-card-note">{marker.notes}</div>
       )}
-      {props.on_edit !== null && (
-        <div className="poi-card-actions">
+      <div className="poi-card-actions">
+        {props.on_edit !== null && (
           <Button
             appearance="subtle"
             size="small"
@@ -52,8 +52,9 @@ export function MarkerCard(props: {
           >
             {t("marker.edit")}
           </Button>
-        </div>
-      )}
+        )}
+        {props.actions}
+      </div>
     </section>
   );
 }

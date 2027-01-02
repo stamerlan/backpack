@@ -5,14 +5,15 @@
  *   - markers: The markers to list, sorted.
  *   - hidden: Whether the map does not show them.
  *   - opened: Id of the marker whose details are open, or null.
+ *   - actions: The buttons that close the opened marker.
  *   - on_open: Opens the details of a marker, or closes them with null.
  *   - on_add: Lets the user pick the place of a new marker.
  *   - on_hide: Hides all markers from the map, or shows them again.
  *   - on_zoom: Shows the opened marker on the map close up.
  *   - on_change: Reports the opened marker with every change.
- *   - on_remove: Deletes the opened marker, once the user has confirmed it.
  */
 import { Button, mergeClasses } from "@fluentui/react-components";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { icon } from "./icon";
 import { MarkerDetails, MarkerText } from "./marker-details";
@@ -26,9 +27,9 @@ export function MarkerList(props: {
   on_open: (id: string | null) => void;
   on_add: () => void;
   on_hide: () => void;
+  actions: ReactNode;
   on_zoom: () => void;
   on_change: (marker: Marker) => void;
-  on_remove: () => void;
 }) {
   const { t } = useTranslation();
   const { markers, hidden } = props;
@@ -79,9 +80,9 @@ export function MarkerList(props: {
               {opened && (
                 <MarkerDetails
                   marker={marker}
+                  actions={props.actions}
                   on_zoom={props.on_zoom}
                   on_change={props.on_change}
-                  on_remove={props.on_remove}
                 />
               )}
             </li>

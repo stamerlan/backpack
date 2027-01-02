@@ -55,6 +55,12 @@
   cursor: pointer;
 }
 
+.marker-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
 .marker-hint {
   color: var(--colorNeutralForeground2);
   font-size: var(--fontSizeBase200);

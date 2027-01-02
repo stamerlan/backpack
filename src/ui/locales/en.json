@@ -253,6 +253,8 @@
     "off_routes": "Not on a route",
     "selected": "Selected marker",
     "edit": "Edit",
+    "apply": "Apply changes",
+    "cancel": "Cancel changes",
     "delete": "Delete marker",
     "delete_confirm_title": "Delete marker?",
     "delete_confirm_text": "This removes the marker and its note from the trip.",

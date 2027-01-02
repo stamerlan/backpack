@@ -1,12 +1,12 @@
 /* A marker as the panel shows it while it is open there, in its row of the list
- * or in place of the list. Every change is kept as it is made.
+ * or in place of the list. Every change is saved as it is made.
  *
  * Properties:
  *   - marker: The marker to show.
  *   - editable: Whether the title is a field.
+ *   - actions: The buttons that close the marker.
  *   - on_zoom: Shows the marker on the map close up.
  *   - on_change: Reports the marker with every change.
- *   - on_remove: Deletes the marker, once the user has confirmed it.
  */
 import {
   Button,
@@ -15,6 +15,7 @@ import {
   mergeClasses,
   tokens,
 } from "@fluentui/react-components";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { confirm_delete } from "./dialog-host";
 import { icon } from "./icon";
@@ -30,11 +31,62 @@ import { TitleField } from "./route-row";
 import "./marker-details.css";
 
 const useStyles = makeStyles({
+  apply: {
+    color: tokens.colorBrandForeground1,
+  },
   remove: {
-    marginLeft: "auto",
     color: tokens.colorPaletteRedForeground1,
   },
 });
+
+/* The buttons that close a marker, both in the panel and over the map.
+ *
+ * Properties:
+ *   - on_apply: Keeps the changes.
+ *   - on_cancel: Takes them back.
+ *   - on_remove: Deletes the marker, once the user has confirmed it.
+ */
+export function MarkerActions(props: {
+  on_apply: () => void;
+  on_cancel: () => void;
+  on_remove: () => void;
+}) {
+  const { t } = useTranslation();
+  const styles = useStyles();
+
+  const remove = async (): Promise<void> => {
+    const confirmed = await confirm_delete(
+      t,
+      t("marker.delete_confirm_title"),
+      t("marker.delete_confirm_text"),
+    );
+    if (confirmed)
+      props.on_remove();
+  };
+
+  return (
+    <div className="marker-actions">
+      {[
+        { id: "apply", picture: "check", on_click: props.on_apply },
+        { id: "cancel", picture: "close", on_click: props.on_cancel },
+        { id: "delete", picture: "trash", on_click: () => void remove() },
+      ].map(({ id, picture, on_click }) => (
+        <Button
+          key={id}
+          className={mergeClasses(
+            id === "apply" && styles.apply, id === "delete" && styles.remove,
+          )}
+          appearance="subtle"
+          size="small"
+          title={t(`marker.${id}`)}
+          aria-label={t(`marker.${id}`)}
+          icon={icon(picture, 16)}
+          onClick={on_click}
+        />
+      ))}
+    </div>
+  );
+}
 
 /* The picture and the title over the place, with the title as a field while it
  * is editable.
@@ -71,24 +123,13 @@ export function MarkerText(props: {
 /* What there is to a marker besides the text above. */
 export function MarkerDetails(props: {
   marker: MarkerView;
+  actions: ReactNode;
   on_zoom: () => void;
   on_change: (marker: Marker) => void;
-  on_remove: () => void;
 }) {
   const { t } = useTranslation();
-  const styles = useStyles();
   const { marker } = props;
   const kind = kind_of(marker).id;
-
-  const remove = async (): Promise<void> => {
-    const confirmed = await confirm_delete(
-      t,
-      t("marker.delete_confirm_title"),
-      t("marker.delete_confirm_text"),
-    );
-    if (confirmed)
-      props.on_remove();
-  };
 
   return (
     <div className="marker-details">
@@ -137,15 +178,7 @@ export function MarkerDetails(props: {
         >
           {t("doc.zoom_to")}
         </Button>
-        <Button
-          className={styles.remove}
-          appearance="subtle"
-          size="small"
-          icon={icon("trash", 16)}
-          onClick={() => void remove()}
-        >
-          {t("marker.delete")}
-        </Button>
+        {props.actions}
       </div>
     </div>
   );

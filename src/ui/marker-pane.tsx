@@ -3,12 +3,13 @@
  *
  * Properties:
  *   - marker: The marker to show.
+ *   - actions: The buttons that close it.
  *   - on_back: Returns to the list.
  *   - on_zoom: Shows the marker on the map close up.
  *   - on_change: Reports the marker with every change.
- *   - on_remove: Deletes the marker, once the user has confirmed it.
  */
 import { Button } from "@fluentui/react-components";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { icon } from "./icon";
 import { MarkerDetails, MarkerText } from "./marker-details";
@@ -18,13 +19,16 @@ import "./route-pane.css";
 export function MarkerPane(props: {
   marker: MarkerView;
   on_back: () => void;
+  actions: ReactNode;
   on_zoom: () => void;
   on_change: (marker: Marker) => void;
-  on_remove: () => void;
 }) {
   const { t } = useTranslation();
   return (
-    <section className="route-pane" aria-label={t("marker.selected")}>
+    <section
+      className="route-pane marker-pane"
+      aria-label={t("marker.selected")}
+    >
       <div className="route-pane-head">
         <Button
           className="route-pane-back"
@@ -42,9 +46,9 @@ export function MarkerPane(props: {
       </div>
       <MarkerDetails
         marker={props.marker}
+        actions={props.actions}
         on_zoom={props.on_zoom}
         on_change={props.on_change}
-        on_remove={props.on_remove}
       />
     </section>
   );

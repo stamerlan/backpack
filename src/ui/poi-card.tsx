@@ -31,12 +31,14 @@ function web_url(address: string | undefined): string | null {
     ? `https://${address}` : null;
 }
 
-/* The card of a place: what it is called and what kind of place it is. */
+/* The card of a place: what it is called and what kind of place it is. Without
+ * on_close it has no button for that.
+ */
 export function CardHead(props: {
   icon: string;
   title: string;
   about: string;
-  on_close: () => void;
+  on_close?: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -46,15 +48,17 @@ export function CardHead(props: {
         <h2>{props.title}</h2>
         <div>{props.about}</div>
       </div>
-      <button
-        type="button"
-        className="icon-btn"
-        title={t("poi.close")}
-        aria-label={t("poi.close")}
-        onClick={props.on_close}
-      >
-        {icon("close", 16)}
-      </button>
+      {props.on_close && (
+        <button
+          type="button"
+          className="icon-btn"
+          title={t("poi.close")}
+          aria-label={t("poi.close")}
+          onClick={props.on_close}
+        >
+          {icon("close", 16)}
+        </button>
+      )}
     </div>
   );
 }

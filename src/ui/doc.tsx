@@ -36,6 +36,7 @@
  *   - straight: Whether its next points are connected by straight lines.
  *   - placing: Whether the next click on the map adds a marker there.
  *   - renaming: Id of a route or marker whose title is to get the focus.
+ *   - before: The opened marker as it was when it was opened.
  *   - map: Handle of the map, for echoing the point under a profile cursor.
  *   - profile: Handle of the selected route's elevation profile, for echoing
  *     the point under the mouse on the map. Null while the profile is closed.
@@ -96,6 +97,7 @@ import { GpxDrop } from "./gpx-drop";
 import { dist_str } from "./i18n";
 import { icon } from "./icon";
 import { MarkerCard } from "./marker-card";
+import { MarkerActions } from "./marker-details";
 import { MarkerList } from "./marker-list";
 import { MarkerPane } from "./marker-pane";
 import {
@@ -224,6 +226,7 @@ export interface DocApi {
 interface Details {
   key: string;    /* of the point of interest, or the id of the marker */
   from_profile: boolean;
+  added: boolean;    /* whether it is a marker that was just added */
 }
 
 /* What the list shows and drags as one item: a route, or all routes of a
@@ -455,6 +458,7 @@ export function Doc(props: {
   const [straight, set_straight] = useState(false);
   const [placing, set_placing] = useState(false);
   const [renaming, set_renaming] = useState<string | null>(null);
+  const before = useRef<Marker | null>(null);
   const map = useRef<RouteMapApi>(null);
   const profile = useRef<RouteProfileApi>(null);
 
@@ -653,11 +657,14 @@ export function Doc(props: {
         ?.scrollIntoView({ block: "nearest" });
   }, [details]);
 
-  /* What is typed in a field until the user leaves it is one step to undo. */
+  /* What is typed in a field until the user leaves it is one step to undo. The
+   * changes to a marker are one from when it is opened.
+   */
   useEffect(() => {
     const on_focus = ({ target }: FocusEvent): void => {
       if (target instanceof Element
-        && target.matches(".side-panel :is(input, textarea)"))
+        && target.matches(".side-panel :is(input, textarea)")
+        && target.closest(".marker-row, .marker-pane") === null)
         api.end_step();
     };
     window.addEventListener("focusin", on_focus);
@@ -699,7 +706,9 @@ export function Doc(props: {
 
   /* The map keeps this between renders too. */
   const open_details = useCallback((key: string | null): void =>
-    set_details(key === null ? null : { key, from_profile: false }), []);
+    set_details(key === null ? null : {
+      key, from_profile: false, added: false,
+    }), []);
 
   /* Kept between renders, since the map redraws the routes for a new one. */
   const hover_profile = useCallback(
@@ -764,6 +773,15 @@ export function Doc(props: {
       open_details(null);
   }, [has_details]);
 
+  /* Adding one starts a step by itself, which its first changes belong to. */
+  const stored = markers.find(({ id }) => id === opened_key);
+  useEffect(() => {
+    if (stored === undefined || details!.added)
+      return;
+    before.current = stored;
+    api.end_step();
+  }, [details]);
+
   const flags = useMemo(() => shown_markers.flatMap((view) =>
     (passes[view.id] ?? [])
       .filter(({ route_id }) => route_id === selected)
@@ -772,9 +790,9 @@ export function Doc(props: {
         icon: kind_of(view).icon,
         label: view.title,
         opened: view.id === opened_key,
-        on_click: () => set_details(
-          view.id === opened_key ? null : { key: view.id, from_profile: true },
-        ),
+        on_click: () => set_details(view.id === opened_key ? null : {
+          key: view.id, from_profile: true, added: false,
+        }),
       }))
   ), [shown_markers, passes, selected, opened_key]);
 
@@ -790,8 +808,18 @@ export function Doc(props: {
   function remove_marker(): void {
     set_markers((all) => all.filter(({ id }) => id !== opened_key));
     open_details(null);
-    api.end_step();
     api.remove_marker(opened_key!);
+  }
+
+  /* This ends where the step began, so nothing is left of it to undo. Without
+   * a change there is nothing to save either.
+   */
+  function cancel_marker(): void {
+    if (details!.added)
+      remove_marker();
+    else if (stored !== before.current)
+      set_marker(before.current!);
+    open_details(null);
   }
 
   function change_shown(groups: string[]): void {
@@ -813,7 +841,7 @@ export function Doc(props: {
     const id = `marker-${crypto.randomUUID()}`;
     set_marker({ id, lat: at.lat, long: at.long, kind, name, notes: "" });
     show_markers();
-    open_details(id);
+    set_details({ key: id, from_profile: false, added: true });
     rename_marker(id);
   }
 
@@ -863,10 +891,20 @@ export function Doc(props: {
   }
 
   /* Kept between renders, since the map redraws the markers for a new one. */
-  const on_move = useCallback(({ lat, long }: Coord): void => {
-    api.end_step();
-    set_marker({ ...marker!, lat, long });
-  }, [marker]);
+  const on_move = useCallback(
+    ({ lat, long }: Coord) => set_marker({ ...marker!, lat, long }), [marker],
+  );
+
+  const marker_actions = (
+    <MarkerActions
+      on_apply={() => open_details(null)}
+      on_cancel={cancel_marker}
+      on_remove={() => {
+        api.end_step();
+        remove_marker();
+      }}
+    />
+  );
 
   function details_card(): ReactNode {
     if (poi !== undefined)
@@ -892,8 +930,8 @@ export function Doc(props: {
         marker={marker}
         place={place_str(near, route_title, t, i18n.language)}
         pass={near[0]}
+        actions={marker_actions}
         on_edit={props.panel_open ? null : () => rename_marker(marker.id)}
-        on_close={() => open_details(null)}
       />
     );
   }
@@ -1148,6 +1186,7 @@ export function Doc(props: {
                 markers={marker_views}
                 hidden={!markers_shown}
                 opened={props.layout === "single" ? null : opened_key}
+                actions={marker_actions}
                 on_open={(id) => {
                   show_markers();
                   open_details(id);
@@ -1161,7 +1200,6 @@ export function Doc(props: {
                   : [...shown_poi, MARKERS_GROUP])}
                 on_zoom={() => map.current?.zoom_to([marker!])}
                 on_change={set_marker}
-                on_remove={remove_marker}
               />
             </div>
           )}
@@ -1169,10 +1207,10 @@ export function Doc(props: {
         {details_in_sheet && (marker !== undefined ? (
           <MarkerPane
             marker={marker}
+            actions={marker_actions}
             on_back={() => open_details(null)}
             on_zoom={() => map.current?.zoom_to([marker])}
             on_change={set_marker}
-            on_remove={remove_marker}
           />
         ) : (
           <div className="doc-poi">{details_card()}</div>

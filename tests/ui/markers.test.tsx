@@ -131,6 +131,15 @@ describe("markers", () => {
     return screen.queryByRole("region", { name: t("marker.label") });
   }
 
+  function in_card(action: string): HTMLElement {
+    return within(card()!).getByRole("button", { name: t(action) });
+  }
+
+  function in_row(action: string): HTMLElement {
+    return within(document.querySelector<HTMLElement>(".marker-row.opened")!)
+      .getByRole("button", { name: t(action) });
+  }
+
   /* The title of the marker that is open in the panel, null if none is. */
   function title_field(kind: string): HTMLInputElement | null {
     return document.querySelector(".side-panel")!
@@ -255,21 +264,62 @@ describe("markers", () => {
     enable.mockRestore();
 
     act(() => { marker.setLatLng([53.03, 18.03]).fire("dragend"); });
-    await waitFor(() => expect(dispatch.mock.calls.slice(-2)).toEqual([
-      ["end_step"], ["set_marker", {
-        ...lunch, lat: 53.03, long: expect.closeTo(18.03),
-      }],
-    ]));
+    await waitFor(() => expect(calls()).toEqual([["set_marker", {
+      ...lunch, lat: 53.03, long: expect.closeTo(18.03),
+    }]]));
     expect(title_field("food")).toBeInTheDocument();
   });
 
-  it("makes a step to undo of each field", async () => {
+  it("makes one step to undo of all changes while it is open", async () => {
     mount("side", lunch);
-    await userEvent.click(row("Lunch"));
-    await userEvent.type(title_field("food")!, "!");
-    await userEvent.type(screen.getByLabelText(t("marker.note")), "?");
+    for (const title of ["Lunch", "Lunch!"]) {
+      await userEvent.click(row(title));
+      await userEvent.type(title_field("food")!, "!");
+      await userEvent.type(screen.getByLabelText(t("marker.note")), "?");
+      await userEvent.click(in_card("marker.apply"));
+      expect(card()).toBeNull();
+      expect(title_field("food")).toBeNull();
+    }
+    expect(row("Lunch!!")).toBeInTheDocument();
     await waitFor(() => expect(dispatch.mock.calls.map(([name]) => name))
-      .toEqual(["end_step", "set_marker", "end_step", "set_marker"]));
+      .toEqual([
+        "end_step", "set_marker", "set_marker",
+        "end_step", "set_marker", "set_marker",
+      ]));
+  });
+
+  it("takes the changes back from both places", async () => {
+    mount("side", lunch);
+    for (const cancel of [in_card, in_row]) {
+      await userEvent.click(row("Lunch"));
+      await userEvent.type(title_field("food")!, "!");
+      await userEvent.click(screen.getByLabelText(t("marker.kind.water")));
+      await userEvent.click(cancel("marker.cancel"));
+      expect(card()).toBeNull();
+      expect(row("Lunch")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(calls().at(-1)).toEqual(["set_marker", lunch]));
+    }
+    /* All of it has to be one step, or something is left to undo. */
+    expect(dispatch.mock.calls.filter(([name]) => name === "end_step"))
+      .toHaveLength(2);
+
+    dispatch.mockClear();
+    await userEvent.click(row("Lunch"));
+    await userEvent.click(in_row("marker.cancel"));
+    await waitFor(() => expect(dispatch.mock.calls).toEqual([["end_step"]]));
+  });
+
+  it("drops a new one that is cancelled", async () => {
+    mount();
+    await add_here();
+    await userEvent.keyboard("Tarn");
+    await userEvent.click(in_card("marker.cancel"));
+    expect(on_map("Tarn")).toBeNull();
+    expect(rows()).toEqual([]);
+    await waitFor(() => expect(calls().at(-1))
+      .toEqual(["remove_marker", expect.any(String)]));
+    expect(dispatch).not.toHaveBeenCalledWith("end_step");
   });
 
   it("stays open when an undo changes the markers", async () => {
@@ -285,11 +335,10 @@ describe("markers", () => {
   it("deletes one only after a confirmation", async () => {
     mount("side", lunch);
     await userEvent.click(row("Lunch"));
-    const remove = screen.getByRole("button", { name: t("marker.delete") });
     /* The first dialog takes most of the default second to open. */
     const find_dialog = () =>
       screen.findByRole("dialog", {}, { timeout: 4000 });
-    await userEvent.click(remove);
+    await userEvent.click(in_row("marker.delete"));
     let dialog = await find_dialog();
     await userEvent.click(
       within(dialog).getByRole("button", { name: t("dialog.cancel") }),
@@ -298,7 +347,7 @@ describe("markers", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    await userEvent.click(remove);
+    await userEvent.click(in_card("marker.delete"));
     dialog = await find_dialog();
     await userEvent.click(
       within(dialog).getByRole("button", { name: t("dialog.delete") }),
